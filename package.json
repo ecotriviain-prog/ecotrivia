@@ -1,0 +1,26 @@
+{
+  "name": "e-garden",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E-Garden — e-commerce store for garden accessories",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "ui:dev": "yarn workspace @e-garden/frontend dev",
+    "backend:dev": "yarn shared:build && yarn workspace @e-garden/backend dev",
+    "dev": "concurrently -n backend,ui -c green,cyan \"yarn backend:dev\" \"yarn ui:dev\"",
+    "shared:build": "yarn workspace @e-garden/shared-utility build",
+    "build": "yarn shared:build && yarn workspace @e-garden/backend build && yarn workspace @e-garden/frontend build",
+    "test": "yarn workspace @e-garden/backend test",
+    "typecheck": "yarn shared:build && yarn workspace @e-garden/backend typecheck && yarn workspace @e-garden/frontend typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "~5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

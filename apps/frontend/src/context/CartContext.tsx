@@ -1,0 +1,73 @@
+import type { Cart } from '@e-garden/shared-utility';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { cartApi } from '@/services';
+
+const CART_STORAGE_KEY = 'egarden.cartId';
+
+interface CartContextValue {
+  cart: Cart | null;
+  addItem: (productId: string, quantity?: number) => Promise<void>;
+  updateItem: (productId: string, quantity: number) => Promise<void>;
+  removeItem: (productId: string) => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+const CartContext = createContext<CartContextValue | null>(null);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<Cart | null>(null);
+
+  const ensureCart = useCallback(async (): Promise<Cart> => {
+    const storedId = localStorage.getItem(CART_STORAGE_KEY);
+    if (storedId) {
+      try {
+        return await cartApi.get(storedId);
+      } catch {
+        // Cart expired (e.g. backend restarted with the in-memory store) — create a new one.
+      }
+    }
+    const created = await cartApi.create();
+    localStorage.setItem(CART_STORAGE_KEY, created.id);
+    return created;
+  }, []);
+
+  const refresh = useCallback(async () => setCart(await ensureCart()), [ensureCart]);
+
+  useEffect(() => {
+    refresh().catch(() => setCart(null));
+  }, [refresh]);
+
+  const addItem = useCallback(
+    async (productId: string, quantity = 1) => {
+      const current = cart ?? (await ensureCart());
+      setCart(await cartApi.addItem(current.id, productId, quantity));
+    },
+    [cart, ensureCart],
+  );
+
+  const updateItem = useCallback(
+    async (productId: string, quantity: number) => {
+      if (cart) setCart(await cartApi.updateItem(cart.id, productId, quantity));
+    },
+    [cart],
+  );
+
+  const removeItem = useCallback(
+    async (productId: string) => {
+      if (cart) setCart(await cartApi.removeItem(cart.id, productId));
+    },
+    [cart],
+  );
+
+  const value = useMemo(
+    () => ({ cart, addItem, updateItem, removeItem, refresh }),
+    [cart, addItem, updateItem, removeItem, refresh],
+  );
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
+
+export function useCart() {
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used inside <CartProvider>');
+  return ctx;
+}

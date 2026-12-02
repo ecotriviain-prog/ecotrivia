@@ -1,0 +1,38 @@
+import { ReactNode } from 'react';
+import { Icon, IconName } from '../icon';
+import { Heading, Text } from '../typography';
+import { Content, IconCircle, Spinner, StatusTone, Wrapper } from './StatusMessage.style';
+
+interface Props {
+  title?: string;
+  icon?: IconName;
+  tone?: StatusTone;
+  children?: ReactNode;
+  action?: ReactNode;
+}
+
+const DEFAULT_ICON: Record<StatusTone, IconName> = { info: 'sprout', error: 'alert', success: 'check' };
+
+export function StatusMessage({ title, icon, tone = 'info', children, action }: Props) {
+  return (
+    <Wrapper role={tone === 'error' ? 'alert' : 'status'}>
+      <IconCircle $tone={tone}>
+        <Icon name={icon ?? DEFAULT_ICON[tone]} size={28} />
+      </IconCircle>
+      <Content>
+        {title && <Heading level={2} variant="headlineSm">{title}</Heading>}
+        {children && <Text tone="secondary">{children}</Text>}
+      </Content>
+      {action}
+    </Wrapper>
+  );
+}
+
+export function Loader({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <Wrapper role="status">
+      <Spinner aria-hidden />
+      <Text tone="muted" variant="bodySm">{label}</Text>
+    </Wrapper>
+  );
+}

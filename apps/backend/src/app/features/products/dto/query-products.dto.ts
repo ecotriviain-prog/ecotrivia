@@ -1,0 +1,15 @@
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { ProductQuery, ProductSort } from '@e-garden/shared-utility';
+
+const SORTS: ProductSort[] = ['newest', 'price-asc', 'price-desc', 'rating'];
+
+export class QueryProductsDto implements ProductQuery {
+  @IsOptional() @IsString() category?: string;
+  @IsOptional() @IsString() search?: string;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) minPrice?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) maxPrice?: number;
+  @IsOptional() @IsIn(SORTS) sort?: ProductSort;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
+}
