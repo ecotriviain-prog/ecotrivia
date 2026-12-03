@@ -8,17 +8,21 @@ import { AnnouncementsModule } from './features/announcements/announcements.modu
 import { AuthModule } from './features/auth/auth.module';
 import { CartModule } from './features/cart/cart.module';
 import { CategoriesModule } from './features/categories/categories.module';
+import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
+import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
 import { OrdersModule } from './features/orders/orders.module';
 import { ProductsModule } from './features/products/products.module';
 import { UsersModule } from './features/users/users.module';
 import { MailModule } from './mail/mail.module';
+import { StorageModule } from './storage/storage.module';
 import { LoggerMiddleware } from './middlewares/logger.middleware';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
     PrismaModule,
+    StorageModule,
     MailModule,
     AuthModule,
     UsersModule,
@@ -28,6 +32,8 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     OrdersModule,
     AnnouncementsModule,
     MenuModule,
+    MediaModule,
+    HeroSlidesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

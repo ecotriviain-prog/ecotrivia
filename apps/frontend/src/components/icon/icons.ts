@@ -41,6 +41,10 @@ export const ICONS = {
   list: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4.5 6h.01', 'M4.5 12h.01', 'M4.5 18h.01'],
   external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
   chevronDown: ['M6 9l6 6 6-6'],
+  image: ['M4 5.5h16v13H4z', circle(9, 10, 1.6), 'M4 16.5l4.5-4.5 3.5 3.5 3-3 5 5'],
+  upload: ['M12 15V4', 'M7.5 8.5 12 4l4.5 4.5', 'M4 15v4.5h16V15'],
+  pause: ['M9 6v12', 'M15 6v12'],
+  play: ['M8 5.5v13l10.5-6.5z'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

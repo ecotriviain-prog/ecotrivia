@@ -16,4 +16,5 @@ export const PATHS = {
   adminAnnouncements: '/admin/announcements',
   adminMenu: '/admin/menu',
   adminCategories: '/admin/categories',
+  adminHeroSlides: '/admin/hero-slides',
 } as const;

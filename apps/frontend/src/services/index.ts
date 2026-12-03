@@ -7,3 +7,5 @@ export * from './orders.api';
 export * from './products.api';
 export * from './clerk-errors';
 export * from './menu.api';
+export * from './media.api';
+export * from './hero-slides.api';

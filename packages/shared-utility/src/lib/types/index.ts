@@ -6,3 +6,5 @@ export * from './order';
 export * from './product';
 export * from './user';
 export * from './menu';
+export * from './media';
+export * from './hero';

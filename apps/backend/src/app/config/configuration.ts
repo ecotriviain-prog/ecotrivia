@@ -10,6 +10,16 @@ export default () => ({
       .map((o) => o.trim())
       .filter(Boolean),
   },
+  /** Backblaze B2 (S3-compatible API). The bucket is private: images are served via /api/media. */
+  storage: {
+    keyId: process.env.B2_KEY_ID,
+    applicationKey: process.env.B2_APPLICATION_KEY,
+    bucket: process.env.B2_BUCKET,
+    endpoint: process.env.B2_ENDPOINT,
+    region: process.env.B2_REGION,
+    /** Prefix for image URLs sent to browsers; we store only keys, so this can change freely. */
+    publicBaseUrl: (process.env.MEDIA_PUBLIC_BASE_URL ?? 'http://localhost:8080/api/media').replace(/\/+$/, ''),
+  },
   admin: {
     /** Only these emails get ADMIN (comma-separated in ADMIN_EMAILS). */
     emails: (process.env.ADMIN_EMAILS ?? '')

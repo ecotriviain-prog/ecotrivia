@@ -2,3 +2,4 @@ export * from './announcements';
 export * from './categories';
 export * from './login';
 export * from './menu';
+export * from './hero-slides';

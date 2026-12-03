@@ -239,6 +239,49 @@ model Announcement {
   @@schema("ingestdb")
 }
 
+/// An uploaded image, stored in Backblaze B2 as several WebP sizes. Reused by any section (hero slides, later products).
+model MediaAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// What it was uploaded for (hero-desktop, hero-mobile, …); decides shape and sizes.
+  kind         String
+  /// Largest stored size.
+  width        Int
+  height       Int
+  /// [{ width, height, key, bytes }], smallest first. `key` is the B2 object name (never a full URL).
+  variants     Json
+  originalName String?  @map("original_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  heroDesktop HeroSlide[] @relation("HeroDesktopImage")
+  heroMobile  HeroSlide[] @relation("HeroMobileImage")
+
+  @@map("media_assets")
+  @@schema("ingestdb")
+}
+
+/// Home-page banner carousel, edited in /admin/hero-slides. The banner text is part of the images.
+model HeroSlide {
+  id             String    @id @default(uuid()) @db.Uuid
+  altText        String    @map("alt_text")
+  /// Internal path or https:// URL the banner opens.
+  linkUrl        String?   @map("link_url")
+  desktopImageId String    @map("desktop_image_id") @db.Uuid
+  mobileImageId  String    @map("mobile_image_id") @db.Uuid
+  sortOrder      Int       @default(0) @map("sort_order")
+  isActive       Boolean   @default(true) @map("is_active")
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  desktopImage MediaAsset @relation("HeroDesktopImage", fields: [desktopImageId], references: [id], onDelete: Restrict)
+  mobileImage  MediaAsset @relation("HeroMobileImage", fields: [mobileImageId], references: [id], onDelete: Restrict)
+
+  @@index([isActive, sortOrder])
+  @@map("hero_slides")
+  @@schema("ingestdb")
+}
+
 // ───────────────────────── semantic views ─────────────────────────
 // Read-only. SQL lives in the semantic migrations.
 
@@ -403,5 +446,19 @@ view NavMenuItem {
   sortOrder     Int     @map("sort_order")
 
   @@map("nav_menu")
+  @@schema("semantic")
+}
+
+/// Banners the home page shows right now: switched on and inside their schedule window.
+view LiveHeroSlide {
+  id              String  @unique @db.Uuid
+  altText         String  @map("alt_text")
+  linkUrl         String? @map("link_url")
+  /// [{ width, height, key }], smallest first.
+  desktopVariants Json    @map("desktop_variants")
+  mobileVariants  Json    @map("mobile_variants")
+  sortOrder       Int     @map("sort_order")
+
+  @@map("live_hero_slides")
   @@schema("semantic")
 }

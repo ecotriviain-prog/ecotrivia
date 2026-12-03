@@ -52,8 +52,8 @@ The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/sche
 
 | Schema | Holds | Written by | Used for |
 |---|---|---|---|
-| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items` | The API (every insert/update/delete) | Source of truth |
-| `semantic` | **Views** over `ingestdb` — `product_catalog`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales` | Nobody (read-only) | Storefront reads + reporting |
+| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
+| `semantic` | **Views** over `ingestdb` — `product_catalog`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales`, `live_hero_slides` | Nobody (read-only) | Storefront reads + reporting |
 
 Rules:
 
@@ -150,6 +150,11 @@ Sections done:
   - Three levels: menu-bar item → dropdown entry → sub-link. Sub-links open in a side list (Plants › Shop by Location › Balcony); an entry with no link is a heading, and turns the dropdown into columns.
   - The default menu follows ugaoo.com's order: ⚡ Clearance Sale (`/shop?sale=1`), Plants, Seeds, Pots, Plant Care, Gifting, Corporate Gifts. Garden Services, Blog, Offers, Locate Store and the plant-doctor consultation are saved hidden until their pages exist.
   - A link goes to a category or any page/URL. Items can be highlighted, hidden or reordered.
+- **Hero banners** (`/admin/hero-slides`): the sliding banners at the top of the home page.
+  - Each banner has a desktop image (3 : 1, best 1920 × 640) and a phone image (4 : 5, best 1080 × 1350); the text is part of the images.
+  - Uploads are checked (real JPG/PNG/WebP, ≤ 10 MB, minimum size), trimmed from the centre to shape, and stored in Backblaze B2 as three WebP sizes each. The browser downloads only the size it needs.
+  - Banners can link anywhere, be scheduled, switched off and reordered. Replacing or deleting a banner deletes its old files; uploads from a cancelled form are deleted too.
+  - With no live banner, the home page shows the standard welcome section.
 - **Categories** (`/admin/categories`): up to three levels (Plant Care › Garden Decor & Accessories › Pebbles).
   - The starting tree lives in `apps/backend/prisma/catalog.ts` (used by `yarn db:seed`).
   - Hiding a category removes it, and everything inside it, from the store and menu but keeps its products.
@@ -163,6 +168,10 @@ Sections done:
 | POST | `/api/auth/admin/prepare` (allow-listed admin email only) | — |
 | GET | `/api/auth/me`, POST `/api/auth/sync` | user |
 | PATCH | `/api/users/me` (name, phone) | user |
+| GET | `/api/hero-slides` (live banners, from `semantic.live_hero_slides`) | — |
+| GET, POST, PUT `order`, PATCH/DELETE `:id` | `/api/admin/hero-slides` | admin |
+| POST (multipart `file` + `kind`), DELETE `:id` | `/api/admin/media` (upload / discard an image) | admin |
+| GET | `/api/media/<key>` (image from the private B2 bucket, cached for a year) | — |
 | GET | `/api/categories`, `/api/categories/:slug` (active only, from `semantic.category_summary`) | — |
 | GET, POST | `/api/admin/categories` | admin |
 | PATCH, DELETE | `/api/admin/categories/:id` | admin |

@@ -20,6 +20,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminAnnouncements,
   },
   {
+    label: 'Hero banners',
+    description: 'Sliding banners on the home page',
+    icon: 'image',
+    to: PATHS.adminHeroSlides,
+  },
+  {
     label: 'Header menu',
     description: 'Menu bar, dropdowns and links',
     icon: 'list',

@@ -25,13 +25,15 @@ const sessionToken = async (): Promise<string | null> => {
 
 export async function http<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
   const token = await sessionToken();
+  // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+  const isForm = body instanceof FormData;
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 
   if (!res.ok) {
