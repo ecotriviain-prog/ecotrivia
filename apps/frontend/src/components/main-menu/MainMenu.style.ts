@@ -1,9 +1,8 @@
 import styled, { css, keyframes } from 'styled-components';
 import { media, textStyle } from '@/theme';
 
+/** Sits directly under the logo/search row, in the same header block (no divider). */
 export const Nav = styled.nav`
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-
   ${media.md} { display: none; }
 `;
 
@@ -74,6 +73,14 @@ const topText = css`
     outline: 2px solid ${({ theme }) => theme.colors.primary};
     outline-offset: -4px;
     border-radius: ${({ theme }) => theme.radius.sm};
+  }
+
+  /* Laptops and small desktops: tighter, so the whole menu stays on one line. */
+  ${media.lg} {
+    padding: 0 6px;
+    letter-spacing: 0.02em;
+    font-size: 12.5px;
+    gap: 4px;
   }
 `;
 

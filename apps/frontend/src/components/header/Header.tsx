@@ -90,12 +90,6 @@ export function Header() {
           <DesktopActions>
             <NavPill>
               <IconButton
-                icon="home"
-                aria-label="Home"
-                variant={pathname === PATHS.home ? 'primary' : 'ghost'}
-                onClick={() => navigate(PATHS.home)}
-              />
-              <IconButton
                 icon="user"
                 aria-label={user ? 'My account' : 'Sign in'}
                 variant={pathname === PATHS.account ? 'primary' : 'ghost'}
