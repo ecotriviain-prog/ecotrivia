@@ -5,4 +5,6 @@ export interface Category {
   description: string;
   /** Emoji or icon key used by the UI until real artwork is added. */
   icon: string;
+  /** Number of products in the category. */
+  productCount?: number;
 }

@@ -20,5 +20,6 @@ export * from './quantity-input';
 export * from './product-card';
 export * from './product-grid';
 // Chrome
+export * from './brand-logo';
 export * from './header';
 export * from './footer';

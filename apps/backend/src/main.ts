@@ -2,9 +2,10 @@ import 'reflect-metadata';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { API_PREFIX } from '@e-garden/shared-utility';
+import { API_PREFIX } from '@ecotrivia/shared-utility';
 import { AppModule } from './app/app.module';
 import { HttpExceptionFilter } from './app/common/filters/http-exception.filter';
+import { PrismaExceptionFilter } from './app/common/filters/prisma-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,11 +16,13 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-  app.useGlobalFilters(new HttpExceptionFilter());
+  // Catch-all first, specific second (Nest picks the most specific match).
+  app.useGlobalFilters(new HttpExceptionFilter(), new PrismaExceptionFilter());
+  app.enableShutdownHooks();
 
   const port = config.get<number>('port') ?? 8080;
   await app.listen(port);
-  Logger.log(`🌿 E-Garden API running on http://localhost:${port}/${API_PREFIX}`, 'Bootstrap');
+  Logger.log(`🌿 EcoTrivia API running on http://localhost:${port}/${API_PREFIX}`, 'Bootstrap');
 }
 
 bootstrap();

@@ -1,4 +1,4 @@
-import type { ProductSort } from '@e-garden/shared-utility';
+import type { ProductSort } from '@ecotrivia/shared-utility';
 import { useSearchParams } from 'react-router-dom';
 import {
   Container, Heading, IconButton, Loader, ProductCard, ProductGrid, SearchInput, Select, StatusMessage, Text,

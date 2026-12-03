@@ -1,5 +1,5 @@
-import type { CartTotals } from '@e-garden/shared-utility';
-import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@e-garden/shared-utility';
+import type { CartTotals } from '@ecotrivia/shared-utility';
+import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@ecotrivia/shared-utility';
 import { ReactNode } from 'react';
 import { Heading, ProgressBar } from '@/components';
 import { Panel, Row, ShippingHint, TotalRow } from './OrderSummary.style';

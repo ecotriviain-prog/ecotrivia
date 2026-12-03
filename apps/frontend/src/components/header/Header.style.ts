@@ -21,20 +21,7 @@ export const Inner = styled.div`
 export const Logo = styled(NavLink)`
   display: inline-flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.xs};
-  ${textStyle('headlineSm')}
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.primary};
-  white-space: nowrap;
-`;
-
-export const LogoMark = styled.span`
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  background: ${({ theme }) => theme.colors.primaryStrong};
-  color: ${({ theme }) => theme.colors.onPrimary};
+  flex-shrink: 0;
 `;
 
 export const Nav = styled.nav`

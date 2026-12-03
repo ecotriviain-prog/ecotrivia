@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Order, User, formatPrice } from '@e-garden/shared-utility';
+import { Order, User, formatPrice } from '@ecotrivia/shared-utility';
 
 /**
  * Mail stub — logs instead of sending. Swap the body of `send` for a real
@@ -10,7 +10,7 @@ export class MailService {
   private readonly logger = new Logger(MailService.name);
 
   async sendWelcome(user: User) {
-    await this.send(user.email, 'Welcome to E-Garden 🌱', `Hi ${user.name}, happy gardening!`);
+    await this.send(user.email, 'Welcome to EcoTrivia 🌱', `Hi ${user.name}, happy gardening!`);
   }
 
   async sendOrderConfirmation(order: Order) {

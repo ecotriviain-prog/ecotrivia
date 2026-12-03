@@ -1,4 +1,4 @@
-import { MAX_CART_ITEM_QUANTITY } from '@e-garden/shared-utility';
+import { MAX_CART_ITEM_QUANTITY } from '@ecotrivia/shared-utility';
 import { Icon } from '../icon';
 import { StepButton, Value, Wrapper } from './QuantityInput.style';
 

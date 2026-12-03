@@ -1,4 +1,4 @@
-import type { Category } from '@e-garden/shared-utility';
+import type { Category } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 export const categoriesApi = {

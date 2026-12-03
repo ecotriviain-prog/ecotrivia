@@ -19,7 +19,7 @@ export const Showcase = styled.div`
   background: ${({ theme }) => theme.colors.primary};
   color: ${({ theme }) => theme.colors.onPrimary};
 
-  > svg { color: ${({ theme }) => theme.palette.primary[80]}; margin-bottom: auto; }
+  > img { margin-bottom: auto; }
 
   ${media.md} { display: none; }
 `;

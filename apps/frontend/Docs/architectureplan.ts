@@ -1,6 +1,6 @@
 /**
  * =====================================================================================
- *  E-GARDEN — ARCHITECTURE PLAN
+ *  ECOTRIVIA — ARCHITECTURE PLAN
  * =====================================================================================
  *  Last updated: 2026-12-02
  *
@@ -54,7 +54,7 @@
  * -------------------------------------------------------------------------------------
  *
  *  [x] Phase 0 — Monorepo scaffold, NestJS API, React app, Botanical Living design system
- *  [ ] Phase 1 — Database: Prisma + Neon (replace in-memory stores)
+ *  [x] Phase 1 — Database: Prisma + Neon — tables in `ingestdb`, read views in `semantic`
  *  [ ] Phase 2 — Auth: Clerk (replace custom JWT login)          → see section 4
  *  [ ] Phase 3 — Images: Backblaze B2 + Cloudflare CDN           → see section 5
  *  [ ] Phase 4 — Deploy free stack: Render + Cloudflare Pages    → see section 6
@@ -62,7 +62,7 @@
  *  [ ] Phase 6 — Migrate backend + DB to AWS (EC2 + RDS)         → see section 7
  *
  *  Phase 1 steps — Prisma + Neon
- *   1. Create a Neon project, region: AWS ap-southeast-1 (Singapore). Database "egarden".
+ *   1. Create a Neon project, region: AWS ap-southeast-1 (Singapore). Database "ecotrivia".
  *   2. Copy the POOLED connection string → DATABASE_URL, the DIRECT one → DIRECT_URL
  *      (in apps/backend/.env — never commit it).
  *   3. Add Prisma to the backend; model: User, Category, Product, ProductImage,
@@ -86,7 +86,7 @@
  *     (its internals switch to Clerk verification, so controllers don't change).
  *
  *  Step 1 — Clerk dashboard
- *   1. Create an application at dashboard.clerk.com → "E-Garden".
+ *   1. Create an application at dashboard.clerk.com → "EcoTrivia".
  *   2. Enable sign-in methods: Email + Google.
  *   3. Copy keys from "API Keys":
  *        Publishable key (pk_test_…)  → frontend
@@ -148,7 +148,7 @@
  *
  *  Step 1 — Backblaze account
  *   1. Sign up at backblaze.com → B2 Cloud Storage.
- *   2. Create bucket: name "egarden-images" (globally unique — add a suffix if taken),
+ *   2. Create bucket: name "ecotrivia-images" (globally unique — add a suffix if taken),
  *      Files: PUBLIC (images are public product photos), encryption: on.
  *   3. Note the bucket's S3 endpoint, e.g. s3.us-west-004.backblazeb2.com
  *      → region is the middle part: us-west-004.
@@ -170,7 +170,7 @@
  *   2. .env:
  *        B2_KEY_ID=…
  *        B2_APPLICATION_KEY=…
- *        B2_BUCKET=egarden-images
+ *        B2_BUCKET=ecotrivia-images
  *        B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
  *        B2_REGION=us-west-004
  *        CDN_URL=https://cdn.<domain>
@@ -209,7 +209,7 @@
  *   Fine for building/demo; upgrade before real customers / payment webhooks.
  *
  *  Frontend on Cloudflare Pages
- *   1. Pages → connect GitHub repo. Build: `yarn install && yarn workspace @e-garden/frontend build`,
+ *   1. Pages → connect GitHub repo. Build: `yarn install && yarn workspace @ecotrivia/frontend build`,
  *      output: apps/frontend/dist.
  *   2. Env: VITE_API_URL=https://<render-api>/api, VITE_CLERK_PUBLISHABLE_KEY.
  *   3. http.ts uses VITE_API_URL (falls back to "/api" for local dev with the Vite proxy).

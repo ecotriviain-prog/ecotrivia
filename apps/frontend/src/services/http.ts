@@ -1,7 +1,7 @@
-import type { ApiError } from '@e-garden/shared-utility';
+import type { ApiError } from '@ecotrivia/shared-utility';
 
 const BASE_URL = '/api';
-export const TOKEN_STORAGE_KEY = 'egarden.token';
+export const TOKEN_STORAGE_KEY = 'ecotrivia.token';
 
 export class HttpError extends Error {
   constructor(

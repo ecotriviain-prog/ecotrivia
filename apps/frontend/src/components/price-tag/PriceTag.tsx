@@ -1,4 +1,4 @@
-import { formatPrice } from '@e-garden/shared-utility';
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { Current, Discount, Original, Wrapper } from './PriceTag.style';
 
 interface Props {

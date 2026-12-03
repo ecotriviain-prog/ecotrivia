@@ -1,4 +1,4 @@
-import type { AuthResponse, User } from '@e-garden/shared-utility';
+import type { AuthResponse, User } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 export const authApi = {

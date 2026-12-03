@@ -13,7 +13,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@e-garden/shared-utility": ["../../packages/shared-utility/src/index.ts"]
+      "@ecotrivia/shared-utility": ["../../packages/shared-utility/src/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

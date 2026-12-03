@@ -45,6 +45,6 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   remove(@Param('id') id: string) {
-    this.products.remove(id);
+    return this.products.remove(id);
   }
 }

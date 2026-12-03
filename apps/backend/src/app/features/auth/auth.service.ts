@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AuthResponse, User } from '@e-garden/shared-utility';
+import { AuthResponse, User } from '@ecotrivia/shared-utility';
 import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 import { MailService } from '../../mail/mail.service';
 import { UsersService } from '../users/users.service';

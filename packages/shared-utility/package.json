@@ -1,5 +1,5 @@
 {
-  "name": "@e-garden/shared-utility",
+  "name": "@ecotrivia/shared-utility",
   "version": "1.0.0",
   "private": true,
   "main": "dist/index.js",

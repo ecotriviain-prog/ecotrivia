@@ -1,4 +1,4 @@
-import { UserRole } from '@e-garden/shared-utility';
+import { UserRole } from '@ecotrivia/shared-utility';
 
 export interface JwtPayload {
   sub: string;

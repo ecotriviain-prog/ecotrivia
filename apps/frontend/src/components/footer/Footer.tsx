@@ -1,7 +1,8 @@
-import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@e-garden/shared-utility';
+import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@ecotrivia/shared-utility';
 import { PATHS } from '@/router/paths';
 import { Container } from '../container';
-import { Bottom, Brand, BrandName, ColumnTitle, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
+import { BrandLogo } from '../brand-logo';
+import { Bottom, Brand, ColumnTitle, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
 
 const SHOP_LINKS = [
   { label: 'Planters & Pots', slug: 'planters-pots' },
@@ -16,7 +17,7 @@ export function Footer() {
       <Container>
         <Grid>
           <Brand>
-            <BrandName>E-Garden</BrandName>
+            <BrandLogo height={72} />
             <Muted>Everything your garden needs — planters, tools, seeds and decor, delivered to your door.</Muted>
             <Muted>Free shipping on orders over {formatPrice(FREE_SHIPPING_THRESHOLD)}.</Muted>
           </Brand>
@@ -45,7 +46,7 @@ export function Footer() {
             </LinkList>
           </div>
         </Grid>
-        <Bottom>© {new Date().getFullYear()} E-Garden. All rights reserved.</Bottom>
+        <Bottom>© {new Date().getFullYear()} EcoTrivia. All rights reserved.</Bottom>
       </Container>
     </Wrapper>
   );

@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsString, Matches, MinLength, ValidateNested } from 'class-validator';
-import { PaymentMethod, ShippingAddress } from '@e-garden/shared-utility';
+import { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
 
 export class ShippingAddressDto implements ShippingAddress {
   @IsString() @MinLength(2) fullName: string;

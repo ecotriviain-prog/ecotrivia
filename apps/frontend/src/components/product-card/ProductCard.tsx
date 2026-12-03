@@ -1,4 +1,4 @@
-import type { Product } from '@e-garden/shared-utility';
+import type { Product } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
 import { useCart } from '@/context';
 import { PATHS } from '@/router/paths';

@@ -8,7 +8,7 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       // Use the shared package's source directly so edits hot-reload without a build.
-      '@e-garden/shared-utility': fileURLToPath(
+      '@ecotrivia/shared-utility': fileURLToPath(
         new URL('../../packages/shared-utility/src/index.ts', import.meta.url),
       ),
     },

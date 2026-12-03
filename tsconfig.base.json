@@ -11,7 +11,7 @@
     "sourceMap": true,
     "baseUrl": ".",
     "paths": {
-      "@e-garden/shared-utility": ["packages/shared-utility/src/index.ts"]
+      "@ecotrivia/shared-utility": ["packages/shared-utility/src/index.ts"]
     }
   }
 }

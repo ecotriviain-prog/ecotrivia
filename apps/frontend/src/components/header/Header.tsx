@@ -2,12 +2,13 @@ import { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useCart } from '@/context';
 import { PATHS } from '@/router/paths';
+import { BRAND_NAME, BrandLogo } from '../brand-logo';
 import { Container } from '../container';
 import { Icon } from '../icon';
 import { IconButton } from '../icon-button';
 import { NavPill } from '../nav-pill';
 import { SearchInput } from '../search-input';
-import { Actions, Bar, Inner, Logo, LogoMark, Nav, NavItem, SearchForm } from './Header.style';
+import { Actions, Bar, Inner, Logo, Nav, NavItem, SearchForm } from './Header.style';
 
 const NAV_LINKS: { label: string; category: string | null }[] = [
   { label: 'Shop all', category: null },
@@ -36,9 +37,8 @@ export function Header() {
     <Bar>
       <Container>
         <Inner>
-          <Logo to={PATHS.home} aria-label="E-Garden home">
-            <LogoMark><Icon name="sprout" size={20} /></LogoMark>
-            E-Garden
+          <Logo to={PATHS.home} aria-label={`${BRAND_NAME} home`}>
+            <BrandLogo height={52} />
           </Logo>
 
           <Nav aria-label="Main">

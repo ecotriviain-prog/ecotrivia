@@ -1,4 +1,4 @@
-import type { Cart } from '@e-garden/shared-utility';
+import type { Cart } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 export const cartApi = {

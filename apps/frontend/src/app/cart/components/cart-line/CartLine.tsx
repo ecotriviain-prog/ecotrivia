@@ -1,5 +1,5 @@
-import type { CartItem } from '@e-garden/shared-utility';
-import { formatPrice } from '@e-garden/shared-utility';
+import type { CartItem } from '@ecotrivia/shared-utility';
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { Button, Icon, QuantityInput } from '@/components';
 import { PATHS } from '@/router/paths';
 import { Details, Line, LineTotal, Name, Thumb, UnitPrice } from './CartLine.style';

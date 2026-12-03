@@ -6,3 +6,6 @@ coverage/
 *.log
 .DS_Store
 .vite/
+
+# Prisma generated client
+apps/backend/src/generated/

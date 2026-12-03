@@ -1,4 +1,4 @@
-import type { User } from '@e-garden/shared-utility';
+import type { User } from '@ecotrivia/shared-utility';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi, TOKEN_STORAGE_KEY } from '@/services';
 

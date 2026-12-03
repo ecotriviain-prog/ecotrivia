@@ -1,8 +1,8 @@
-import type { Cart } from '@e-garden/shared-utility';
+import type { Cart } from '@ecotrivia/shared-utility';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { cartApi } from '@/services';
 
-const CART_STORAGE_KEY = 'egarden.cartId';
+const CART_STORAGE_KEY = 'ecotrivia.cartId';
 
 interface CartContextValue {
   cart: Cart | null;
@@ -23,7 +23,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         return await cartApi.get(storedId);
       } catch {
-        // Cart expired (e.g. backend restarted with the in-memory store) — create a new one.
+        // Cart no longer exists (deleted, or an id from before the database) — create a new one.
       }
     }
     const created = await cartApi.create();

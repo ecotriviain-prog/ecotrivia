@@ -1,4 +1,4 @@
-import { formatPrice } from '@e-garden/shared-utility';
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Badge, Button, Container, Heading, Icon, Loader, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';

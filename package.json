@@ -1,20 +1,23 @@
 {
-  "name": "e-garden",
+  "name": "ecotrivia",
   "version": "1.0.0",
   "private": true,
-  "description": "E-Garden — e-commerce store for garden accessories",
+  "description": "EcoTrivia \u2014 e-commerce store for garden accessories",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "ui:dev": "yarn workspace @e-garden/frontend dev",
-    "backend:dev": "yarn shared:build && yarn workspace @e-garden/backend dev",
+    "ui:dev": "yarn workspace @ecotrivia/frontend dev",
+    "backend:dev": "yarn shared:build && yarn workspace @ecotrivia/backend dev",
     "dev": "concurrently -n backend,ui -c green,cyan \"yarn backend:dev\" \"yarn ui:dev\"",
-    "shared:build": "yarn workspace @e-garden/shared-utility build",
-    "build": "yarn shared:build && yarn workspace @e-garden/backend build && yarn workspace @e-garden/frontend build",
-    "test": "yarn workspace @e-garden/backend test",
-    "typecheck": "yarn shared:build && yarn workspace @e-garden/backend typecheck && yarn workspace @e-garden/frontend typecheck"
+    "shared:build": "yarn workspace @ecotrivia/shared-utility build",
+    "build": "yarn shared:build && yarn workspace @ecotrivia/backend build && yarn workspace @ecotrivia/frontend build",
+    "test": "yarn workspace @ecotrivia/backend test",
+    "typecheck": "yarn shared:build && yarn workspace @ecotrivia/backend typecheck && yarn workspace @ecotrivia/frontend typecheck",
+    "db:migrate": "yarn workspace @ecotrivia/backend db:migrate",
+    "db:seed": "yarn workspace @ecotrivia/backend db:seed",
+    "db:studio": "yarn workspace @ecotrivia/backend db:studio"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

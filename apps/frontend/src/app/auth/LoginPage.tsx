@@ -30,7 +30,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to your E-Garden account.">
+    <AuthLayout title="Welcome back" subtitle="Sign in to your EcoTrivia account.">
       <Form onSubmit={handleSubmit}>
         <Field>Email<Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field>Password<Input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>

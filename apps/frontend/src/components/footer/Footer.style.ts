@@ -25,11 +25,6 @@ export const Brand = styled.div`
   max-width: 360px;
 `;
 
-export const BrandName = styled.p`
-  ${textStyle('headlineSm')}
-  color: ${({ theme }) => theme.palette.primary[80]};
-`;
-
 export const Muted = styled.p`
   ${textStyle('bodyMd')}
   color: ${({ theme }) => theme.palette.neutral[80]};

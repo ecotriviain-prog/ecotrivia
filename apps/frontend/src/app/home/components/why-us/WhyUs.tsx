@@ -6,7 +6,7 @@ export function WhyUs() {
   return (
     <PageSection>
       <Container>
-        <SectionHeading eyebrow="Why E-Garden" title="Grown with care" />
+        <SectionHeading eyebrow="Why EcoTrivia" title="Grown with care" />
         <Grid>
           {WHY_US.map((item) => (
             <Item key={item.title}>

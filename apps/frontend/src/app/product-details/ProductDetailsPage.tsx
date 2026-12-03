@@ -1,4 +1,4 @@
-import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@e-garden/shared-utility';
+import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {

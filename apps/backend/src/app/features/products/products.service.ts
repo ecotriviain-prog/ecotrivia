@@ -1,94 +1,126 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { DEFAULT_PAGE_SIZE, Paginated, Product, slugify } from '@e-garden/shared-utility';
+import { DEFAULT_PAGE_SIZE, Paginated, Product, ProductSort, slugify } from '@ecotrivia/shared-utility';
+import type { Prisma, ProductCatalog } from '../../../generated/prisma/client';
+import { isUuid, toNumber } from '../../database/db-utils';
+import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { PRODUCT_SEED } from './products.seed';
 
+const ORDER_BY: Record<ProductSort, Prisma.ProductCatalogOrderByWithRelationInput> = {
+  newest: { createdAt: 'desc' },
+  'price-asc': { price: 'asc' },
+  'price-desc': { price: 'desc' },
+  rating: { rating: 'desc' },
+};
+
+/** Reads from the `semantic.product_catalog` view; writes to `ingestdb.products`. */
 @Injectable()
 export class ProductsService {
-  private products: Product[] = PRODUCT_SEED.map((p) => ({ ...p }));
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly categories: CategoriesService,
+  ) {}
 
-  constructor(private readonly categories: CategoriesService) {}
-
-  findAll(query: QueryProductsDto): Paginated<Product> {
+  async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
     const { category, search, minPrice, maxPrice, sort = 'newest' } = query;
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    let result = this.products;
-    if (category) {
-      const categoryId = this.categories.findBySlug(category).id;
-      result = result.filter((p) => p.categoryId === categoryId);
-    }
-    if (search) {
-      const term = search.toLowerCase();
-      result = result.filter(
-        (p) => p.name.toLowerCase().includes(term) || p.tags.some((t) => t.includes(term)),
-      );
-    }
-    if (minPrice !== undefined) result = result.filter((p) => p.price >= minPrice);
-    if (maxPrice !== undefined) result = result.filter((p) => p.price <= maxPrice);
+    if (category) await this.categories.findBySlug(category); // 404 for an unknown category
 
-    const sorters: Record<string, (a: Product, b: Product) => number> = {
-      newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
-      'price-asc': (a, b) => a.price - b.price,
-      'price-desc': (a, b) => b.price - a.price,
-      rating: (a, b) => b.rating - a.rating,
+    const term = search?.trim();
+    const where: Prisma.ProductCatalogWhereInput = {
+      ...(category && { categorySlug: category }),
+      ...(term && {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { tags: { has: term.toLowerCase() } },
+        ],
+      }),
+      ...((minPrice !== undefined || maxPrice !== undefined) && { price: { gte: minPrice, lte: maxPrice } }),
     };
-    result = [...result].sort(sorters[sort]);
 
-    const start = (page - 1) * pageSize;
-    return { items: result.slice(start, start + pageSize), total: result.length, page, pageSize };
+    const [rows, total] = await Promise.all([
+      this.prisma.productCatalog.findMany({
+        where,
+        orderBy: [ORDER_BY[sort], { id: 'asc' }], // id = stable tiebreak for paging
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.productCatalog.count({ where }),
+    ]);
+    return { items: rows.map(toProduct), total, page, pageSize };
   }
 
-  findFeatured(): Product[] {
-    return this.products.filter((p) => p.isFeatured);
+  async findFeatured(): Promise<Product[]> {
+    const rows = await this.prisma.productCatalog.findMany({
+      where: { isFeatured: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(toProduct);
   }
 
-  findBySlug(slug: string): Product {
-    const product = this.products.find((p) => p.slug === slug);
-    if (!product) throw new NotFoundException(`Product "${slug}" not found`);
-    return product;
+  async findBySlug(slug: string): Promise<Product> {
+    const row = await this.prisma.productCatalog.findUnique({ where: { slug } });
+    if (!row) throw new NotFoundException(`Product "${slug}" not found`);
+    return toProduct(row);
   }
 
-  findById(id: string): Product {
-    const product = this.products.find((p) => p.id === id);
-    if (!product) throw new NotFoundException(`Product "${id}" not found`);
-    return product;
+  async findById(id: string): Promise<Product> {
+    const row = isUuid(id) ? await this.prisma.productCatalog.findUnique({ where: { id } }) : null;
+    if (!row) throw new NotFoundException(`Product "${id}" not found`);
+    return toProduct(row);
   }
 
-  create(dto: CreateProductDto): Product {
-    const product: Product = {
-      id: randomUUID(),
-      slug: slugify(dto.name),
-      rating: 0,
-      reviewCount: 0,
-      tags: [],
-      isFeatured: false,
-      createdAt: new Date().toISOString(),
-      ...dto,
-    };
-    this.products.push(product);
-    return product;
+  async create(dto: CreateProductDto): Promise<Product> {
+    const { imageUrl, ...data } = dto;
+    const { id } = await this.prisma.product.create({
+      data: {
+        ...data,
+        slug: slugify(dto.name),
+        ...(imageUrl && { images: { create: { url: imageUrl, alt: dto.name } } }),
+      },
+    });
+    return this.findById(id);
   }
 
-  update(id: string, dto: UpdateProductDto): Product {
-    const product = this.findById(id);
-    Object.assign(product, dto);
-    return product;
+  async update(id: string, dto: UpdateProductDto): Promise<Product> {
+    await this.findById(id);
+    const { imageUrl, ...data } = dto;
+    await this.prisma.product.update({
+      where: { id },
+      data: {
+        ...data,
+        // imageUrl replaces the primary image; null/"" removes it.
+        ...(imageUrl !== undefined && {
+          images: { deleteMany: { position: 0 }, ...(imageUrl && { create: { url: imageUrl, position: 0 } }) },
+        }),
+      },
+    });
+    return this.findById(id);
   }
 
-  remove(id: string): void {
-    this.findById(id);
-    this.products = this.products.filter((p) => p.id !== id);
-  }
-
-  /** Decrements stock; called when an order is placed. */
-  reserveStock(id: string, quantity: number): void {
-    const product = this.findById(id);
-    product.stock = Math.max(0, product.stock - quantity);
+  async remove(id: string): Promise<void> {
+    await this.findById(id);
+    await this.prisma.product.delete({ where: { id } });
   }
 }
+
+export const toProduct = (row: ProductCatalog): Product => ({
+  id: row.id,
+  slug: row.slug,
+  name: row.name,
+  description: row.description,
+  price: row.price.toNumber(),
+  compareAtPrice: toNumber(row.compareAtPrice),
+  categoryId: row.categoryId,
+  imageUrl: row.imageUrl ?? undefined,
+  stock: row.stock,
+  rating: row.rating.toNumber(),
+  reviewCount: row.reviewCount,
+  tags: row.tags,
+  isFeatured: row.isFeatured,
+  createdAt: row.createdAt.toISOString(),
+});

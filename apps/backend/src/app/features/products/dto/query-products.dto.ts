@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
-import { ProductQuery, ProductSort } from '@e-garden/shared-utility';
+import { ProductQuery, ProductSort } from '@ecotrivia/shared-utility';
 
 const SORTS: ProductSort[] = ['newest', 'price-asc', 'price-desc', 'rating'];
 

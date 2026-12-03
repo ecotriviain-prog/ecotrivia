@@ -1,4 +1,4 @@
-# 🌿 E-Garden
+# 🌿 EcoTrivia
 
 E-commerce store for garden accessories: planters, tools, seeds, watering, decor and lighting.
 
@@ -12,7 +12,9 @@ E-commerce store for garden accessories: planters, tools, seeds, watering, decor
 
 ```bash
 yarn install
-cp apps/backend/.env.example apps/backend/.env   # first time only
+cp apps/backend/.env.example apps/backend/.env   # first time only — then fill in DATABASE_URL / DIRECT_URL
+yarn db:migrate     # first time only — applies migrations to your database
+yarn db:seed        # first time only — categories, sample products, admin user
 yarn backend:dev    # terminal 1
 yarn ui:dev         # terminal 2
 # or both at once:
@@ -21,11 +23,32 @@ yarn dev
 
 Vite proxies `/api/*` to the backend, so the frontend always calls relative `/api/...` URLs.
 
-Seeded admin (dev only): `admin@egarden.local` / `Admin@123`.
+Seeded admin (dev only): `admin@ecotrivia.local` / `Admin@123` (from `ADMIN_EMAIL` / `ADMIN_PASSWORD` at seed time).
 
-> **Data is in memory** — products, carts, users and orders reset when the backend restarts.
-> Each `*.service.ts` is the only place that touches data, so swapping in a database
-> (Prisma / TypeORM + Postgres) only changes the services.
+## Database — Postgres (Neon) via Prisma
+
+The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/schema.prisma) and is split across two Postgres schemas:
+
+| Schema | Holds | Written by | Used for |
+|---|---|---|---|
+| `ingestdb` | **Tables** — `users`, `categories`, `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items` | The API (every insert/update/delete) | Source of truth |
+| `semantic` | **Views** over `ingestdb` — `product_catalog`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales` | Nobody (read-only) | Storefront reads + reporting |
+
+Rules:
+
+- **Writes go to `ingestdb` tables only.** Reads that need joins or derived values use a `semantic` view
+  (e.g. products are read from `semantic.product_catalog`, cart lines from `semantic.cart_lines`).
+- **Tables** change through Prisma: edit `schema.prisma` → `yarn db:migrate` (creates + applies a migration).
+- **Views** are hand-written SQL — Prisma does not generate them. To add or change one:
+  1. Update/add its `view` block in `schema.prisma` (columns must match the SQL).
+  2. `yarn workspace @ecotrivia/backend prisma migrate dev --create-only --name <change>`
+  3. Write `CREATE OR REPLACE VIEW semantic.<name> AS ...` into the new `migration.sql`
+     (`DROP VIEW` first if you remove or reorder columns), then `yarn db:migrate`.
+  Never edit a migration that has already been applied.
+- Two connection URLs in `apps/backend/.env`: `DATABASE_URL` (Neon **pooled**, used by the app) and
+  `DIRECT_URL` (Neon **direct**, used by migrations). Never commit `.env`.
+- Data-integrity `CHECK` constraints (no negative stock/prices, quantity > 0) are in the first migration.
+- Production start runs `prisma migrate deploy` before the app (`start:prod`).
 
 ## Structure
 
@@ -118,10 +141,12 @@ packages/
 | `yarn build` | Production build of everything |
 | `yarn typecheck` | Type-check all workspaces |
 | `yarn test` | Backend unit tests (Jest) |
+| `yarn db:migrate` | Create/apply Prisma migrations (dev) |
+| `yarn db:seed` | Insert sample data + admin (insert-only, safe to re-run) |
+| `yarn db:studio` | Browse the database in Prisma Studio |
 
 ## Next steps
 
-- Database (Prisma + Postgres) to replace in-memory stores
 - Payment gateway (Razorpay / Stripe) — orders are created as `PENDING`
 - Product images (S3/Cloudinary) — cards show a 🪴 placeholder when `imageUrl` is empty
 - Admin dashboard UI for products and orders

@@ -1,4 +1,4 @@
-import type { Order, PaymentMethod, ShippingAddress } from '@e-garden/shared-utility';
+import type { Order, PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 export interface PlaceOrderInput {

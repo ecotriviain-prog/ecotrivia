@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Heading, Icon, Text } from '@/components';
+import { BrandLogo, Heading, Text } from '@/components';
 import { FormCard, FormPane, Showcase, ShowcaseText, ShowcaseTitle, Split } from './Auth.style';
 
 interface Props {
@@ -13,7 +13,7 @@ export function AuthLayout({ title, subtitle, children }: Props) {
   return (
     <Split>
       <Showcase>
-        <Icon name="sprout" size={72} strokeWidth={1.2} />
+        <BrandLogo variant="mark" height={96} />
         <ShowcaseTitle>Grow something beautiful.</ShowcaseTitle>
         <ShowcaseText>Track your orders, save your details for faster checkout and get planting tips made for you.</ShowcaseText>
       </Showcase>

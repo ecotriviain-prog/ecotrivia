@@ -1,4 +1,4 @@
-import type { PaymentMethod, ShippingAddress } from '@e-garden/shared-utility';
+import type { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Button, Container, Field, FormError, FormRow, Heading, Icon, Input, Loader, RadioCard } from '@/components';

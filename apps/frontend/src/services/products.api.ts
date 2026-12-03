@@ -1,4 +1,4 @@
-import type { Paginated, Product, ProductQuery } from '@e-garden/shared-utility';
+import type { Paginated, Product, ProductQuery } from '@ecotrivia/shared-utility';
 import { http, toQueryString } from './http';
 
 export const productsApi = {

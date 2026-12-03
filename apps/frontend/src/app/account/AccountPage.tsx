@@ -1,5 +1,5 @@
-import type { OrderStatus } from '@e-garden/shared-utility';
-import { formatPrice } from '@e-garden/shared-utility';
+import type { OrderStatus } from '@ecotrivia/shared-utility';
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { useNavigate } from 'react-router-dom';
 import { Badge, BadgeTone, Button, Container, Heading, Loader, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';

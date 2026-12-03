@@ -3,6 +3,6 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class AppService {
   health() {
-    return { status: 'ok', service: 'e-garden-api', timestamp: new Date().toISOString() };
+    return { status: 'ok', service: 'ecotrivia-api', timestamp: new Date().toISOString() };
   }
 }
