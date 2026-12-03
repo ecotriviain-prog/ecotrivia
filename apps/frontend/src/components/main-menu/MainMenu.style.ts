@@ -1,4 +1,4 @@
-import styled, { css } from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 import { media, textStyle } from '@/theme';
 
 export const Nav = styled.nav`
@@ -150,9 +150,27 @@ export const ColumnLinks = styled.ul`
   gap: 2px;
 `;
 
-export const ListLink = styled.a<{ $highlight?: boolean }>`
+const listRow = css<{ $flyout?: boolean }>`
   ${textStyle('bodyMd')}
   display: block;
+  white-space: nowrap;
+
+  /* A row that opens a flyout: label on the left, chevron on the right, no hover nudge. */
+  ${({ $flyout, theme }) =>
+    $flyout &&
+    css`
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: ${theme.space.md};
+      &:hover, &:focus-visible { padding-left: ${theme.space.sm}; }
+    `}
+
+  svg { flex-shrink: 0; color: ${({ theme }) => theme.colors.textMuted}; }
+`;
+
+export const ListLink = styled.a<{ $highlight?: boolean; $flyout?: boolean }>`
+  ${listRow}
   padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};
   border-radius: ${({ theme }) => theme.radius.sm};
   color: ${({ theme, $highlight }) => ($highlight ? theme.colors.tertiaryStrong : theme.colors.textSecondary)};
@@ -166,6 +184,75 @@ export const ListLink = styled.a<{ $highlight?: boolean }>`
     padding-left: ${({ theme }) => theme.space.md};
   }
   &[aria-current='page'] { color: ${({ theme }) => theme.colors.primary}; font-weight: 600; }
+  ${({ $flyout, theme }) => $flyout && css`&&:hover, &&:focus-visible { padding-left: ${theme.space.sm}; }`}
+`;
+
+/** A flyout parent with no page of its own. */
+export const ListLabel = styled.span<{ $flyout?: boolean }>`
+  ${listRow}
+  padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};
+  color: ${({ theme }) => theme.colors.textSecondary};
+  cursor: default;
+`;
+
+const flyoutIn = keyframes`
+  from { opacity: 0; transform: translateX(var(--flyout-from, -4px)); }
+`;
+
+/** Side panel of a list dropdown (e.g. Plants › Shop by Location › Balcony). */
+export const Flyout = styled.ul`
+  list-style: none;
+  position: absolute;
+  top: calc(-1 * ${({ theme }) => theme.space.xs} - 1px);
+  left: calc(100% + ${({ theme }) => theme.space.xs});
+  z-index: 1;
+  min-width: 200px;
+  margin: 0;
+  padding: ${({ theme }) => theme.space.xs};
+  gap: 2px;
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  border-radius: ${({ theme }) => theme.radius.md};
+  box-shadow: ${({ theme }) => theme.shadow.lg};
+  /* display:none while closed, so an off-screen flyout never widens the page. */
+  display: none;
+
+  /* Bridges the gap so the pointer can travel from the row into the flyout. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-1 * ${({ theme }) => theme.space.xs} - 1px);
+    width: ${({ theme }) => theme.space.xs};
+  }
+
+  animation: ${flyoutIn} ${({ theme }) => theme.transition.fast};
+
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+`;
+
+export const FlyoutItem = styled.li`
+  position: relative;
+
+  &:hover > ${Flyout},
+  &:focus-within > ${Flyout} { display: grid; }
+
+  /* Keep the parent row lit while its flyout is open. */
+  &:hover > a,
+  &:hover > span,
+  &:focus-within > a {
+    background: ${({ theme }) => theme.colors.surfaceContainer};
+    color: ${({ theme }) => theme.colors.primary};
+  }
+  &:hover > a svg { color: ${({ theme }) => theme.colors.primary}; }
+
+  &[data-flip='true'] > ${Flyout} {
+    left: auto;
+    right: calc(100% + ${({ theme }) => theme.space.xs});
+    --flyout-from: 4px;
+    &::before { left: auto; right: calc(-1 * ${({ theme }) => theme.space.xs} - 1px); }
+  }
 `;
 
 export const MegaGrid = styled.div<{ $withPromo: boolean }>`

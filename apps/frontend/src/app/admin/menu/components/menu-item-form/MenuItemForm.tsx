@@ -17,13 +17,13 @@ interface Props {
   onCancel: () => void;
 }
 
-const DEPTH_NAME = ['', 'menu item', 'dropdown entry', 'link'];
+const DEPTH_NAME = ['', 'menu item', 'dropdown entry', 'sub-link'];
 
 const INTRO = [
   '',
   'Shown in the menu bar under the search box (and in the ☰ drawer on phones).',
-  'Shown when its menu-bar item opens. A heading here becomes a column you can add links to.',
-  'A link inside a dropdown column.',
+  'Shown when its menu-bar item opens. Add sub-links to it and they open in a side list; a heading (no link) turns the dropdown into columns.',
+  'Shown in the side list (or column) of a dropdown entry.',
 ];
 
 export function MenuItemForm({ initial, depth, parentLabel, categories, onSubmit, onCancel }: Props) {
@@ -72,7 +72,17 @@ export function MenuItemForm({ initial, depth, parentLabel, categories, onSubmit
       ? `Add a ${DEPTH_NAME[depth]} to “${parentLabel}”`
       : 'New menu item';
 
-  const tops = categories.filter((c) => !c.parentId);
+  // Every category in tree order, indented by level.
+  const options: { c: AdminCategory; depth: number }[] = [];
+  const walk = (parentId: string | null, depth: number) =>
+    categories
+      .filter((c) => c.parentId === parentId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((c) => {
+        options.push({ c, depth });
+        walk(c.id, depth + 1);
+      });
+  walk(null, 0);
   const missingTarget = (target === 'category' && !categoryId) || (target === 'url' && !url.trim());
 
   return (
@@ -102,18 +112,13 @@ export function MenuItemForm({ initial, depth, parentLabel, categories, onSubmit
           Category
           <Select value={categoryId} onChange={(e) => pickCategory(e.target.value)} required>
             <option value="">Choose a category…</option>
-            {tops.map((t) => [
-              <option key={t.id} value={t.id}>
-                {t.icon} {t.name}{t.isActive ? '' : ' (hidden)'}
-              </option>,
-              ...categories
-                .filter((c) => c.parentId === t.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {'   ↳ '}{c.name}{c.isActive ? '' : ' (hidden)'}
-                  </option>
-                )),
-            ])}
+            {options.map(({ c, depth }) => (
+              <option key={c.id} value={c.id}>
+                {depth ? `${'\u00A0\u00A0\u00A0'.repeat(depth)}↳ ` : `${c.icon} `}
+                {c.name}
+                {c.isActive ? '' : ' (hidden)'}
+              </option>
+            ))}
           </Select>
         </Field>
       )}

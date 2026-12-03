@@ -1,3 +1,6 @@
+/** Deepest category level: category → subcategory → sub-subcategory (e.g. Plant Care › Garden Decor › Pebbles). */
+export const CATEGORY_MAX_DEPTH = 3;
+
 export interface Category {
   id: string;
   slug: string;
@@ -5,7 +8,7 @@ export interface Category {
   description: string;
   /** Emoji or icon key used by the UI until real artwork is added. */
   icon: string;
-  /** Set for a subcategory. */
+  /** Set for a subcategory (its direct parent). */
   parentId?: string;
   parentSlug?: string;
   /** Number of products, including those in its subcategories. */

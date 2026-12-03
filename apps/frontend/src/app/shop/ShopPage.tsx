@@ -19,13 +19,14 @@ export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? undefined;
   const search = params.get('search') ?? undefined;
+  const sale = params.get('sale') === '1';
   const sort = (params.get('sort') as ProductSort | null) ?? 'newest';
   const page = Number(params.get('page') ?? 1);
 
   const { data: categories } = useAsync(categoriesApi.list, []);
   const { data, loading, error } = useAsync(
-    () => productsApi.list({ category, search, sort, page }),
-    [category, search, sort, page],
+    () => productsApi.list({ category, search, sale: sale || undefined, sort, page }),
+    [category, search, sale, sort, page],
   );
 
   const update = (patch: Record<string, string | undefined>) => {
@@ -36,6 +37,13 @@ export function ShopPage() {
   };
 
   const activeCategory = categories?.find((c) => c.slug === category);
+  // Parents of a nested category, top first: Plant Care › Garden Decor & Accessories.
+  const trail: string[] = [];
+  for (let c = activeCategory; c?.parentId; ) {
+    c = categories?.find((x) => x.id === c!.parentId);
+    if (c) trail.unshift(c.name);
+  }
+  const title = activeCategory?.name ?? (sale ? 'Clearance Sale' : 'All products');
   const totalPages = data ? Math.ceil(data.total / data.pageSize) : 1;
 
   return (
@@ -45,10 +53,12 @@ export function ShopPage() {
         <div>
           <Toolbar>
             <TitleBlock>
-              <Heading level={1} variant="headlineLg">{activeCategory?.name ?? 'All products'}</Heading>
+              {trail.length > 0 && <Text tone="muted" variant="labelMd">{trail.join(' › ')}</Text>}
+              <Heading level={1} variant="headlineLg">{title}</Heading>
               {data && (
                 <Text tone="muted" variant="bodySm">
                   {data.total} {data.total === 1 ? 'product' : 'products'}
+                  {sale && activeCategory && ' on sale'}
                   {search && ` matching “${search}”`}
                 </Text>
               )}
@@ -70,7 +80,11 @@ export function ShopPage() {
           {loading && <Loader />}
           {error && <StatusMessage tone="error" title="Something went wrong">{error.message}</StatusMessage>}
           {data && !loading && data.items.length === 0 && (
-            <StatusMessage icon="search" title="No products found">Try a different search or category.</StatusMessage>
+            <StatusMessage icon="search" title={activeCategory && !search ? 'Coming soon' : 'No products found'}>
+              {activeCategory && !search
+                ? `We're stocking up ${activeCategory.name.toLowerCase()} — check back soon, or browse everything else.`
+                : 'Try a different search or category.'}
+            </StatusMessage>
           )}
           {data && !loading && (
             <ProductGrid>{data.items.map((p) => <ProductCard key={p.id} product={p} />)}</ProductGrid>

@@ -199,3 +199,34 @@ export const EmptyRow = styled.td`
   text-align: center;
   color: ${({ theme }) => theme.colors.textMuted};
 `;
+
+/** Arrow that opens / closes a row's children. Points right when closed, down when open. */
+export const ExpandButton = styled.button`
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  cursor: pointer;
+  transition: background ${({ theme }) => theme.transition.fast}, color ${({ theme }) => theme.transition.fast};
+
+  svg { transform: rotate(-90deg); transition: transform ${({ theme }) => theme.transition.base}; }
+  &[aria-expanded='true'] svg { transform: none; }
+
+  &:hover { background: ${({ theme }) => theme.colors.surfaceContainer}; color: ${({ theme }) => theme.colors.primary}; }
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 1px; }
+  &:disabled { opacity: 0.4; cursor: default; }
+
+  @media (prefers-reduced-motion: reduce) { svg { transition: none; } }
+`;
+
+/** Keeps names lined up on rows that have nothing to open. */
+export const ExpandSpacer = styled.span`
+  flex-shrink: 0;
+  width: 28px;
+`;

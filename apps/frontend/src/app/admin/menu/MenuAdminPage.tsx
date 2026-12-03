@@ -5,11 +5,14 @@ import { Badge, BadgeTone, Button, FormError, Heading, Icon, IconButton, Loader,
 import { invalidateNavMenu } from '@/hooks/useNavMenu';
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi, adminMenuApi } from '@/services';
-import { HeaderActions, PageHeader, SearchBox, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
+import { HeaderActions, PageHeader, SearchBox, Stat, Stats, Toolbar, ToolbarEnd, Wrapper } from '../shared/AdminUi.style';
+import { useExpanded } from '../shared/useExpanded';
 import {
   Branch,
   Cell,
   EmptyRow,
+  ExpandButton,
+  ExpandSpacer,
   Glyph,
   LinkText,
   Muted,
@@ -31,7 +34,7 @@ type Editing =
   | { mode: 'new'; parent: AdminMenuItem | null; depth: number }
   | { mode: 'edit'; item: AdminMenuItem; depth: number };
 
-const ADD_INSIDE = ['', 'Add to dropdown', 'Add link to column'];
+const ADD_INSIDE = ['', 'Add to dropdown', 'Add sub-link'];
 
 export function MenuAdminPage() {
   const [items, setItems] = useState<AdminMenuItem[]>();
@@ -41,6 +44,7 @@ export function MenuAdminPage() {
   const [editing, setEditing] = useState<Editing>(null);
   const [busyId, setBusyId] = useState<string>();
   const [query, setQuery] = useState('');
+  const expanded = useExpanded();
 
   const load = useCallback(async () => {
     try {
@@ -97,12 +101,17 @@ export function MenuAdminPage() {
   /** What this row is, in plain words. */
   const kind = (m: AdminMenuItem, depth: number): { label: string; tone: BadgeTone } => {
     if (depth === 1) return { label: 'Menu bar', tone: 'primary' };
+    const isHeading = (x: AdminMenuItem) => !x.categoryId && !x.url;
     if (depth === 2) {
-      return childrenOf(m.id).length || (!m.categoryId && !m.url)
-        ? { label: 'Dropdown column', tone: 'secondary' }
+      if (isHeading(m)) return { label: 'Dropdown column', tone: 'secondary' };
+      return childrenOf(m.id).length
+        ? { label: 'Opens side list', tone: 'secondary' }
         : { label: 'Dropdown link', tone: 'secondary' };
     }
-    return { label: 'Link in column', tone: 'neutral' };
+    const parent = items?.find((x) => x.id === m.parentId);
+    return parent && isHeading(parent)
+      ? { label: 'Link in column', tone: 'neutral' }
+      : { label: 'Side-list link', tone: 'neutral' };
   };
 
   const goesTo = (m: AdminMenuItem): ReactNode => {
@@ -136,6 +145,7 @@ export function MenuAdminPage() {
       const kids = childrenOf(m.id);
       const empty = !m.categoryId && !m.url && kids.length === 0;
       const k = kind(m, depth);
+      const open = !!q || expanded.isOpen(m.id);
       return [
         <Tr key={m.id} $depth={depth - 1} $dimmed={hidden} $group={depth === 1 && i > 0} aria-busy={busyId === m.id}>
           <Td data-label="Order">
@@ -147,6 +157,20 @@ export function MenuAdminPage() {
           <Td data-wide>
             <NameCell $depth={depth - 1}>
               {depth > 1 && <Branch aria-hidden>↳</Branch>}
+              {kids.length > 0 ? (
+                <ExpandButton
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`${open ? 'Close' : 'Open'} ${m.label}`}
+                  title={open ? 'Close' : `Show its ${kids.length} entries`}
+                  onClick={() => expanded.toggle(m.id)}
+                  disabled={!!q}
+                >
+                  <Icon name="chevronDown" size={18} />
+                </ExpandButton>
+              ) : (
+                <ExpandSpacer aria-hidden />
+              )}
               <Glyph $small={depth > 1} aria-hidden>{m.emoji || (m.categoryId ? '🏷️' : m.url ? '🔗' : '📂')}</Glyph>
               <NameText>
                 <strong>{m.label}</strong>
@@ -182,7 +206,10 @@ export function MenuAdminPage() {
                   startIcon="plus"
                   title={ADD_INSIDE[depth]}
                   aria-label={`${ADD_INSIDE[depth]}: ${m.label}`}
-                  onClick={() => setEditing({ mode: 'new', parent: m, depth: depth + 1 })}
+                  onClick={() => {
+                    expanded.reveal(m.id);
+                    setEditing({ mode: 'new', parent: m, depth: depth + 1 });
+                  }}
                   disabled={!!busyId}
                 >
                   Add
@@ -193,7 +220,7 @@ export function MenuAdminPage() {
             </Cell>
           </Td>
         </Tr>,
-        ...rows(m.id, depth + 1, hidden),
+        ...(open ? rows(m.id, depth + 1, hidden) : []),
       ];
     });
   };
@@ -201,6 +228,7 @@ export function MenuAdminPage() {
   const tops = childrenOf(null);
   const live = tops.filter((m) => m.isActive && (m.categoryId || m.url || childrenOf(m.id).some((c) => c.isActive)));
   const tableRows = items ? rows(null, 1, false) : [];
+  const parentIds = (items ?? []).filter((m) => childrenOf(m.id).length).map((m) => m.id);
 
   return (
     <Wrapper>
@@ -208,8 +236,9 @@ export function MenuAdminPage() {
         <div>
           <Heading level={1} variant="headlineLg">Header menu</Heading>
           <Text tone="secondary">
-            The menu under the store's search box (in the ☰ drawer on phones). A menu-bar item can open a dropdown;
-            a dropdown can have columns, and columns hold links.
+            The menu under the store's search box (in the ☰ drawer on phones). A menu-bar item opens a dropdown. A
+            dropdown entry can hold sub-links, which open in a side list (like Plants › Shop by Location); an entry with no
+            link is a heading, and turns the dropdown into columns.
           </Text>
         </div>
         <HeaderActions>
@@ -244,9 +273,13 @@ export function MenuAdminPage() {
             <Stat><strong>{items.length - tops.length}</strong> dropdown entries</Stat>
             {items.some((m) => !m.isActive) && <Stat><strong>{items.filter((m) => !m.isActive).length}</strong> hidden</Stat>}
           </Stats>
-          <SearchBox>
-            <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a menu item" aria-label="Find a menu item" />
-          </SearchBox>
+          <ToolbarEnd>
+            <Button size="sm" variant="ghost" startIcon="chevronDown" onClick={() => expanded.expandAll(parentIds)} disabled={!!q}>Expand all</Button>
+            <Button size="sm" variant="ghost" startIcon="chevronUp" onClick={expanded.collapseAll} disabled={!!q || expanded.openCount === 0}>Collapse all</Button>
+            <SearchBox>
+              <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a menu item" aria-label="Find a menu item" />
+            </SearchBox>
+          </ToolbarEnd>
         </Toolbar>
       )}
 

@@ -12,7 +12,7 @@ export function isHrefActive(href: string | undefined, location: Pick<Location, 
   const current = new URLSearchParams(location.search);
   const wanted = [...url.searchParams.entries()];
   // "/shop" alone is only active on the unfiltered shop page.
-  if (wanted.length === 0) return ![...current.keys()].some((k) => k === 'category' || k === 'search');
+  if (wanted.length === 0) return ![...current.keys()].some((k) => ['category', 'search', 'sale'].includes(k));
   return wanted.every(([k, v]) => current.get(k) === v);
 }
 

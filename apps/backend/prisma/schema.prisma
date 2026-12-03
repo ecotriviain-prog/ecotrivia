@@ -81,7 +81,7 @@ model Category {
   /// Emoji or icon key used by the UI until real artwork is added.
   icon        String
   sortOrder   Int      @default(0) @map("sort_order")
-  /// Set for a subcategory. Only one level deep: a parent never has a parent itself.
+  /// Set for a subcategory. At most three levels: category → subcategory → sub-subcategory.
   parentId    String?  @map("parent_id") @db.Uuid
   /// Hidden categories (and their subcategories) disappear from the store and menu.
   isActive    Boolean  @default(true) @map("is_active")
@@ -224,7 +224,7 @@ model Announcement {
   message   String
   /// Optional leading emoji, e.g. 🚚
   emoji     String?
-  /// Internal path (/shop?category=seeds-bulbs) or full https:// URL.
+  /// Internal path (/shop?category=seeds) or full https:// URL.
   linkUrl   String?   @map("link_url")
   sortOrder Int       @default(0) @map("sort_order")
   isActive  Boolean   @default(true) @map("is_active")

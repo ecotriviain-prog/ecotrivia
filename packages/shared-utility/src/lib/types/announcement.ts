@@ -3,7 +3,7 @@ export interface Announcement {
   id: string;
   message: string;
   emoji?: string;
-  /** Internal path (`/shop?category=seeds-bulbs`) or full https:// URL. */
+  /** Internal path (`/shop?category=seeds`) or full https:// URL. */
   linkUrl?: string;
 }
 

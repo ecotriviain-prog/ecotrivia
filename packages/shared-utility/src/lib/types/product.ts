@@ -21,6 +21,8 @@ export interface Product {
 export interface ProductQuery {
   category?: string;
   search?: string;
+  /** Only discounted products (price below the compare-at price). */
+  sale?: boolean;
   minPrice?: number;
   maxPrice?: number;
   sort?: ProductSort;

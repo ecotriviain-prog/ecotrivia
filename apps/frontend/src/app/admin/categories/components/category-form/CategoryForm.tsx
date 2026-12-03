@@ -1,4 +1,4 @@
-import { AdminCategory, CategoryInput, slugify } from '@ecotrivia/shared-utility';
+import { AdminCategory, CATEGORY_MAX_DEPTH, CategoryInput, slugify } from '@ecotrivia/shared-utility';
 import { FormEvent, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch, TextArea } from '@/components';
 import { Form, FormActions, FormIntro, FormTitle, Hint } from '../../../shared/AdminUi.style';
@@ -9,8 +9,8 @@ interface Props {
   initial?: AdminCategory;
   /** Pre-selected parent when adding a subcategory. */
   parentId?: string | null;
-  /** Possible parents: top-level categories. */
-  parents: AdminCategory[];
+  /** All categories in tree order with their level (0 = top). */
+  parents: { category: AdminCategory; depth: number }[];
   onSubmit: (input: CategoryInput) => Promise<void>;
   onCancel: () => void;
 }
@@ -27,8 +27,10 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const [saving, setSaving] = useState(false);
 
   const effectiveSlug = slugTouched ? slug : slugify(name);
-  const hasChildren = (initial?.childCount ?? 0) > 0;
-  const parentOptions = parents.filter((p) => p.id !== initial?.id);
+  // Can't go inside itself or anything below it; the deepest level can't take children.
+  const below = new Set<string>(initial ? [initial.id] : []);
+  parents.forEach(({ category }) => category.parentId && below.has(category.parentId) && below.add(category.id));
+  const parentOptions = parents.filter(({ category, depth }) => depth < CATEGORY_MAX_DEPTH - 1 && !below.has(category.id));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,12 +86,12 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           <SlugPreview>/shop?category={effectiveSlug || '…'}</SlugPreview>
         </Field>
         <Field>
-          <span>Inside <Hint>{hasChildren ? '(has subcategories, so stays top-level)' : '(optional)'}</Hint></span>
-          <Select value={parent} onChange={(e) => setParent(e.target.value)} disabled={hasChildren}>
+          <span>Inside <Hint>(optional · up to {CATEGORY_MAX_DEPTH} levels)</Hint></span>
+          <Select value={parent} onChange={(e) => setParent(e.target.value)}>
             <option value="">— Top level —</option>
-            {parentOptions.map((p) => (
+            {parentOptions.map(({ category: p, depth }) => (
               <option key={p.id} value={p.id}>
-                {p.icon} {p.name}
+                {'\u00A0\u00A0\u00A0\u00A0'.repeat(depth)}{depth > 0 ? '↳ ' : ''}{p.icon} {p.name}
               </option>
             ))}
           </Select>

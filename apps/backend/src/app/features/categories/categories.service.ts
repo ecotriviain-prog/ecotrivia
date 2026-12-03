@@ -1,14 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AdminCategory, Category, slugify } from '@ecotrivia/shared-utility';
+import { AdminCategory, Category, CATEGORY_MAX_DEPTH, slugify } from '@ecotrivia/shared-utility';
 import type { CategorySummary } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 /**
- * Store reads come from `semantic.category_summary` (active categories only, counts
- * include subcategories). Admin reads and all writes use `ingestdb.categories`.
- * Categories nest one level: a subcategory's parent is always top-level.
+ * Store reads come from `semantic.category_summary` (visible categories only, counts
+ * include every level below). Admin reads and all writes use `ingestdb.categories`.
+ * Categories nest CATEGORY_MAX_DEPTH levels: category → subcategory → sub-subcategory.
  */
 @Injectable()
 export class CategoriesService {
@@ -27,14 +27,15 @@ export class CategoriesService {
     return toCategory(row);
   }
 
-  /** The category plus its visible subcategories: what "shop this category" should list. */
+  /** The category plus every visible category below it: what "shop this category" should list. */
   async idsForShop(slug: string): Promise<string[]> {
     const category = await this.findBySlug(slug);
-    const children = await this.prisma.categorySummary.findMany({
-      where: { parentId: category.id },
-      select: { id: true },
-    });
-    return [category.id, ...children.map((c) => c.id)];
+    const all = await this.prisma.categorySummary.findMany({ select: { id: true, parentId: true } });
+    const ids = [category.id];
+    for (let i = 0; i < ids.length; i++) {
+      for (const c of all) if (c.parentId === ids[i]) ids.push(c.id);
+    }
+    return ids;
   }
 
   // ── Admin ────────────────────────────────────────────────────────────────
@@ -149,15 +150,33 @@ export class CategoriesService {
     }
   }
 
-  /** One level only: the parent must be top-level, and a category with children can't become a child. */
+  /**
+   * The new parent must exist, must not be the category itself or anything below it,
+   * and the category's whole branch must still fit within CATEGORY_MAX_DEPTH levels.
+   */
   private async assertValidParent(id: string | null, parentId: string | null) {
     if (!parentId) return;
     if (parentId === id) throw new BadRequestException("A category can't be inside itself");
-    const parent = await this.prisma.category.findUnique({ where: { id: parentId } });
-    if (!parent) throw new BadRequestException('Parent category not found');
-    if (parent.parentId) throw new BadRequestException('Subcategories can only go one level deep');
-    if (id && (await this.prisma.category.count({ where: { parentId: id } }))) {
-      throw new BadRequestException('This category has subcategories, so it has to stay top-level');
+    const all = await this.prisma.category.findMany({ select: { id: true, parentId: true } });
+    const parentOf = new Map(all.map((c) => [c.id, c.parentId]));
+    if (!parentOf.has(parentId)) throw new BadRequestException('Parent category not found');
+
+    // Levels from the top down to (and including) the new parent.
+    let parentDepth = 0;
+    for (let cur: string | null | undefined = parentId; cur; cur = parentOf.get(cur)) {
+      if (cur === id) throw new BadRequestException("A category can't go inside one of its own subcategories");
+      parentDepth += 1;
+    }
+    // Levels in the category's own branch (1 = no subcategories).
+    const branchHeight = (node: string): number =>
+      1 + Math.max(0, ...all.filter((c) => c.parentId === node).map((c) => branchHeight(c.id)));
+    const height = id ? branchHeight(id) : 1;
+    if (parentDepth + height > CATEGORY_MAX_DEPTH) {
+      throw new BadRequestException(
+        height > 1
+          ? `That would put its subcategories deeper than ${CATEGORY_MAX_DEPTH} levels`
+          : `Categories go ${CATEGORY_MAX_DEPTH} levels deep at most`,
+      );
     }
   }
 }

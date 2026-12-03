@@ -1,6 +1,6 @@
 # 🌿 EcoTrivia
 
-E-commerce store for garden accessories: planters, tools, seeds, watering, decor and lighting.
+E-commerce garden store: plants, seeds, pots, plant care, gifting and garden decor.
 
 | App | Stack | Command | URL |
 |---|---|---|---|
@@ -147,11 +147,13 @@ Sections done:
 - **Announcements**: the scrolling bar above the header. Add, edit, schedule, switch off, reorder.
 - **Header menu** (`/admin/menu`): the menu bar under the search box.
   - On desktop, each item can open a dropdown; on phones and tablets the same menu sits in a ☰ drawer.
-  - Three levels: menu-bar item → dropdown column → link.
+  - Three levels: menu-bar item → dropdown entry → sub-link. Sub-links open in a side list (Plants › Shop by Location › Balcony); an entry with no link is a heading, and turns the dropdown into columns.
+  - The default menu follows ugaoo.com's order: ⚡ Clearance Sale (`/shop?sale=1`), Plants, Seeds, Pots, Plant Care, Gifting, Corporate Gifts. Garden Services, Blog, Offers, Locate Store and the plant-doctor consultation are saved hidden until their pages exist.
   - A link goes to a category or any page/URL. Items can be highlighted, hidden or reordered.
-- **Categories** (`/admin/categories`): categories with one level of subcategories.
-  - Hiding a category removes it from the store and menu but keeps its products.
-  - A parent category's shop page also lists its subcategories' products.
+- **Categories** (`/admin/categories`): up to three levels (Plant Care › Garden Decor & Accessories › Pebbles).
+  - The starting tree lives in `apps/backend/prisma/catalog.ts` (used by `yarn db:seed`).
+  - Hiding a category removes it, and everything inside it, from the store and menu but keeps its products.
+  - A category's shop page also lists the products of every category inside it.
 
 ## API overview
 
@@ -169,7 +171,7 @@ Sections done:
 | GET, POST | `/api/admin/menu` | admin |
 | PATCH, DELETE | `/api/admin/menu/:id` | admin |
 | PUT | `/api/admin/menu/order` (body `{ parentId, ids }`) | admin |
-| GET | `/api/products?category=&search=&minPrice=&maxPrice=&sort=&page=&pageSize=` | — |
+| GET | `/api/products?category=&search=&sale=1&minPrice=&maxPrice=&sort=&page=&pageSize=` | — |
 | GET | `/api/products/featured`, `/api/products/:slug` | — |
 | POST/PATCH/DELETE | `/api/products[/:id]` | admin |
 | POST | `/api/cart` | — |

@@ -54,7 +54,8 @@ export const Stat = styled.span`
 `;
 
 export const SearchBox = styled.div`
-  width: min(100%, 300px);
+  width: 300px;
+  max-width: 100%;
 `;
 
 // ── Forms (shown inside a Modal) ────────────────────────────────────────────
@@ -118,4 +119,12 @@ export const SegmentButton = styled.button`
     color: ${({ theme }) => theme.colors.primary};
     box-shadow: ${({ theme }) => theme.shadow.sm};
   }
+`;
+
+/** Expand/collapse-all buttons and the search box, side by side. */
+export const ToolbarEnd = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.sm};
 `;

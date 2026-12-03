@@ -70,7 +70,7 @@ const linkStyles = css`
   }
 `;
 
-/** Internal path, e.g. /shop?category=seeds-bulbs */
+/** Internal path, e.g. /shop?category=seeds */
 export const ItemLink = styled(Link)`
   ${linkStyles}
 `;

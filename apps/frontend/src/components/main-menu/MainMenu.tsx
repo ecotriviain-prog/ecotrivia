@@ -9,8 +9,11 @@ import {
   ColumnHeading,
   ColumnLinks,
   Columns,
+  Flyout,
+  FlyoutItem,
   Item,
   List,
+  ListLabel,
   ListLink,
   MegaGrid,
   Nav,
@@ -28,8 +31,60 @@ import {
 const OPEN_DELAY = 110;
 const CLOSE_DELAY = 160;
 
-/** A dropdown with columns when any child has links of its own; otherwise a simple list. */
-const isMega = (node: NavMenuNode) => node.children.some((c) => c.children.length > 0);
+/**
+ * Columns (mega dropdown) when a child is a plain heading grouping links; otherwise a
+ * list, where a child with links of its own opens them in a side flyout.
+ */
+const isMega = (node: NavMenuNode) => node.children.some((c) => !c.href && c.children.length > 0);
+
+/** Width a flyout needs; when the screen has less room on the right it opens to the left. */
+const FLYOUT_ROOM = 240;
+
+function ListDropdown({ links }: { links: NavMenuNode[] }) {
+  const location = useLocation();
+  const place = (el: HTMLLIElement) => {
+    el.dataset.flip = String(el.getBoundingClientRect().right + FLYOUT_ROOM > window.innerWidth);
+  };
+
+  const link = (n: NavMenuNode, flyout = false) =>
+    n.href ? (
+      <ListLink
+        as={MenuLink}
+        href={n.href}
+        $highlight={n.isHighlighted}
+        $flyout={flyout}
+        aria-current={isHrefActive(n.href, location) ? 'page' : undefined}
+      >
+        <span>
+          {n.emoji && <span aria-hidden>{n.emoji} </span>}
+          {n.label}
+        </span>
+        {flyout && <Icon name="chevronRight" size={16} />}
+      </ListLink>
+    ) : (
+      <ListLabel $flyout={flyout} tabIndex={0}>
+        {n.label}
+        {flyout && <Icon name="chevronRight" size={16} />}
+      </ListLabel>
+    );
+
+  return (
+    <ColumnLinks>
+      {links.map((n) =>
+        n.children.length ? (
+          <FlyoutItem key={n.id} onMouseEnter={(e) => place(e.currentTarget)} onFocus={(e) => place(e.currentTarget)}>
+            {link(n, true)}
+            <Flyout aria-label={n.label}>
+              {n.children.map((k) => <li key={k.id}>{link(k)}</li>)}
+            </Flyout>
+          </FlyoutItem>
+        ) : (
+          <li key={n.id}>{link(n)}</li>
+        ),
+      )}
+    </ColumnLinks>
+  );
+}
 
 /**
  * Desktop header menu. Hover (with a short delay, so passing over doesn't flicker),
@@ -162,23 +217,7 @@ export function MainMenu({ items }: { items: NavMenuNode[] }) {
                       </MegaGrid>
                     </Container>
                   ) : (
-                    <ColumnLinks>
-                      {item.children.map((link) => (
-                        <li key={link.id}>
-                          {link.href && (
-                            <ListLink
-                              as={MenuLink}
-                              href={link.href}
-                              $highlight={link.isHighlighted}
-                              aria-current={isHrefActive(link.href, location) ? 'page' : undefined}
-                            >
-                              {link.emoji && <span aria-hidden>{link.emoji} </span>}
-                              {link.label}
-                            </ListLink>
-                          )}
-                        </li>
-                      ))}
-                    </ColumnLinks>
+                    <ListDropdown links={item.children} />
                   )}
                 </Panel>
               )}

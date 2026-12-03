@@ -6,10 +6,10 @@ import { BrandLogo } from '../brand-logo';
 import { Bottom, Brand, ColumnTitle, FooterButton, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
 
 const SHOP_LINKS = [
-  { label: 'Planters & Pots', slug: 'planters-pots' },
-  { label: 'Garden Tools', slug: 'garden-tools' },
-  { label: 'Seeds & Bulbs', slug: 'seeds-bulbs' },
-  { label: 'Garden Lighting', slug: 'garden-lighting' },
+  { label: 'Plants', slug: 'plants' },
+  { label: 'Seeds', slug: 'seeds' },
+  { label: 'Pots', slug: 'pots' },
+  { label: 'Plant Care', slug: 'plant-care' },
 ];
 
 export function Footer() {

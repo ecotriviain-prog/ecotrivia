@@ -16,7 +16,7 @@ export function Hero() {
             <Subtitle>{HERO_COPY.subtitle}</Subtitle>
             <Actions>
               <Button size="lg" endIcon="arrowRight" onClick={() => navigate(PATHS.shop)}>Shop now</Button>
-              <Button size="lg" variant="outlined" onClick={() => navigate(PATHS.category('seeds-bulbs'))}>
+              <Button size="lg" variant="outlined" onClick={() => navigate(PATHS.category('seeds'))}>
                 Start from seed
               </Button>
             </Actions>

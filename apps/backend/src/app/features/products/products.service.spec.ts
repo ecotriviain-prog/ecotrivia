@@ -29,7 +29,7 @@ const catalogRow = {
 describe('ProductsService', () => {
   let service: ProductsService;
   let catalog: { findMany: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
-  let categories: { findBySlug: jest.Mock };
+  let categories: { idsForShop: jest.Mock };
 
   beforeEach(() => {
     catalog = {
@@ -37,24 +37,30 @@ describe('ProductsService', () => {
       count: jest.fn().mockResolvedValue(1),
       findUnique: jest.fn().mockResolvedValue(null),
     };
-    categories = { findBySlug: jest.fn().mockResolvedValue({ slug: 'garden-tools' }) };
+    categories = { idsForShop: jest.fn().mockResolvedValue(['plant-care-id', 'garden-tools-id']) };
     service = new ProductsService(
       { productCatalog: catalog } as unknown as PrismaService,
       categories as unknown as CategoriesService,
     );
   });
 
-  it('filters by category slug and maps decimals to numbers', async () => {
-    const { items, total } = await service.findAll({ category: 'garden-tools' });
-    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ categorySlug: 'garden-tools' });
+  it('filters by a category and everything below it, and maps decimals to numbers', async () => {
+    const { items, total } = await service.findAll({ category: 'plant-care' });
+    expect(categories.idsForShop).toHaveBeenCalledWith('plant-care');
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ categoryId: { in: ['plant-care-id', 'garden-tools-id'] } });
     expect(items[0]).toMatchObject({ price: 649, compareAtPrice: 799, rating: 4.7, imageUrl: undefined });
     expect(total).toBe(1);
   });
 
   it('404s for an unknown category', async () => {
-    categories.findBySlug.mockRejectedValue(new NotFoundException());
+    categories.idsForShop.mockRejectedValue(new NotFoundException());
     await expect(service.findAll({ category: 'nope' })).rejects.toThrow(NotFoundException);
     expect(catalog.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lists only discounted products for the sale filter', async () => {
+    await service.findAll({ sale: true });
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ discountPercent: { gt: 0 } });
   });
 
   it('sorts by price ascending with a stable tiebreak', async () => {
