@@ -14,4 +14,6 @@ export const PATHS = {
   admin: '/admin',
   adminLogin: '/admin/login',
   adminAnnouncements: '/admin/announcements',
+  adminMenu: '/admin/menu',
+  adminCategories: '/admin/categories',
 } as const;

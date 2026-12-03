@@ -1,5 +1,5 @@
 /**
- * Seeds categories, sample products and announcements into `ingestdb`.
+ * Seeds categories, sample products, announcements and the header menu into `ingestdb`.
  * Admins are not seeded: they sign in at /admin/login with a one-time email code (ADMIN_EMAILS).
  * Insert-only: existing rows (matched by slug / email) are left untouched, so re-running
  * never overwrites live stock, prices or passwords.
@@ -101,7 +101,95 @@ async function main() {
     });
   }
 
-  console.log(`🌱 Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, announcements`);
+  // Header menu: only when empty, so admin edits are never overwritten.
+  if ((await prisma.menuItem.count()) === 0) await seedMenu();
+
+  console.log(`🌱 Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, announcements, menu`);
+}
+
+type SeedMenu = {
+  label: string;
+  emoji?: string;
+  highlight?: boolean;
+  category?: string;
+  url?: string;
+  children?: SeedMenu[];
+};
+
+/** Default header menu: top items, dropdown columns, links. Edited later in /admin/menu. */
+const MENU: SeedMenu[] = [
+  { label: 'New arrivals', emoji: '✨', highlight: true, url: '/shop?sort=newest' },
+  {
+    label: 'Planters & Pots',
+    category: 'planters-pots',
+    children: [
+      {
+        label: 'By material',
+        children: [
+          { label: 'Terracotta', url: '/shop?category=planters-pots&search=terracotta' },
+          { label: 'Ceramic', url: '/shop?category=planters-pots&search=ceramic' },
+          { label: 'All planters & pots', category: 'planters-pots' },
+        ],
+      },
+      {
+        label: 'By place',
+        children: [
+          { label: 'Indoor', url: '/shop?search=indoor' },
+          { label: 'Outdoor', url: '/shop?search=outdoor' },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Gardening',
+    children: [
+      {
+        label: 'Tools & watering',
+        children: [
+          { label: 'Garden tools', category: 'garden-tools' },
+          { label: 'Watering', category: 'watering' },
+        ],
+      },
+      {
+        label: 'Soil & plant food',
+        children: [
+          { label: 'Soil & fertilizers', category: 'soil-fertilizers' },
+          { label: 'Organic', url: '/shop?search=organic' },
+        ],
+      },
+    ],
+  },
+  { label: 'Seeds & Bulbs', category: 'seeds-bulbs' },
+  {
+    label: 'Decor & Lighting',
+    children: [
+      { label: 'Outdoor decor', category: 'outdoor-decor' },
+      { label: 'Garden lighting', category: 'garden-lighting' },
+    ],
+  },
+  { label: 'Shop all', url: '/shop' },
+];
+
+async function seedMenu() {
+  const categories = await prisma.category.findMany({ select: { id: true, slug: true } });
+  const idOf = new Map(categories.map((c) => [c.slug, c.id]));
+  const add = async (items: SeedMenu[], parentId: string | null) => {
+    for (const [sortOrder, item] of items.entries()) {
+      const row = await prisma.menuItem.create({
+        data: {
+          label: item.label,
+          emoji: item.emoji ?? null,
+          isHighlighted: item.highlight ?? false,
+          categoryId: item.category ? (idOf.get(item.category) ?? null) : null,
+          url: item.url ?? null,
+          parentId,
+          sortOrder,
+        },
+      });
+      if (item.children) await add(item.children, row.id);
+    }
+  };
+  await add(MENU, null);
 }
 
 main()

@@ -13,7 +13,7 @@ export function ShopByCategory() {
         <SectionHeading eyebrow="Browse" title="Shop by category" subtitle="Find exactly what your garden is missing." />
         {error && <StatusMessage tone="error" title="Couldn't load categories" />}
         <Grid>
-          {categories?.map((c) => (
+          {categories?.filter((c) => !c.parentId).map((c) => (
             <Tile key={c.id} to={PATHS.category(c.slug)}>
               <Emblem aria-hidden>{c.icon}</Emblem>
               <Name>{c.name}</Name>

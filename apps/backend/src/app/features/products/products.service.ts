@@ -28,11 +28,12 @@ export class ProductsService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    if (category) await this.categories.findBySlug(category); // 404 for an unknown category
+    // A parent category also lists its subcategories' products (404 for an unknown category).
+    const categoryIds = category ? await this.categories.idsForShop(category) : undefined;
 
     const term = search?.trim();
     const where: Prisma.ProductCatalogWhereInput = {
-      ...(category && { categorySlug: category }),
+      ...(categoryIds && { categoryId: { in: categoryIds } }),
       ...(term && {
         OR: [
           { name: { contains: term, mode: 'insensitive' } },

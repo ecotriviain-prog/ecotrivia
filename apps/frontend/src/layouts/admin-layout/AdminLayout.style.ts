@@ -10,10 +10,11 @@ export const Shell = styled.div`
   grid-template-columns: ${SIDEBAR_WIDTH} 1fr;
   background: ${({ theme }) => theme.colors.background};
 
-  ${media.md} { grid-template-columns: 1fr; }
+  ${media.md} { grid-template-columns: minmax(0, 1fr); }
 `;
 
 export const Sidebar = styled.aside`
+  min-width: 0;
   position: sticky;
   top: 0;
   height: 100vh;

@@ -8,6 +8,7 @@ import { AnnouncementsModule } from './features/announcements/announcements.modu
 import { AuthModule } from './features/auth/auth.module';
 import { CartModule } from './features/cart/cart.module';
 import { CategoriesModule } from './features/categories/categories.module';
+import { MenuModule } from './features/menu/menu.module';
 import { OrdersModule } from './features/orders/orders.module';
 import { ProductsModule } from './features/products/products.module';
 import { UsersModule } from './features/users/users.module';
@@ -26,6 +27,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     CartModule,
     OrdersModule,
     AnnouncementsModule,
+    MenuModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -6,7 +6,7 @@ export const Aside = styled.aside`
   gap: ${({ theme }) => theme.space.xxs};
   align-content: start;
   position: sticky;
-  top: calc(${({ theme }) => theme.layout.headerHeight} + ${({ theme }) => theme.space.lg});
+  top: calc(${({ theme }) => theme.layout.headerTotalHeight} + ${({ theme }) => theme.space.lg});
 
   ${media.md} {
     position: static;
@@ -26,7 +26,7 @@ export const Title = styled.h2`
   ${media.md} { display: none; }
 `;
 
-export const Option = styled.button<{ $active: boolean }>`
+export const Option = styled.button<{ $active: boolean; $sub?: boolean }>`
   ${textStyle('labelLg')}
   display: flex;
   align-items: center;
@@ -40,11 +40,13 @@ export const Option = styled.button<{ $active: boolean }>`
   cursor: pointer;
   white-space: nowrap;
   transition: background ${({ theme }) => theme.transition.fast};
+  ${({ $sub, theme }) => $sub && `padding-left: calc(${theme.space.md} + 30px); font-weight: 400;`}
 
   &:hover { background: ${({ theme, $active }) => ($active ? theme.colors.primaryContainer : theme.colors.surfaceContainer)}; }
 
   ${media.md} {
     border-left: none;
     border: 1px solid ${({ theme, $active }) => ($active ? theme.colors.primary : theme.colors.outline)};
+    ${({ $sub, theme }) => $sub && `padding-left: ${theme.space.md}; border-style: dashed;`}
   }
 `;

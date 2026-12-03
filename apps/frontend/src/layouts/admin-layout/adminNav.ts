@@ -19,4 +19,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'megaphone',
     to: PATHS.adminAnnouncements,
   },
+  {
+    label: 'Header menu',
+    description: 'Menu bar, dropdowns and links',
+    icon: 'list',
+    to: PATHS.adminMenu,
+  },
+  {
+    label: 'Categories',
+    description: 'Categories and subcategories',
+    icon: 'shapes',
+    to: PATHS.adminCategories,
+  },
 ];

@@ -5,6 +5,34 @@ export interface Category {
   description: string;
   /** Emoji or icon key used by the UI until real artwork is added. */
   icon: string;
-  /** Number of products in the category. */
+  /** Set for a subcategory. */
+  parentId?: string;
+  parentSlug?: string;
+  /** Number of products, including those in its subcategories. */
   productCount?: number;
+}
+
+/** A category as the admin sees it (hidden ones included). */
+export interface AdminCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  parentId: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  /** Products directly in this category (not its subcategories). */
+  productCount: number;
+  childCount: number;
+}
+
+export interface CategoryInput {
+  name: string;
+  /** Optional on create: made from the name. */
+  slug?: string;
+  description: string;
+  icon: string;
+  parentId?: string | null;
+  isActive?: boolean;
 }

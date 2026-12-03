@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AccountPage } from '@/app/account';
-import { AdminLoginPage, AnnouncementsAdminPage } from '@/app/admin';
+import { AdminLoginPage, AnnouncementsAdminPage, CategoriesAdminPage, MenuAdminPage } from '@/app/admin';
 import { AuthEntry, SsoCallbackPage } from '@/app/auth';
 import { CartPage } from '@/app/cart';
 import { CheckoutPage, OrderSuccessPage } from '@/app/checkout';
@@ -50,6 +50,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="announcements" replace /> },
       { path: 'announcements', element: <AnnouncementsAdminPage /> },
+      { path: 'menu', element: <MenuAdminPage /> },
+      { path: 'categories', element: <CategoriesAdminPage /> },
     ],
   },
 ]);

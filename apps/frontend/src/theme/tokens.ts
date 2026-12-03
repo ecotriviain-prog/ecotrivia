@@ -28,7 +28,10 @@ export const shadow = {
 
 export const layout = {
   maxWidth: '1240px',
+  /** Top row of the header (logo, search, icons). */
   headerHeight: '76px',
+  /** Whole sticky header on desktop (top row + menu bar): offset for sticky sidebars. */
+  headerTotalHeight: '125px',
   gutter: '24px',
 } as const;
 

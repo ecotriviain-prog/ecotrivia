@@ -81,11 +81,19 @@ model Category {
   /// Emoji or icon key used by the UI until real artwork is added.
   icon        String
   sortOrder   Int      @default(0) @map("sort_order")
+  /// Set for a subcategory. Only one level deep: a parent never has a parent itself.
+  parentId    String?  @map("parent_id") @db.Uuid
+  /// Hidden categories (and their subcategories) disappear from the store and menu.
+  isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  products Product[]
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryTree")
+  products  Product[]
+  menuItems MenuItem[]
 
+  @@index([parentId])
   @@map("categories")
   @@schema("ingestdb")
 }
@@ -268,6 +276,9 @@ view CategorySummary {
   description  String
   icon         String
   sortOrder    Int      @map("sort_order")
+  parentId     String?  @map("parent_id") @db.Uuid
+  parentSlug   String?  @map("parent_slug")
+  /// Includes products in its subcategories.
   productCount Int      @map("product_count")
   inStockCount Int      @map("in_stock_count")
   minPrice     Decimal? @map("min_price") @db.Decimal(10, 2)
@@ -350,5 +361,47 @@ view ActiveAnnouncement {
   sortOrder Int     @map("sort_order")
 
   @@map("active_announcements")
+  @@schema("semantic")
+}
+
+/// Header menu, edited in /admin/menu. Up to three levels:
+/// 1 = top bar item, 2 = dropdown column (or a plain link), 3 = link inside a column.
+model MenuItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  parentId      String?  @map("parent_id") @db.Uuid
+  label         String
+  /// Link to a category (kept in step if its slug changes) …
+  categoryId    String?  @map("category_id") @db.Uuid
+  /// … or to any path / https URL. Neither = a heading that only opens its dropdown.
+  url           String?
+  emoji         String?
+  /// Shown in the accent colour, e.g. "Sale".
+  isHighlighted Boolean  @default(false) @map("is_highlighted")
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent   MenuItem?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children MenuItem[] @relation("MenuTree")
+  category Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([parentId, sortOrder])
+  @@map("menu_items")
+  @@schema("ingestdb")
+}
+
+/// What the store's header renders: active items only, links resolved to hrefs.
+view NavMenuItem {
+  id            String  @unique @db.Uuid
+  parentId      String? @map("parent_id") @db.Uuid
+  depth         Int
+  label         String
+  href          String?
+  emoji         String?
+  isHighlighted Boolean @map("is_highlighted")
+  sortOrder     Int     @map("sort_order")
+
+  @@map("nav_menu")
   @@schema("semantic")
 }

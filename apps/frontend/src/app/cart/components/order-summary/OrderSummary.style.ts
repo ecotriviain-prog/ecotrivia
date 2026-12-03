@@ -6,7 +6,7 @@ export const Panel = styled.aside`
   gap: ${({ theme }) => theme.space.md};
   align-self: start;
   position: sticky;
-  top: calc(${({ theme }) => theme.layout.headerHeight} + ${({ theme }) => theme.space.lg});
+  top: calc(${({ theme }) => theme.layout.headerTotalHeight} + ${({ theme }) => theme.space.lg});
   padding: ${({ theme }) => theme.space.lg};
   background: ${({ theme }) => theme.colors.surfaceContainer};
   border-radius: ${({ theme }) => theme.radius.lg};

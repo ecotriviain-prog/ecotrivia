@@ -14,7 +14,7 @@ E-commerce store for garden accessories: planters, tools, seeds, watering, decor
 yarn install
 cp apps/backend/.env.example apps/backend/.env   # first time only — then fill in DATABASE_URL / DIRECT_URL
 yarn db:migrate     # first time only — applies migrations to your database
-yarn db:seed        # first time only — categories, sample products, admin user
+yarn db:seed        # first time only — categories, sample products, announcements, header menu
 yarn backend:dev    # terminal 1
 yarn ui:dev         # terminal 2
 # or both at once:
@@ -52,7 +52,7 @@ The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/sche
 
 | Schema | Holds | Written by | Used for |
 |---|---|---|---|
-| `ingestdb` | **Tables** — `users`, `categories`, `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items` | The API (every insert/update/delete) | Source of truth |
+| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items` | The API (every insert/update/delete) | Source of truth |
 | `semantic` | **Views** over `ingestdb` — `product_catalog`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales` | Nobody (read-only) | Storefront reads + reporting |
 
 Rules:
@@ -143,7 +143,15 @@ packages/
 | Storefront UI | `src/components/<section>` | Fetches the public endpoint |
 | Admin UI | `src/app/admin/<section>` + one line in `layouts/admin-layout/adminNav.ts` + a route | Full edit access |
 
-Sections done: **Announcements** (scrolling bar above the header — add, edit, schedule, switch off, reorder).
+Sections done:
+- **Announcements**: the scrolling bar above the header. Add, edit, schedule, switch off, reorder.
+- **Header menu** (`/admin/menu`): the menu bar under the search box.
+  - On desktop, each item can open a dropdown; on phones and tablets the same menu sits in a ☰ drawer.
+  - Three levels: menu-bar item → dropdown column → link.
+  - A link goes to a category or any page/URL. Items can be highlighted, hidden or reordered.
+- **Categories** (`/admin/categories`): categories with one level of subcategories.
+  - Hiding a category removes it from the store and menu but keeps its products.
+  - A parent category's shop page also lists its subcategories' products.
 
 ## API overview
 
@@ -153,7 +161,14 @@ Sections done: **Announcements** (scrolling bar above the header — add, edit, 
 | POST | `/api/auth/admin/prepare` (allow-listed admin email only) | — |
 | GET | `/api/auth/me`, POST `/api/auth/sync` | user |
 | PATCH | `/api/users/me` (name, phone) | user |
-| GET | `/api/categories`, `/api/categories/:slug` | — |
+| GET | `/api/categories`, `/api/categories/:slug` (active only, from `semantic.category_summary`) | — |
+| GET, POST | `/api/admin/categories` | admin |
+| PATCH, DELETE | `/api/admin/categories/:id` | admin |
+| PUT | `/api/admin/categories/order` (body `{ parentId, ids }`) | admin |
+| GET | `/api/menu` (tree, from `semantic.nav_menu`) | — |
+| GET, POST | `/api/admin/menu` | admin |
+| PATCH, DELETE | `/api/admin/menu/:id` | admin |
+| PUT | `/api/admin/menu/order` (body `{ parentId, ids }`) | admin |
 | GET | `/api/products?category=&search=&minPrice=&maxPrice=&sort=&page=&pageSize=` | — |
 | GET | `/api/products/featured`, `/api/products/:slug` | — |
 | POST/PATCH/DELETE | `/api/products[/:id]` | admin |
