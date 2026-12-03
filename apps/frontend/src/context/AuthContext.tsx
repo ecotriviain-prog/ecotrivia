@@ -1,4 +1,4 @@
-import type { User } from '@ecotrivia/shared-utility';
+import type { AuthResponse, RegisterInput, User } from '@ecotrivia/shared-utility';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi, TOKEN_STORAGE_KEY } from '@/services';
 
@@ -6,7 +6,9 @@ interface AuthContextValue {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (input: RegisterInput) => Promise<void>;
+  /** Admin sign-in step 2 (step 1 is authApi.requestAdminCode). */
+  verifyAdminCode: (email: string, code: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -28,24 +30,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await authApi.login(email, password);
+  const startSession = useCallback((res: AuthResponse) => {
     localStorage.setItem(TOKEN_STORAGE_KEY, res.accessToken);
     setUser(res.user);
   }, []);
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    const res = await authApi.register(name, email, password);
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.accessToken);
-    setUser(res.user);
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => startSession(await authApi.login(email, password)),
+    [startSession],
+  );
+
+  const register = useCallback(
+    async (input: RegisterInput) => startSession(await authApi.register(input)),
+    [startSession],
+  );
+
+  const verifyAdminCode = useCallback(
+    async (email: string, code: string) => startSession(await authApi.verifyAdminCode(email, code)),
+    [startSession],
+  );
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, ready, login, register, logout }), [user, ready, login, register, logout]);
+  const value = useMemo(
+    () => ({ user, ready, login, register, verifyAdminCode, logout }),
+    [user, ready, login, register, verifyAdminCode, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

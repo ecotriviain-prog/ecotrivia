@@ -12,7 +12,7 @@ export class HttpError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function http<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);

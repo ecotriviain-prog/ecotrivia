@@ -1,13 +1,15 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AccountPage } from '@/app/account';
-import { LoginPage, RegisterPage } from '@/app/auth';
+import { AdminLoginPage, AnnouncementsAdminPage } from '@/app/admin';
+import { AuthEntry } from '@/app/auth';
 import { CartPage } from '@/app/cart';
 import { CheckoutPage, OrderSuccessPage } from '@/app/checkout';
 import { HomePage } from '@/app/home';
 import { NotFoundPage } from '@/app/not-found';
 import { ProductDetailsPage } from '@/app/product-details';
 import { ShopPage } from '@/app/shop';
-import { MainLayout } from '@/layouts';
+import { AdminLayout, MainLayout } from '@/layouts';
+import { AdminRoute } from './AdminRoute';
 import { ProtectedRoute } from './ProtectedRoute';
 import { RouteError } from './RouteError';
 
@@ -22,10 +24,31 @@ export const router = createBrowserRouter([
       { path: '/cart', element: <CartPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
       { path: '/orders/:orderId/success', element: <OrderSuccessPage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
+      // Open the sign-in modal over the home page.
+      { path: '/login', element: <AuthEntry view="login" /> },
+      { path: '/register', element: <AuthEntry view="register" /> },
       { path: '/account', element: <ProtectedRoute><AccountPage /></ProtectedRoute> },
       { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    // Admin sign-in dialog (email → one-time code). Outside the guard so it can be reached signed-out.
+    path: '/admin/login',
+    element: <AdminLoginPage />,
+    errorElement: <RouteError />,
+  },
+  {
+    // Admin area: own layout (no storefront header/footer), ADMIN role only.
+    path: '/admin',
+    element: (
+      <AdminRoute>
+        <AdminLayout />
+      </AdminRoute>
+    ),
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <Navigate to="announcements" replace /> },
+      { path: 'announcements', element: <AnnouncementsAdminPage /> },
     ],
   },
 ]);

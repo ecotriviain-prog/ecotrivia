@@ -17,7 +17,8 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      // Override with API_PROXY_TARGET=http://localhost:8090 when 8080 is taken.
+      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080', changeOrigin: true },
     },
   },
 });

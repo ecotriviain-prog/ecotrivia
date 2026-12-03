@@ -1,3 +1,4 @@
+export * from './announcement';
 export * from './api';
 export * from './cart';
 export * from './category';

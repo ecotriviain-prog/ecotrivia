@@ -1,13 +1,31 @@
-import { ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { Loader } from '@/components';
-import { useAuth } from '@/context';
-import { PATHS } from './paths';
+import { ReactNode, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Button, Container, Loader, StatusMessage } from '@/components';
+import { useAuth, useAuthModal } from '@/context';
 
+/** Signed-out visitors see a prompt and the sign-in modal; after signing in they land back here. */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
-  const location = useLocation();
+  const { openAuth } = useAuthModal();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (ready && !user) openAuth('login', pathname);
+  }, [ready, user, openAuth, pathname]);
+
   if (!ready) return <Loader />;
-  if (!user) return <Navigate to={PATHS.login} replace state={{ from: location.pathname }} />;
+  if (!user) {
+    return (
+      <Container>
+        <StatusMessage
+          icon="user"
+          title="Sign in to continue"
+          action={<Button onClick={() => openAuth('login', pathname)}>Sign in</Button>}
+        >
+          You need an EcoTrivia account to see this page.
+        </StatusMessage>
+      </Container>
+    );
+  }
   return <>{children}</>;
 }

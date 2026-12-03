@@ -9,6 +9,11 @@ export * from './progress-bar';
 export * from './form';
 export * from './search-input';
 export * from './nav-pill';
+export * from './switch';
+export * from './modal';
+export * from './otp-input';
+export * from './password-input';
+export * from './phone-input';
 // Layout
 export * from './container';
 export * from './section-heading';
@@ -20,6 +25,7 @@ export * from './quantity-input';
 export * from './product-card';
 export * from './product-grid';
 // Chrome
+export * from './announcement-bar';
 export * from './brand-logo';
 export * from './header';
 export * from './footer';

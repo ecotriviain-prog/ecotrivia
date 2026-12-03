@@ -7,7 +7,10 @@ export default () => ({
     expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   },
   admin: {
-    email: process.env.ADMIN_EMAIL ?? 'admin@ecotrivia.local',
-    password: process.env.ADMIN_PASSWORD ?? 'Admin@123',
+    /** Only these emails can sign in to /admin (comma-separated in ADMIN_EMAILS). */
+    emails: (process.env.ADMIN_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
   },
 });

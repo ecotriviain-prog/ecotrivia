@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { media, textStyle } from '@/theme';
 
 export const Wrapper = styled.footer`
@@ -46,10 +46,24 @@ export const LinkList = styled.ul`
   ${textStyle('bodyMd')}
 `;
 
-export const FooterLink = styled(Link)`
+const footerLinkStyles = css`
   color: ${({ theme }) => theme.palette.neutral[90]};
   transition: color ${({ theme }) => theme.transition.fast};
   &:hover { color: ${({ theme }) => theme.palette.primary[80]}; }
+`;
+
+export const FooterLink = styled(Link)`
+  ${footerLinkStyles}
+`;
+
+/** Looks like a footer link but runs an action (e.g. opens the sign-in modal). */
+export const FooterButton = styled.button`
+  ${footerLinkStyles}
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
 `;
 
 export const Bottom = styled.div`

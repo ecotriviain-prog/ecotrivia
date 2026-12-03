@@ -1,8 +1,9 @@
 import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@ecotrivia/shared-utility';
+import { useAuth, useAuthModal } from '@/context';
 import { PATHS } from '@/router/paths';
 import { Container } from '../container';
 import { BrandLogo } from '../brand-logo';
-import { Bottom, Brand, ColumnTitle, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
+import { Bottom, Brand, ColumnTitle, FooterButton, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
 
 const SHOP_LINKS = [
   { label: 'Planters & Pots', slug: 'planters-pots' },
@@ -12,6 +13,8 @@ const SHOP_LINKS = [
 ];
 
 export function Footer() {
+  const { user } = useAuth();
+  const { openAuth } = useAuthModal();
   return (
     <Wrapper>
       <Container>
@@ -34,7 +37,7 @@ export function Footer() {
             <LinkList>
               <li><FooterLink to={PATHS.account}>My orders</FooterLink></li>
               <li><FooterLink to={PATHS.cart}>Cart</FooterLink></li>
-              <li><FooterLink to={PATHS.login}>Sign in</FooterLink></li>
+              {!user && <li><FooterButton type="button" onClick={() => openAuth('login')}>Sign in</FooterButton></li>}
             </LinkList>
           </div>
           <div>

@@ -9,4 +9,7 @@ export const PATHS = {
   login: '/login',
   register: '/register',
   account: '/account',
+  admin: '/admin',
+  adminLogin: '/admin/login',
+  adminAnnouncements: '/admin/announcements',
 } as const;

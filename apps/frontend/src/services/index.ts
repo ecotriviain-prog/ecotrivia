@@ -1,3 +1,4 @@
+export * from './announcements.api';
 export * from './auth.api';
 export * from './cart.api';
 export * from './categories.api';

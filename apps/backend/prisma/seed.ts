@@ -1,5 +1,6 @@
 /**
- * Seeds categories, sample products and the admin account into `ingestdb`.
+ * Seeds categories, sample products and announcements into `ingestdb`.
+ * Admins are not seeded: they sign in at /admin/login with a one-time email code (ADMIN_EMAILS).
  * Insert-only: existing rows (matched by slug / email) are left untouched, so re-running
  * never overwrites live stock, prices or passwords.
  *
@@ -7,7 +8,6 @@
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import * as bcrypt from 'bcryptjs';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
@@ -57,6 +57,13 @@ const PRODUCTS: SeedProduct[] = [
   { n: 16, name: 'Vermicompost (5kg)', slug: 'vermicompost-5kg', category: 'soil-fertilizers', price: 249, stock: 0, tags: ['organic', 'compost'] },
 ];
 
+const ANNOUNCEMENTS = [
+  { emoji: '🚚', message: 'Free shipping on orders above ₹999', linkUrl: '/shop' },
+  { emoji: '🪴', message: 'Self-watering planters — now up to 25% off', linkUrl: '/shop?category=planters-pots' },
+  { emoji: '🌱', message: 'New-season seeds & bulbs have landed', linkUrl: '/shop?category=seeds-bulbs' },
+  { emoji: '💡', message: 'Light up your garden with solar pathway lights', linkUrl: '/shop?category=garden-lighting' },
+];
+
 async function main() {
   const categoryIds = new Map<string, string>();
   for (const [sortOrder, c] of CATEGORIES.entries()) {
@@ -86,15 +93,15 @@ async function main() {
     });
   }
 
-  const email = (process.env.ADMIN_EMAIL ?? 'admin@ecotrivia.local').toLowerCase();
-  const password = process.env.ADMIN_PASSWORD ?? 'Admin@123';
-  await prisma.user.upsert({
-    where: { email },
-    create: { email, name: 'Store Admin', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 10) },
-    update: {},
-  });
 
-  console.log(`🌱 Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, admin ${email}`);
+  // Announcements: only when there are none, so admin edits are never overwritten.
+  if ((await prisma.announcement.count()) === 0) {
+    await prisma.announcement.createMany({
+      data: ANNOUNCEMENTS.map((a, sortOrder) => ({ ...a, sortOrder })),
+    });
+  }
+
+  console.log(`🌱 Seeded ${CATEGORIES.length} categories, ${PRODUCTS.length} products, announcements`);
 }
 
 main()

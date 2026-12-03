@@ -50,18 +50,40 @@ enum PaymentMethod {
 // ───────────────────────── ingestdb tables ─────────────────────────
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
   name         String
-  passwordHash String   @map("password_hash")
-  role         UserRole @default(CUSTOMER)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Indian mobile in E.164, e.g. +919876543210. Verified by OTP later.
+  phone        String?
+  /// Null for accounts that never set a password (admin email-code login, Google).
+  passwordHash String?   @map("password_hash")
+  /// Google account id ("sub"), set when Google sign-in is enabled.
+  googleId     String?   @unique @map("google_id")
+  role         UserRole  @default(CUSTOMER)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   carts  Cart[]
   orders Order[]
 
+  @@index([phone])
   @@map("users")
+  @@schema("ingestdb")
+}
+
+/// One-time sign-in codes emailed to admins. Only a SHA-256 hash of the code is stored.
+model LoginCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([email, createdAt])
+  @@map("login_codes")
   @@schema("ingestdb")
 }
 
@@ -202,6 +224,27 @@ model OrderItem {
   @@schema("ingestdb")
 }
 
+/// Messages in the scrolling bar above the storefront header. Managed in Admin → Announcements.
+model Announcement {
+  id        String    @id @default(uuid()) @db.Uuid
+  message   String
+  /// Optional leading emoji, e.g. 🚚
+  emoji     String?
+  /// Internal path (/shop?category=seeds-bulbs) or full https:// URL.
+  linkUrl   String?   @map("link_url")
+  sortOrder Int       @default(0) @map("sort_order")
+  isActive  Boolean   @default(true) @map("is_active")
+  /// Optional schedule window; null = no limit.
+  startsAt  DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, sortOrder])
+  @@map("announcements")
+  @@schema("ingestdb")
+}
+
 // ───────────────────────── semantic views ─────────────────────────
 // Read-only. SQL lives in the semantic migrations.
 
@@ -309,5 +352,17 @@ view ProductSales {
   stock      Int
 
   @@map("product_sales")
+  @@schema("semantic")
+}
+
+/// Announcements the storefront shows right now: active and inside their schedule window.
+view ActiveAnnouncement {
+  id        String  @unique @db.Uuid
+  message   String
+  emoji     String?
+  linkUrl   String? @map("link_url")
+  sortOrder Int     @map("sort_order")
+
+  @@map("active_announcements")
   @@schema("semantic")
 }

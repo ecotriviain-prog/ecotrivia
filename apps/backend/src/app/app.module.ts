@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import configuration from './config/configuration';
 import { PrismaModule } from './database/prisma.module';
+import { AnnouncementsModule } from './features/announcements/announcements.module';
 import { AuthModule } from './features/auth/auth.module';
 import { CartModule } from './features/cart/cart.module';
 import { CategoriesModule } from './features/categories/categories.module';
@@ -24,6 +25,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     ProductsModule,
     CartModule,
     OrdersModule,
+    AnnouncementsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

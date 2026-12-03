@@ -1,6 +1,6 @@
 import { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth, useCart } from '@/context';
+import { useAuth, useAuthModal, useCart } from '@/context';
 import { PATHS } from '@/router/paths';
 import { BRAND_NAME, BrandLogo } from '../brand-logo';
 import { Container } from '../container';
@@ -20,6 +20,7 @@ const NAV_LINKS: { label: string; category: string | null }[] = [
 export function Header() {
   const { cart } = useCart();
   const { user, logout } = useAuth();
+  const { openAuth } = useAuthModal();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const activeCategory = new URLSearchParams(search).get('category');
@@ -68,8 +69,8 @@ export function Header() {
               <IconButton
                 icon="user"
                 aria-label={user ? 'My account' : 'Sign in'}
-                variant={pathname === PATHS.account || pathname === PATHS.login ? 'primary' : 'ghost'}
-                onClick={() => navigate(user ? PATHS.account : PATHS.login)}
+                variant={pathname === PATHS.account ? 'primary' : 'ghost'}
+                onClick={() => (user ? navigate(PATHS.account) : openAuth('login'))}
               />
               <IconButton
                 icon="cart"
@@ -78,6 +79,9 @@ export function Header() {
                 variant={pathname === PATHS.cart ? 'primary' : 'ghost'}
                 onClick={() => navigate(PATHS.cart)}
               />
+              {user?.role === 'ADMIN' && (
+                <IconButton icon="dashboard" aria-label="Admin" onClick={() => navigate(PATHS.admin)} />
+              )}
               {user && <IconButton icon="logout" aria-label="Log out" onClick={logout} />}
             </NavPill>
           </Actions>

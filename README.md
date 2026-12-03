@@ -23,7 +23,15 @@ yarn dev
 
 Vite proxies `/api/*` to the backend, so the frontend always calls relative `/api/...` URLs.
 
-Seeded admin (dev only): `admin@ecotrivia.local` / `Admin@123` (from `ADMIN_EMAIL` / `ADMIN_PASSWORD` at seed time).
+**Sign-in**
+
+- **Customers** — the sign-in / create-account modal (header person icon, or `/login`, `/register`).
+  Manual sign-up asks for name, email, Indian mobile number and password. "Continue with Google" is shown
+  but disabled until Google OAuth is configured.
+- **Admin** — `/admin/login` (a modal). Only emails listed in `ADMIN_EMAILS` (`apps/backend/.env`) can sign in:
+  enter the email → a 6-digit code is emailed (valid 10 min, 5 tries, single use) → enter the code.
+  Admins have no password, and a database rule enforces that. **Until an email provider is connected the code
+  is printed in the backend terminal** (look for `[mail] … admin sign-in code`).
 
 ## Database — Postgres (Neon) via Prisma
 
@@ -109,6 +117,21 @@ packages/
   IconButton, Icon, Heading / Text / Eyebrow, Badge, Card, ProgressBar, SearchInput, NavPill, form fields,
   PriceTag, Rating, QuantityInput, StatusMessage / Loader, ProductCard, ProductGrid, Header, Footer.
 
+## Admin area
+
+`/admin` (ADMIN role only; the API also enforces it on every `/api/admin/*` route, and re-checks `ADMIN_EMAILS`, so removing an email revokes access at once). The store is built
+**section by section**, and every section follows the same shape:
+
+| Layer | Where | Rule |
+|---|---|---|
+| Table | `ingestdb.<section>` | Admin writes here only |
+| View | `semantic.<view>` | Storefront reads here only (e.g. only live / in-stock rows) |
+| API | `GET /api/<section>` (public, from the view) + `/api/admin/<section>` (CRUD, from the table) | Two controllers, one service |
+| Storefront UI | `src/components/<section>` | Fetches the public endpoint |
+| Admin UI | `src/app/admin/<section>` + one line in `layouts/admin-layout/adminNav.ts` + a route | Full edit access |
+
+Sections done: **Announcements** (scrolling bar above the header — add, edit, schedule, switch off, reorder).
+
 ## API overview
 
 | Method | Path | Auth |
@@ -130,6 +153,10 @@ packages/
 | GET | `/api/orders` | admin |
 | GET | `/api/users`, `/api/users/:id` | admin |
 | PATCH | `/api/users/me` | user |
+| GET | `/api/announcements` (live only, from `semantic.active_announcements`) | — |
+| GET, POST | `/api/admin/announcements` | admin |
+| PATCH, DELETE | `/api/admin/announcements/:id` | admin |
+| PUT | `/api/admin/announcements/order` (body `{ ids }` in display order) | admin |
 
 ## Scripts
 
