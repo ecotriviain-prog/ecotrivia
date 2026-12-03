@@ -1,26 +1,29 @@
 import type { AdminCategory, CategoryInput } from '@ecotrivia/shared-utility';
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Badge, Button, FormError, Heading, IconButton, Loader, StatusMessage, Switch, Text } from '@/components';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Badge, Button, FormError, Heading, IconButton, Loader, Modal, SearchInput, StatusMessage, Switch, Text } from '@/components';
 import { invalidateNavMenu } from '@/hooks/useNavMenu';
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi } from '@/services';
+import { HeaderActions, PageHeader, SearchBox, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
 import {
-  FormSlot,
+  Branch,
+  Cell,
+  Count,
+  EmptyRow,
   Glyph,
-  HeaderActions,
-  Main,
-  Meta,
-  Order,
-  PageHeader,
-  RowActions,
-  TreeList,
-  TreeRow,
-  Wrapper,
-} from '../shared/AdminUi.style';
+  Muted,
+  NameCell,
+  NameText,
+  OrderButtons,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+} from '../shared/AdminTable.style';
 import { CategoryForm } from './components/category-form';
 
-/** What the inline form is doing. */
-type Editing = null | { mode: 'new'; parentId: string | null } | { mode: 'edit'; id: string };
+type Editing = null | { mode: 'new'; parentId: string | null } | { mode: 'edit'; category: AdminCategory };
 
 const bySort = (a: AdminCategory, b: AdminCategory) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
 
@@ -30,6 +33,7 @@ export function CategoriesAdminPage() {
   const [actionError, setActionError] = useState<string>();
   const [editing, setEditing] = useState<Editing>(null);
   const [busyId, setBusyId] = useState<string>();
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +53,7 @@ export function CategoriesAdminPage() {
     setActionError(undefined);
     try {
       await action();
-      invalidateNavMenu(); // menu links to categories
+      invalidateNavMenu();
       await load();
     } catch (err) {
       setActionError((err as Error).message);
@@ -58,12 +62,13 @@ export function CategoriesAdminPage() {
     }
   };
 
-  const tops = (items ?? []).filter((c) => !c.parentId).sort(bySort);
+  const tops = useMemo(() => (items ?? []).filter((c) => !c.parentId).sort(bySort), [items]);
   const childrenOf = (id: string) => (items ?? []).filter((c) => c.parentId === id).sort(bySort);
+  const nameOf = (id: string | null) => items?.find((c) => c.id === id)?.name;
 
   const handleSubmit = async (input: CategoryInput) => {
     if (editing?.mode === 'new') await adminCategoriesApi.create(input);
-    else if (editing?.mode === 'edit') await adminCategoriesApi.update(editing.id, input);
+    else if (editing?.mode === 'edit') await adminCategoriesApi.update(editing.category.id, input);
     setEditing(null);
     invalidateNavMenu();
     await load();
@@ -79,57 +84,97 @@ export function CategoriesAdminPage() {
     if (window.confirm(`Delete “${c.name}”? This can't be undone.`)) run(c.id, () => adminCategoriesApi.remove(c.id));
   };
 
-  const form = (initial?: AdminCategory, parentId: string | null = null) => (
-    <CategoryForm
-      initial={initial}
-      parentId={parentId}
-      parents={tops}
-      onSubmit={handleSubmit}
-      onCancel={() => setEditing(null)}
-    />
-  );
+  // Search keeps a parent row when one of its subcategories matches, so the tree still reads right.
+  const q = query.trim().toLowerCase();
+  const matches = (c: AdminCategory) => !q || c.name.toLowerCase().includes(q) || c.slug.includes(q);
 
-  const row = (c: AdminCategory, siblings: AdminCategory[], i: number, depth: number, parentHidden = false) => {
-    if (editing?.mode === 'edit' && editing.id === c.id) {
-      return <FormSlot key={c.id} $depth={depth}>{form(c)}</FormSlot>;
-    }
+  const stats = {
+    top: tops.length,
+    sub: (items ?? []).filter((c) => c.parentId).length,
+    hidden: (items ?? []).filter((c) => !c.isActive).length,
+    products: (items ?? []).reduce((n, c) => n + c.productCount, 0),
+  };
+
+  const row = (c: AdminCategory, siblings: AdminCategory[], i: number, depth: number, parentHidden: boolean, first: boolean) => {
     const hidden = !c.isActive || parentHidden;
     return (
-      <TreeRow key={c.id} $depth={depth} $dimmed={hidden} aria-busy={busyId === c.id}>
-        <Order>
-          <IconButton icon="chevronUp" size="sm" aria-label={`Move ${c.name} up`} disabled={i === 0 || !!busyId} onClick={() => move(siblings, i, -1)} />
-          <IconButton icon="chevronDown" size="sm" aria-label={`Move ${c.name} down`} disabled={i === siblings.length - 1 || !!busyId} onClick={() => move(siblings, i, 1)} />
-        </Order>
-        <Glyph aria-hidden>{c.icon}</Glyph>
-        <Main>
-          <strong>
-            {c.name}
-            {!c.isActive && <Badge $tone="neutral">Hidden</Badge>}
-            {c.isActive && parentHidden && <Badge $tone="neutral">Hidden with parent</Badge>}
-          </strong>
-          <Meta>
-            /{c.slug} · {c.productCount} product{c.productCount === 1 ? '' : 's'}
-            {depth === 0 && c.childCount > 0 && ` · ${c.childCount} subcategor${c.childCount === 1 ? 'y' : 'ies'}`}
-          </Meta>
-        </Main>
-        <RowActions>
-          {depth === 0 && (
-            <Button size="sm" variant="ghost" startIcon="plus" onClick={() => setEditing({ mode: 'new', parentId: c.id })} disabled={!!busyId}>
-              Sub
-            </Button>
-          )}
-          <Switch
-            checked={c.isActive}
-            aria-label={c.isActive ? `Hide ${c.name}` : `Show ${c.name}`}
-            disabled={busyId === c.id}
-            onChange={(isActive) => run(c.id, () => adminCategoriesApi.update(c.id, { isActive }))}
-          />
-          <IconButton icon="edit" aria-label={`Edit ${c.name}`} onClick={() => setEditing({ mode: 'edit', id: c.id })} disabled={!!busyId} />
-          <IconButton icon="trash" aria-label={`Delete ${c.name}`} onClick={() => remove(c)} disabled={!!busyId} />
-        </RowActions>
-      </TreeRow>
+      <Tr key={c.id} $depth={depth} $dimmed={hidden} $group={first && depth === 0 && i > 0} aria-busy={busyId === c.id}>
+        <Td data-label="Order">
+          <OrderButtons>
+            <IconButton icon="chevronUp" size="sm" aria-label={`Move ${c.name} up`} disabled={i === 0 || !!busyId || !!q} onClick={() => move(siblings, i, -1)} />
+            <IconButton icon="chevronDown" size="sm" aria-label={`Move ${c.name} down`} disabled={i === siblings.length - 1 || !!busyId || !!q} onClick={() => move(siblings, i, 1)} />
+          </OrderButtons>
+        </Td>
+        <Td data-wide>
+          <NameCell $depth={depth}>
+            {depth > 0 && <Branch aria-hidden>↳</Branch>}
+            <Glyph $small={depth > 0} aria-hidden>{c.icon}</Glyph>
+            <NameText>
+              <strong>{c.name}</strong>
+              <small>/shop?category={c.slug}</small>
+            </NameText>
+          </NameCell>
+        </Td>
+        <Td data-label="Type">
+          <Cell $nowrap>
+            {depth === 0 ? (
+              <Badge $tone="primary">Category</Badge>
+            ) : (
+              <>
+                <Badge $tone="secondary">Subcategory</Badge>
+                <Muted>of {nameOf(c.parentId)}</Muted>
+              </>
+            )}
+          </Cell>
+        </Td>
+        <Td data-label="Products" $align="center">
+          <Cell $align="center">
+            <Count $zero={c.productCount === 0}>{c.productCount}</Count>
+          </Cell>
+        </Td>
+        <Td data-label="On store" data-keep>
+          <Cell $nowrap>
+            <Switch
+              checked={c.isActive}
+              aria-label={c.isActive ? `Hide ${c.name}` : `Show ${c.name}`}
+              disabled={busyId === c.id}
+              onChange={(isActive) => run(c.id, () => adminCategoriesApi.update(c.id, { isActive }))}
+            />
+            {c.isActive && parentHidden && <Muted>Parent is off</Muted>}
+          </Cell>
+        </Td>
+        <Td data-label="Actions" data-keep $align="right">
+          <Cell $align="right" $nowrap>
+            {depth === 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                startIcon="plus"
+                title="Add a subcategory"
+                aria-label={`Add a subcategory to ${c.name}`}
+                onClick={() => setEditing({ mode: 'new', parentId: c.id })}
+                disabled={!!busyId}
+              >
+                Sub
+              </Button>
+            )}
+            <IconButton icon="edit" aria-label={`Edit ${c.name}`} onClick={() => setEditing({ mode: 'edit', category: c })} disabled={!!busyId} />
+            <IconButton icon="trash" aria-label={`Delete ${c.name}`} onClick={() => remove(c)} disabled={!!busyId} />
+          </Cell>
+        </Td>
+      </Tr>
     );
   };
+
+  const rows = tops.flatMap((c, i) => {
+    const kids = childrenOf(c.id);
+    const visibleKids = kids.filter(matches);
+    if (!matches(c) && visibleKids.length === 0) return [];
+    return [
+      row(c, tops, i, 0, false, true),
+      ...(q ? visibleKids : kids).map((k) => row(k, kids, kids.indexOf(k), 1, !c.isActive, false)),
+    ];
+  });
 
   return (
     <Wrapper>
@@ -137,8 +182,8 @@ export function CategoriesAdminPage() {
         <div>
           <Heading level={1} variant="headlineLg">Categories</Heading>
           <Text tone="secondary">
-            Group products for the shop page and menu. A category can hold subcategories one level deep; hidden ones
-            disappear from the store but keep their products.
+            Groups of products for the shop page. A category can have subcategories (one level). Turning one off hides it
+            from the store; its products stay.
           </Text>
         </div>
         <HeaderActions>
@@ -147,28 +192,59 @@ export function CategoriesAdminPage() {
         </HeaderActions>
       </PageHeader>
 
-      {editing?.mode === 'new' && editing.parentId === null && form(undefined, null)}
+      {items && (
+        <Toolbar>
+          <Stats>
+            <Stat><strong>{stats.top}</strong> categories</Stat>
+            <Stat><strong>{stats.sub}</strong> subcategories</Stat>
+            <Stat><strong>{stats.products}</strong> products</Stat>
+            {stats.hidden > 0 && <Stat><strong>{stats.hidden}</strong> hidden</Stat>}
+          </Stats>
+          <SearchBox>
+            <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a category" aria-label="Find a category" />
+          </SearchBox>
+        </Toolbar>
+      )}
+
       {actionError && <FormError role="alert">{actionError}</FormError>}
       {loadError && <StatusMessage tone="error" title="Couldn't load categories">{loadError}</StatusMessage>}
       {!items && !loadError && <Loader />}
       {items?.length === 0 && <StatusMessage icon="shapes" title="No categories yet">Add one to start organising products.</StatusMessage>}
 
-      {tops.length > 0 && (
-        <TreeList>
-          {tops.map((c, i) => {
-            const kids = childrenOf(c.id);
-            return (
-              <Fragment key={c.id}>
-                {row(c, tops, i, 0)}
-                {kids.map((k, j) => row(k, kids, j, 1, !c.isActive))}
-                {editing?.mode === 'new' && editing.parentId === c.id && (
-                  <FormSlot $depth={1}>{form(undefined, c.id)}</FormSlot>
-                )}
-              </Fragment>
-            );
-          })}
-        </TreeList>
+      {!!items?.length && (
+        <TableWrap>
+          <Table>
+            <thead>
+              <tr>
+                <Th $width="88px">Order</Th>
+                <Th>Category</Th>
+                <Th>Type</Th>
+                <Th $align="center" $width="96px">Products</Th>
+                <Th $width="96px">On store</Th>
+                <Th $align="right">Actions</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length ? rows : (
+                <tr><EmptyRow colSpan={6}>No category matches “{query}”.</EmptyRow></tr>
+              )}
+            </tbody>
+          </Table>
+        </TableWrap>
       )}
+
+      <Modal open={!!editing} onClose={() => setEditing(null)} labelledBy="category-form-title" size="md">
+        {editing && (
+          <CategoryForm
+            key={editing.mode === 'edit' ? editing.category.id : `new-${editing.parentId}`}
+            initial={editing.mode === 'edit' ? editing.category : undefined}
+            parentId={editing.mode === 'new' ? editing.parentId : null}
+            parents={tops}
+            onSubmit={handleSubmit}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Modal>
     </Wrapper>
   );
 }

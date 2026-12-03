@@ -6,7 +6,7 @@ export const Wrapper = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.space.lg};
-  max-width: 1040px;
+  max-width: 1180px;
 `;
 
 export const PageHeader = styled.header`
@@ -22,112 +22,61 @@ export const HeaderActions = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.space.sm};
+  flex-shrink: 0;
 `;
 
-export const TreeList = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: ${({ theme }) => theme.space.xs};
-`;
-
-/** One row; `$depth` indents children under their parent. */
-export const TreeRow = styled.li<{ $depth: number; $dimmed: boolean }>`
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: ${({ theme }) => theme.space.sm};
-  margin-left: ${({ $depth }) => $depth * 36}px;
-  padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md} ${({ theme }) => theme.space.xs}
-    ${({ theme }) => theme.space.xs};
-  background: ${({ theme, $depth }) => ($depth === 0 ? theme.colors.surface : theme.colors.background)};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  border-left: 3px solid ${({ theme, $depth }) => ($depth === 0 ? theme.colors.primary : theme.colors.outline)};
-  border-radius: ${({ theme }) => theme.radius.md};
-
-  > :not(:last-child) { opacity: ${({ $dimmed }) => ($dimmed ? 0.6 : 1)}; }
-  &[aria-busy='true'] { opacity: 0.6; }
-
-  ${media.sm} {
-    margin-left: ${({ $depth }) => $depth * 14}px;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: ${({ theme }) => theme.space.xs};
-    > :nth-child(2) { display: none; } /* icon tile */
-    > :last-child { grid-column: 1 / -1; justify-self: end; }
-  }
-`;
-
-export const FormSlot = styled.li<{ $depth: number }>`
-  margin-left: ${({ $depth }) => $depth * 36}px;
-
-  ${media.sm} { margin-left: 0; }
-`;
-
-export const Order = styled.div`
-  display: grid;
-  gap: 2px;
-`;
-
-export const Glyph = styled.span`
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.colors.surfaceContainer};
-`;
-
-export const Main = styled.div`
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-
-  strong {
-    ${textStyle('titleMd')}
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: ${({ theme }) => theme.space.xs};
-    color: ${({ theme }) => theme.colors.text};
-    overflow-wrap: anywhere;
-  }
-`;
-
-export const Meta = styled.span`
-  ${textStyle('bodySm')}
-  color: ${({ theme }) => theme.colors.textMuted};
-  overflow-wrap: anywhere;
-`;
-
-export const RowActions = styled.div`
+/** Counts + search above a table. */
+export const Toolbar = styled.div`
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.space.xs};
-
-  ${media.sm} { gap: 2px; }
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
 `;
 
-// ── Inline forms ────────────────────────────────────────────────────────────
+export const Stats = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.xs};
+`;
+
+export const Stat = styled.span`
+  ${textStyle('labelMd')}
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.surfaceContainer};
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  strong { color: ${({ theme }) => theme.colors.text}; }
+`;
+
+export const SearchBox = styled.div`
+  width: min(100%, 300px);
+`;
+
+// ── Forms (shown inside a Modal) ────────────────────────────────────────────
 
 export const Form = styled.form`
   display: grid;
   gap: ${({ theme }) => theme.space.md};
-  padding: ${({ theme }) => theme.space.lg};
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  border-radius: ${({ theme }) => theme.radius.lg};
-  box-shadow: ${({ theme }) => theme.shadow.md};
+  padding: ${({ theme }) => theme.space.xl};
 
-  ${media.sm} { padding: ${({ theme }) => theme.space.md}; }
+  ${media.sm} { padding: ${({ theme }) => theme.space.lg} ${({ theme }) => theme.space.md}; }
 `;
 
 export const FormTitle = styled.h2`
   ${textStyle('titleLg')}
+  padding-right: ${({ theme }) => theme.space.xl}; /* clear the ✕ */
   color: ${({ theme }) => theme.colors.text};
+`;
+
+export const FormIntro = styled.p`
+  ${textStyle('bodySm')}
+  margin-top: -${({ theme }) => theme.space.xs};
+  color: ${({ theme }) => theme.colors.textMuted};
 `;
 
 export const Hint = styled.span`
@@ -139,6 +88,8 @@ export const FormActions = styled.div`
   display: flex;
   justify-content: flex-end;
   gap: ${({ theme }) => theme.space.sm};
+  padding-top: ${({ theme }) => theme.space.sm};
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
 `;
 
 /** Segmented choice, e.g. "Category / Link / Heading only". */

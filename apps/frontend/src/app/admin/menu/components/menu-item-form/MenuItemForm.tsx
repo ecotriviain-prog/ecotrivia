@@ -1,7 +1,7 @@
 import { AdminCategory, AdminMenuItem, MENU_LABEL_MAX_LENGTH, MenuItemInput } from '@ecotrivia/shared-utility';
 import { FormEvent, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch } from '@/components';
-import { Form, FormActions, FormTitle, Hint, SegmentButton, Segmented } from '../../../shared/AdminUi.style';
+import { Form, FormActions, FormIntro, FormTitle, Hint, SegmentButton, Segmented } from '../../../shared/AdminUi.style';
 import { Switches } from './MenuItemForm.style';
 
 type Target = 'category' | 'url' | 'none';
@@ -18,6 +18,13 @@ interface Props {
 }
 
 const DEPTH_NAME = ['', 'menu item', 'dropdown entry', 'link'];
+
+const INTRO = [
+  '',
+  'Shown in the menu bar under the search box (and in the ☰ drawer on phones).',
+  'Shown when its menu-bar item opens. A heading here becomes a column you can add links to.',
+  'A link inside a dropdown column.',
+];
 
 export function MenuItemForm({ initial, depth, parentLabel, categories, onSubmit, onCancel }: Props) {
   const [label, setLabel] = useState(initial?.label ?? '');
@@ -70,7 +77,8 @@ export function MenuItemForm({ initial, depth, parentLabel, categories, onSubmit
 
   return (
     <Form onSubmit={handleSubmit} aria-label={title}>
-      <FormTitle>{title}</FormTitle>
+      <FormTitle id="menu-form-title">{title}</FormTitle>
+      <FormIntro>{INTRO[depth]}</FormIntro>
 
       <Field as="div">
         <span>Goes to</span>

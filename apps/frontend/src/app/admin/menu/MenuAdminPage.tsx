@@ -1,30 +1,37 @@
 import type { AdminCategory, AdminMenuItem, MenuItemInput } from '@ecotrivia/shared-utility';
 import { MENU_MAX_DEPTH } from '@ecotrivia/shared-utility';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Badge, Button, FormError, Heading, IconButton, Loader, StatusMessage, Switch, Text } from '@/components';
+import { Badge, BadgeTone, Button, FormError, Heading, Icon, IconButton, Loader, Modal, SearchInput, StatusMessage, Switch, Text } from '@/components';
 import { invalidateNavMenu } from '@/hooks/useNavMenu';
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi, adminMenuApi } from '@/services';
+import { HeaderActions, PageHeader, SearchBox, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
 import {
-  FormSlot,
+  Branch,
+  Cell,
+  EmptyRow,
   Glyph,
-  HeaderActions,
-  Main,
-  Meta,
-  Order,
-  PageHeader,
-  RowActions,
-  TreeList,
-  TreeRow,
-  Wrapper,
-} from '../shared/AdminUi.style';
+  LinkText,
+  Muted,
+  NameCell,
+  NameText,
+  OrderButtons,
+  Table,
+  TableWrap,
+  Target,
+  Td,
+  Th,
+  Tr,
+} from '../shared/AdminTable.style';
 import { MenuItemForm } from './components/menu-item-form';
+import { Preview, PreviewBar, PreviewItem } from './MenuAdminPage.style';
 
-type Editing = null | { mode: 'new'; parentId: string | null } | { mode: 'edit'; id: string };
+type Editing =
+  | null
+  | { mode: 'new'; parent: AdminMenuItem | null; depth: number }
+  | { mode: 'edit'; item: AdminMenuItem; depth: number };
 
-/** What a level is called in the UI. */
-const LEVEL = ['Menu bar', 'Dropdown', 'Link'];
-const ADD_INSIDE = ['', 'Add to dropdown', 'Add link'];
+const ADD_INSIDE = ['', 'Add to dropdown', 'Add link to column'];
 
 export function MenuAdminPage() {
   const [items, setItems] = useState<AdminMenuItem[]>();
@@ -33,6 +40,7 @@ export function MenuAdminPage() {
   const [actionError, setActionError] = useState<string>();
   const [editing, setEditing] = useState<Editing>(null);
   const [busyId, setBusyId] = useState<string>();
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -67,8 +75,8 @@ export function MenuAdminPage() {
   };
 
   const handleSubmit = async (input: MenuItemInput) => {
-    if (editing?.mode === 'new') await adminMenuApi.create({ ...input, parentId: editing.parentId });
-    else if (editing?.mode === 'edit') await adminMenuApi.update(editing.id, input);
+    if (editing?.mode === 'new') await adminMenuApi.create({ ...input, parentId: editing.parent?.id ?? null });
+    else if (editing?.mode === 'edit') await adminMenuApi.update(editing.item.id, input);
     setEditing(null);
     invalidateNavMenu();
     await load();
@@ -86,76 +94,113 @@ export function MenuAdminPage() {
     if (window.confirm(`Delete “${m.label}”${extra}? This can't be undone.`)) run(m.id, () => adminMenuApi.remove(m.id));
   };
 
-  const target = (m: AdminMenuItem) => {
-    if (m.categoryId) return `→ Category: ${m.categoryName ?? 'deleted category'}`;
-    if (m.url) return `→ ${m.url}`;
-    return 'Heading — opens its dropdown';
+  /** What this row is, in plain words. */
+  const kind = (m: AdminMenuItem, depth: number): { label: string; tone: BadgeTone } => {
+    if (depth === 1) return { label: 'Menu bar', tone: 'primary' };
+    if (depth === 2) {
+      return childrenOf(m.id).length || (!m.categoryId && !m.url)
+        ? { label: 'Dropdown column', tone: 'secondary' }
+        : { label: 'Dropdown link', tone: 'secondary' };
+    }
+    return { label: 'Link in column', tone: 'neutral' };
   };
 
-  const form = (depth: number, initial?: AdminMenuItem, parentLabel?: string) => (
-    <MenuItemForm
-      initial={initial}
-      depth={depth}
-      parentLabel={parentLabel}
-      categories={categories}
-      onSubmit={handleSubmit}
-      onCancel={() => setEditing(null)}
-    />
-  );
+  const goesTo = (m: AdminMenuItem): ReactNode => {
+    if (m.categoryId) {
+      return (
+        <Target title="Category">
+          <Icon name="tag" size={16} /> {m.categoryName ?? 'deleted category'}
+        </Target>
+      );
+    }
+    if (m.url) {
+      return (
+        <Target>
+          <Icon name="external" size={16} /> <LinkText title={m.url}>{m.url}</LinkText>
+        </Target>
+      );
+    }
+    return <Muted>Only opens its dropdown</Muted>;
+  };
 
-  /** Rows for one level, each followed by its children and any "add inside" form. */
-  const renderLevel = (parent: AdminMenuItem | null, depth: number, parentHidden: boolean): ReactNode[] => {
-    const siblings = childrenOf(parent?.id ?? null);
-    const out: ReactNode[] = [];
-    siblings.forEach((m, i) => {
+  const q = query.trim().toLowerCase();
+  const matchesDeep = (m: AdminMenuItem): boolean =>
+    !q || m.label.toLowerCase().includes(q) || childrenOf(m.id).some(matchesDeep);
+
+  /** Rows for a level, each followed by its children (depth-first, like the store menu). */
+  const rows = (parentId: string | null, depth: number, parentHidden: boolean): ReactNode[] => {
+    const siblings = childrenOf(parentId);
+    return siblings.flatMap((m, i) => {
+      if (!matchesDeep(m)) return [];
       const hidden = !m.isActive || parentHidden;
-      const linkBroken = !m.categoryId && !m.url && childrenOf(m.id).length === 0;
-      if (editing?.mode === 'edit' && editing.id === m.id) {
-        out.push(<FormSlot key={m.id} $depth={depth - 1}>{form(depth, m)}</FormSlot>);
-      } else {
-        out.push(
-          <TreeRow key={m.id} $depth={depth - 1} $dimmed={hidden} aria-busy={busyId === m.id}>
-            <Order>
-              <IconButton icon="chevronUp" size="sm" aria-label={`Move ${m.label} up`} disabled={i === 0 || !!busyId} onClick={() => move(siblings, i, -1)} />
-              <IconButton icon="chevronDown" size="sm" aria-label={`Move ${m.label} down`} disabled={i === siblings.length - 1 || !!busyId} onClick={() => move(siblings, i, 1)} />
-            </Order>
-            <Glyph aria-hidden>{m.emoji || (m.categoryId ? '🏷️' : m.url ? '🔗' : '📂')}</Glyph>
-            <Main>
-              <strong>
-                {m.label}
-                <Badge $tone="secondary">{LEVEL[depth - 1]}</Badge>
-                {m.isHighlighted && <Badge $tone="tertiary">Highlighted</Badge>}
-                {!m.isActive && <Badge $tone="neutral">Hidden</Badge>}
-                {m.isActive && parentHidden && <Badge $tone="neutral">Hidden with parent</Badge>}
-                {linkBroken && <Badge $tone="error">Not shown: no link or entries</Badge>}
-              </strong>
-              <Meta>{target(m)}</Meta>
-            </Main>
-            <RowActions>
-              {depth < MENU_MAX_DEPTH && (
-                <Button size="sm" variant="ghost" startIcon="plus" onClick={() => setEditing({ mode: 'new', parentId: m.id })} disabled={!!busyId}>
-                  {ADD_INSIDE[depth]}
-                </Button>
-              )}
+      const kids = childrenOf(m.id);
+      const empty = !m.categoryId && !m.url && kids.length === 0;
+      const k = kind(m, depth);
+      return [
+        <Tr key={m.id} $depth={depth - 1} $dimmed={hidden} $group={depth === 1 && i > 0} aria-busy={busyId === m.id}>
+          <Td data-label="Order">
+            <OrderButtons>
+              <IconButton icon="chevronUp" size="sm" aria-label={`Move ${m.label} up`} disabled={i === 0 || !!busyId || !!q} onClick={() => move(siblings, i, -1)} />
+              <IconButton icon="chevronDown" size="sm" aria-label={`Move ${m.label} down`} disabled={i === siblings.length - 1 || !!busyId || !!q} onClick={() => move(siblings, i, 1)} />
+            </OrderButtons>
+          </Td>
+          <Td data-wide>
+            <NameCell $depth={depth - 1}>
+              {depth > 1 && <Branch aria-hidden>↳</Branch>}
+              <Glyph $small={depth > 1} aria-hidden>{m.emoji || (m.categoryId ? '🏷️' : m.url ? '🔗' : '📂')}</Glyph>
+              <NameText>
+                <strong>{m.label}</strong>
+                {kids.length > 0 && <small>{kids.length} inside</small>}
+                {m.isHighlighted && <small>★ Accent colour</small>}
+                {empty && <small>⚠️ Not shown yet: give it a link or add entries</small>}
+              </NameText>
+            </NameCell>
+          </Td>
+          <Td data-label="Shows as">
+            <Cell $nowrap><Badge $tone={k.tone}>{k.label}</Badge></Cell>
+          </Td>
+          <Td data-label="Goes to">
+            <Cell>{goesTo(m)}</Cell>
+          </Td>
+          <Td data-label="On store" data-keep>
+            <Cell $nowrap>
               <Switch
                 checked={m.isActive}
                 aria-label={m.isActive ? `Hide ${m.label}` : `Show ${m.label}`}
                 disabled={busyId === m.id}
                 onChange={(isActive) => run(m.id, () => adminMenuApi.update(m.id, { isActive }))}
               />
-              <IconButton icon="edit" aria-label={`Edit ${m.label}`} onClick={() => setEditing({ mode: 'edit', id: m.id })} disabled={!!busyId} />
+              {m.isActive && parentHidden && <Muted>Parent is off</Muted>}
+            </Cell>
+          </Td>
+          <Td data-label="Actions" data-keep $align="right">
+            <Cell $align="right" $nowrap>
+              {depth < MENU_MAX_DEPTH && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  startIcon="plus"
+                  title={ADD_INSIDE[depth]}
+                  aria-label={`${ADD_INSIDE[depth]}: ${m.label}`}
+                  onClick={() => setEditing({ mode: 'new', parent: m, depth: depth + 1 })}
+                  disabled={!!busyId}
+                >
+                  Add
+                </Button>
+              )}
+              <IconButton icon="edit" aria-label={`Edit ${m.label}`} onClick={() => setEditing({ mode: 'edit', item: m, depth })} disabled={!!busyId} />
               <IconButton icon="trash" aria-label={`Delete ${m.label}`} onClick={() => remove(m)} disabled={!!busyId} />
-            </RowActions>
-          </TreeRow>,
-        );
-      }
-      out.push(...renderLevel(m, depth + 1, hidden));
+            </Cell>
+          </Td>
+        </Tr>,
+        ...rows(m.id, depth + 1, hidden),
+      ];
     });
-    if (parent && editing?.mode === 'new' && editing.parentId === parent.id) {
-      out.push(<FormSlot key={`new-${parent.id}`} $depth={depth - 1}>{form(depth, undefined, parent.label)}</FormSlot>);
-    }
-    return out;
   };
+
+  const tops = childrenOf(null);
+  const live = tops.filter((m) => m.isActive && (m.categoryId || m.url || childrenOf(m.id).some((c) => c.isActive)));
+  const tableRows = items ? rows(null, 1, false) : [];
 
   return (
     <Wrapper>
@@ -163,23 +208,88 @@ export function MenuAdminPage() {
         <div>
           <Heading level={1} variant="headlineLg">Header menu</Heading>
           <Text tone="secondary">
-            The menu under the store's search bar (and in the ☰ drawer on phones). Each item can open a dropdown
-            with columns of links. Links can go to a category or any page.
+            The menu under the store's search box (in the ☰ drawer on phones). A menu-bar item can open a dropdown;
+            a dropdown can have columns, and columns hold links.
           </Text>
         </div>
         <HeaderActions>
           <Button variant="outlined" startIcon="external" onClick={() => window.open(PATHS.home, '_blank')}>View store</Button>
-          <Button startIcon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })}>New menu item</Button>
+          <Button startIcon="plus" onClick={() => setEditing({ mode: 'new', parent: null, depth: 1 })}>New menu item</Button>
         </HeaderActions>
       </PageHeader>
 
-      {editing?.mode === 'new' && editing.parentId === null && form(1)}
+      {items && (
+        <Preview aria-label="Menu bar preview">
+          <Text variant="labelMd" tone="muted">How the menu bar reads on the store</Text>
+          {live.length ? (
+            <PreviewBar>
+              {live.map((m) => (
+                <PreviewItem key={m.id} $highlight={m.isHighlighted}>
+                  {m.emoji && <span aria-hidden>{m.emoji}</span>}
+                  {m.label}
+                  {childrenOf(m.id).some((c) => c.isActive) && <Icon name="chevronDown" size={14} />}
+                </PreviewItem>
+              ))}
+            </PreviewBar>
+          ) : (
+            <Text tone="muted">Nothing is visible, so the store shows no menu bar.</Text>
+          )}
+        </Preview>
+      )}
+
+      {items && (
+        <Toolbar>
+          <Stats>
+            <Stat><strong>{tops.length}</strong> menu-bar items</Stat>
+            <Stat><strong>{items.length - tops.length}</strong> dropdown entries</Stat>
+            {items.some((m) => !m.isActive) && <Stat><strong>{items.filter((m) => !m.isActive).length}</strong> hidden</Stat>}
+          </Stats>
+          <SearchBox>
+            <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a menu item" aria-label="Find a menu item" />
+          </SearchBox>
+        </Toolbar>
+      )}
+
       {actionError && <FormError role="alert">{actionError}</FormError>}
       {loadError && <StatusMessage tone="error" title="Couldn't load the menu">{loadError}</StatusMessage>}
       {!items && !loadError && <Loader />}
       {items?.length === 0 && <StatusMessage icon="list" title="The menu is empty">Add a first item to show the menu bar.</StatusMessage>}
 
-      {!!items?.length && <TreeList>{renderLevel(null, 1, false)}</TreeList>}
+      {!!items?.length && (
+        <TableWrap>
+          <Table>
+            <thead>
+              <tr>
+                <Th $width="80px">Order</Th>
+                <Th>Menu item</Th>
+                <Th $width="150px">Shows as</Th>
+                <Th>Goes to</Th>
+                <Th $width="96px">On store</Th>
+                <Th $align="right">Actions</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.length ? tableRows : (
+                <tr><EmptyRow colSpan={6}>No menu item matches “{query}”.</EmptyRow></tr>
+              )}
+            </tbody>
+          </Table>
+        </TableWrap>
+      )}
+
+      <Modal open={!!editing} onClose={() => setEditing(null)} labelledBy="menu-form-title" size="md">
+        {editing && (
+          <MenuItemForm
+            key={editing.mode === 'edit' ? editing.item.id : `new-${editing.parent?.id ?? 'top'}`}
+            initial={editing.mode === 'edit' ? editing.item : undefined}
+            depth={editing.depth}
+            parentLabel={editing.mode === 'new' ? editing.parent?.label : undefined}
+            categories={categories}
+            onSubmit={handleSubmit}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Modal>
     </Wrapper>
   );
 }

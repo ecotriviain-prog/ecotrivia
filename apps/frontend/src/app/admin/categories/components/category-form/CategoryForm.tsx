@@ -1,7 +1,7 @@
 import { AdminCategory, CategoryInput, slugify } from '@ecotrivia/shared-utility';
 import { FormEvent, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch, TextArea } from '@/components';
-import { Form, FormActions, FormTitle, Hint } from '../../../shared/AdminUi.style';
+import { Form, FormActions, FormIntro, FormTitle, Hint } from '../../../shared/AdminUi.style';
 import { SlugPreview } from './CategoryForm.style';
 
 interface Props {
@@ -53,7 +53,8 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
 
   return (
     <Form onSubmit={handleSubmit} aria-label={title}>
-      <FormTitle>{title}</FormTitle>
+      <FormTitle id="category-form-title">{title}</FormTitle>
+      <FormIntro>Categories group products on the shop page. Link one from the header menu to show it there.</FormIntro>
 
       <FormRow>
         <Field>
