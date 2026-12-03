@@ -10,3 +10,7 @@ export const Hint = styled.span`
   ${textStyle('bodySm')}
   color: ${({ theme }) => theme.colors.textMuted};
 `;
+
+export const Captcha = styled.div`
+  &:empty { display: none; }
+`;

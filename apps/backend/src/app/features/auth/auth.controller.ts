@@ -1,50 +1,40 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
+import { AuthGuard } from '../../common/guards/auth.guard';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { UsersService } from '../users/users.service';
-import { AdminLoginService } from './admin-login.service';
-import { AuthService } from './auth.service';
-import { RequestAdminCodeDto, VerifyAdminCodeDto } from './dto/admin-code.dto';
-import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import { ClerkAuthService } from './clerk-auth.service';
+import { AdminEmailDto } from './dto/admin-email.dto';
 
+/** Sign-in itself happens in the browser with Clerk; these endpoints only bridge to our DB. */
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly auth: AuthService,
+    private readonly clerk: ClerkAuthService,
     private readonly users: UsersService,
-    private readonly adminLogin: AdminLoginService,
   ) {}
 
-  /** Step 1 of admin sign-in: email a one-time code (allow-listed emails only). */
-  @Post('admin/code')
+  /** Admin sign-in step 0: 403 unless the email is allow-listed. */
+  @Post('admin/prepare')
   @HttpCode(200)
-  requestAdminCode(@Body() dto: RequestAdminCodeDto) {
-    return this.adminLogin.requestCode(dto.email);
+  prepareAdmin(@Body() dto: AdminEmailDto) {
+    return this.clerk.prepareAdmin(dto.email);
   }
 
-  /** Step 2: exchange the code for an admin access token. */
-  @Post('admin/verify')
-  @HttpCode(200)
-  verifyAdminCode(@Body() dto: VerifyAdminCodeDto) {
-    return this.auth.verifyAdminCode(dto.email, dto.code);
-  }
-
-  @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
-  }
-
-  @Post('login')
-  @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
-  }
-
+  /** The signed-in user (created in ingestdb.users on first call). */
   @Get('me')
-  @UseGuards(JwtAuthGuard)
-  me(@CurrentUser() user: JwtPayload) {
+  @UseGuards(AuthGuard)
+  async me(@CurrentUser() user: AuthUser) {
+    await this.users.touchLogin(user.sub);
+    return this.users.findById(user.sub);
+  }
+
+  /** Re-copies name / email / phone from Clerk, e.g. right after sign-up. */
+  @Post('sync')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  async sync(@CurrentUser() user: AuthUser) {
+    await this.clerk.sync(user.clerkUserId);
     return this.users.findById(user.sub);
   }
 }

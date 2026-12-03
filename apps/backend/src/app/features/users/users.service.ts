@@ -1,60 +1,48 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import * as bcrypt from 'bcryptjs';
-import { User } from '@ecotrivia/shared-utility';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { User, UserRole } from '@ecotrivia/shared-utility';
 import type { User as UserRow } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 /**
- * Users live in `ingestdb.users`. Customers sign in with email + password;
- * admins have no password and sign in with an emailed code (AdminLoginService).
+ * Users live in `ingestdb.users`, one row per Clerk account (linked by clerk_user_id).
+ * Clerk owns credentials; this table holds what the shop needs (name, phone, role, orders).
  */
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Customer sign-up. Admin accounts are only ever created by `upsertAdmin`. */
-  async create(input: { email: string; password: string; name: string; phone?: string }): Promise<User> {
-    const email = input.email.toLowerCase();
-    if (await this.prisma.user.findUnique({ where: { email } })) {
-      throw new ConflictException('Email is already registered');
-    }
-    const row = await this.prisma.user.create({
-      data: {
-        email,
-        name: input.name,
-        phone: input.phone,
-        role: 'CUSTOMER',
-        passwordHash: await bcrypt.hash(input.password, 10),
-      },
-    });
-    return toUser(row);
-  }
-
-  async validateCredentials(email: string, password: string): Promise<User | null> {
-    const row = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
-    // Admins and password-less accounts can never sign in with a password.
-    if (!row || row.role === 'ADMIN' || !row.passwordHash) return null;
-    if (!(await bcrypt.compare(password, row.passwordHash))) return null;
-    return toUser(await this.touchLogin(row.id));
+  findByClerkId(clerkUserId: string) {
+    return this.prisma.user.findUnique({ where: { clerkUserId } });
   }
 
   /**
-   * Called after a verified admin email code. Creates the admin on first sign-in, or
-   * promotes an existing account — clearing any password so the code stays the only way in.
+   * Insert or refresh the row for a Clerk account. Matches on clerk_user_id first, then on
+   * email (links a pre-Clerk row). A phone already saved here is kept if Clerk has none.
    */
-  async upsertAdmin(email: string): Promise<User> {
-    const row = await this.prisma.user.upsert({
-      where: { email },
-      create: { email, name: 'EcoTrivia Admin', role: 'ADMIN', lastLoginAt: new Date() },
-      update: { role: 'ADMIN', passwordHash: null, lastLoginAt: new Date() },
-    });
-    return toUser(row);
+  async upsertFromClerk(input: { clerkUserId: string; email: string; name: string; phone?: string; role: UserRole }) {
+    const existing =
+      (await this.findByClerkId(input.clerkUserId)) ??
+      (await this.prisma.user.findUnique({ where: { email: input.email } }));
+    const data = {
+      clerkUserId: input.clerkUserId,
+      email: input.email,
+      name: input.name,
+      role: input.role,
+      ...(input.phone ? { phone: input.phone } : {}),
+    };
+    return existing
+      ? this.prisma.user.update({ where: { id: existing.id }, data })
+      : this.prisma.user.create({ data: { ...data, lastLoginAt: new Date() } });
   }
 
-  private touchLogin(id: string) {
-    return this.prisma.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
+  async setRole(id: string, role: UserRole) {
+    await this.prisma.user.update({ where: { id }, data: { role } });
+  }
+
+  async touchLogin(id: string) {
+    await this.prisma.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
   }
 
   async findAll(): Promise<User[]> {
@@ -70,7 +58,8 @@ export class UsersService {
 
   async update(id: string, dto: UpdateUserDto): Promise<User> {
     await this.findById(id);
-    return toUser(await this.prisma.user.update({ where: { id }, data: dto }));
+    const data = { ...dto, ...(dto.phone ? { phone: `+91${dto.phone}` } : {}) };
+    return toUser(await this.prisma.user.update({ where: { id }, data }));
   }
 }
 

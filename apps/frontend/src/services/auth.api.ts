@@ -1,14 +1,13 @@
-import type { AdminCodeSent, AuthResponse, RegisterInput, User } from '@ecotrivia/shared-utility';
+import type { UpdateProfileInput, User } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
+/** Sign-in itself happens with Clerk in the browser; these calls bridge to our own user row. */
 export const authApi = {
-  login: (email: string, password: string) => http<AuthResponse>('/auth/login', 'POST', { email, password }),
-  register: (input: RegisterInput) => http<AuthResponse>('/auth/register', 'POST', input),
+  /** Our user for the current Clerk session (created on first call). */
   me: () => http<User>('/auth/me'),
-
-  /** Admin step 1: email a one-time code (only allow-listed admin emails). */
-  requestAdminCode: (email: string) => http<AdminCodeSent>('/auth/admin/code', 'POST', { email }),
-  /** Admin step 2: exchange the code for an admin session. */
-  verifyAdminCode: (email: string, code: string) =>
-    http<AuthResponse>('/auth/admin/verify', 'POST', { email, code }),
+  /** Re-copy name / email / phone from Clerk. */
+  sync: () => http<User>('/auth/sync', 'POST'),
+  /** Admin step 0: 403 unless the email is allow-listed; makes sure Clerk can email it a code. */
+  prepareAdmin: (email: string) => http<{ ok: true }>('/auth/admin/prepare', 'POST', { email }),
+  updateProfile: (input: UpdateProfileInput) => http<User>('/users/me', 'PATCH', input),
 };

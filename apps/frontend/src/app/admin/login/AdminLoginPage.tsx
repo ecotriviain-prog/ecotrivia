@@ -1,10 +1,11 @@
-import { ADMIN_CODE_LENGTH, AdminCodeSent } from '@ecotrivia/shared-utility';
+import { useClerk, useSignIn } from '@clerk/react';
+import { AUTH_CODE_LENGTH } from '@ecotrivia/shared-utility';
 import { FormEvent, useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { BrandLogo, Button, Field, FormError, Icon, Input, Modal, OtpInput } from '@/components';
 import { useAuth } from '@/context';
 import { PATHS } from '@/router/paths';
-import { authApi } from '@/services';
+import { authApi, clerkErrorMessage } from '@/services';
 import {
   BackLink,
   Badge,
@@ -18,15 +19,20 @@ import {
   Subheading,
 } from './AdminLoginPage.style';
 
-type Step = { name: 'email' } | { name: 'code'; sent: AdminCodeSent };
+type Step = { name: 'email' } | { name: 'code' } | { name: 'finishing' };
+
+const RESEND_AFTER_SECONDS = 30;
 
 /**
  * Admin sign-in, shown as a dialog over a brand backdrop.
- * Step 1: email only (must be an allow-listed admin email). Step 2: the 6-digit code emailed to it.
+ * Step 1: email only — the API refuses anything not in ADMIN_EMAILS.
+ * Step 2: the 6-digit code Clerk emails to that inbox. The API grants ADMIN from the
+ * verified email, so a code for any other address never reaches /admin.
  */
 export function AdminLoginPage() {
-  const { user, ready, verifyAdminCode } = useAuth();
-  const navigate = useNavigate();
+  const { user, ready } = useAuth();
+  const clerk = useClerk();
+  const { signIn } = useSignIn();
   const from = (useLocation().state as { from?: string } | null)?.from ?? PATHS.adminAnnouncements;
 
   const [step, setStep] = useState<Step>({ name: 'email' });
@@ -42,16 +48,26 @@ export function AdminLoginPage() {
     return () => window.clearTimeout(t);
   }, [resendIn]);
 
+  // Signed in and our API says ADMIN: straight in.
   if (ready && user?.role === 'ADMIN') return <Navigate to={from} replace />;
+
+  const finishing = step.name === 'finishing';
+  // Clerk finished but the API didn't grant ADMIN (shouldn't happen for an allow-listed email).
+  const notAdmin = finishing && ready && user && user.role !== 'ADMIN';
 
   const requestCode = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      const sent = await authApi.requestAdminCode(email.trim());
-      setStep({ name: 'code', sent });
+      const address = email.trim().toLowerCase();
+      await authApi.prepareAdmin(address); // 403 for anyone not allow-listed
+      // One session per browser: leave any customer session before signing in as admin.
+      if (clerk.isSignedIn) await clerk.signOut(() => undefined);
+      const { error } = await signIn.emailCode.sendCode({ emailAddress: address });
+      if (error) throw new Error(clerkErrorMessage(error));
+      setStep({ name: 'code' });
       setCode('');
-      setResendIn(sent.resendAfterSeconds);
+      setResendIn(RESEND_AFTER_SECONDS);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -60,12 +76,17 @@ export function AdminLoginPage() {
   };
 
   const verify = async (value = code) => {
-    if (value.length !== ADMIN_CODE_LENGTH || busy) return;
+    if (value.length !== AUTH_CODE_LENGTH || busy) return;
     setBusy(true);
     setError(undefined);
     try {
-      await verifyAdminCode(email.trim(), value);
-      navigate(from, { replace: true });
+      const { error } = await signIn.emailCode.verifyCode({ code: value });
+      if (error) throw new Error(clerkErrorMessage(error));
+      if (signIn.status !== 'complete') throw new Error("We couldn't finish signing you in. Request a new code.");
+      const { error: finalizeError } = await signIn.finalize();
+      if (finalizeError) throw new Error(clerkErrorMessage(finalizeError));
+      // AuthProvider now loads our user; the redirect above fires once it's ADMIN.
+      setStep({ name: 'finishing' });
     } catch (err) {
       setError((err as Error).message);
       setCode('');
@@ -92,17 +113,27 @@ export function AdminLoginPage() {
             <Heading id="admin-login-title">Admin sign-in</Heading>
             <Subheading>Enter your admin email. We'll send a one-time code to that inbox.</Subheading>
           </div>
+        ) : finishing ? (
+          <div>
+            <Heading id="admin-login-title">Signing you in…</Heading>
+            <Subheading>Opening the admin area.</Subheading>
+          </div>
         ) : (
           <div>
             <Heading id="admin-login-title">Check your email</Heading>
             <Subheading>
-              We sent a {ADMIN_CODE_LENGTH}-digit code to <strong>{step.sent.sentTo}</strong>. It expires in{' '}
-              {Math.round(step.sent.expiresInSeconds / 60)} minutes.
+              We sent a {AUTH_CODE_LENGTH}-digit code to <strong>{email.trim()}</strong>. It expires in 10 minutes.
             </Subheading>
           </div>
         )}
 
-        <Form onSubmit={onSubmit}>
+        {notAdmin && (
+          <FormError role="alert">
+            <Icon name="alert" size={18} /> {user.email} doesn't have admin access.
+          </FormError>
+        )}
+
+        <Form onSubmit={onSubmit} hidden={finishing}>
           {step.name === 'email' ? (
             <Field>
               Email
@@ -123,7 +154,7 @@ export function AdminLoginPage() {
               onComplete={verify}
               disabled={busy}
               invalid={!!error}
-              length={ADMIN_CODE_LENGTH}
+              length={AUTH_CODE_LENGTH}
             />
           )}
 
@@ -133,7 +164,7 @@ export function AdminLoginPage() {
             </FormError>
           )}
 
-          <Button type="submit" size="lg" fullWidth disabled={busy || (step.name === 'code' && code.length < ADMIN_CODE_LENGTH)}>
+          <Button type="submit" size="lg" fullWidth disabled={busy || (step.name === 'code' && code.length < AUTH_CODE_LENGTH)}>
             {busy ? 'Please wait…' : step.name === 'email' ? 'Send code' : 'Verify & sign in'}
           </Button>
 

@@ -77,6 +77,8 @@ export const Tabs = styled.div`
   margin-right: ${({ theme }) => theme.space.xl}; /* clear the close button */
   border-radius: ${({ theme }) => theme.radius.pill};
   background: ${({ theme }) => theme.colors.surfaceContainer};
+
+  &[hidden] { display: none; }
 `;
 
 export const Tab = styled.button`

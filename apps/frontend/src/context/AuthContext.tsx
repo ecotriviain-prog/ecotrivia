@@ -1,64 +1,52 @@
-import type { AuthResponse, RegisterInput, User } from '@ecotrivia/shared-utility';
+import { useAuth as useClerkAuth, useClerk } from '@clerk/react';
+import type { User } from '@ecotrivia/shared-utility';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authApi, TOKEN_STORAGE_KEY } from '@/services';
+import { authApi } from '@/services';
 
 interface AuthContextValue {
+  /** Our user row (role, phone, …) for the Clerk session, or null when signed out. */
   user: User | null;
+  /** False until Clerk has loaded and, if signed in, our user has been fetched. */
   ready: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
-  /** Admin sign-in step 2 (step 1 is authApi.requestAdminCode). */
-  verifyAdminCode: (email: string, code: string) => Promise<void>;
-  logout: () => void;
+  /** Re-reads the profile from Clerk into our DB, e.g. after sign-up. */
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Bridges Clerk's session to our API: whenever the Clerk user changes, fetch /auth/me. */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { isLoaded, isSignedIn, userId } = useClerkAuth();
+  const clerk = useClerk();
   const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
+  /** The Clerk user id (or null) that `user` currently reflects. */
+  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    if (!localStorage.getItem(TOKEN_STORAGE_KEY)) {
-      setReady(true);
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      setUser(null);
+      setLoadedFor(null);
       return;
     }
+    let cancelled = false;
     authApi
       .me()
-      .then(setUser)
-      .catch(() => localStorage.removeItem(TOKEN_STORAGE_KEY))
-      .finally(() => setReady(true));
-  }, []);
+      .then((u) => !cancelled && setUser(u))
+      .catch(() => !cancelled && setUser(null))
+      .finally(() => !cancelled && setLoadedFor(userId));
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn, userId]);
 
-  const startSession = useCallback((res: AuthResponse) => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.accessToken);
-    setUser(res.user);
-  }, []);
+  const ready = isLoaded && loadedFor === (isSignedIn ? userId : null);
 
-  const login = useCallback(
-    async (email: string, password: string) => startSession(await authApi.login(email, password)),
-    [startSession],
-  );
+  const refresh = useCallback(async () => setUser(await authApi.sync()), []);
+  const logout = useCallback(() => clerk.signOut(), [clerk]);
 
-  const register = useCallback(
-    async (input: RegisterInput) => startSession(await authApi.register(input)),
-    [startSession],
-  );
-
-  const verifyAdminCode = useCallback(
-    async (email: string, code: string) => startSession(await authApi.verifyAdminCode(email, code)),
-    [startSession],
-  );
-
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    setUser(null);
-  }, []);
-
-  const value = useMemo(
-    () => ({ user, ready, login, register, verifyAdminCode, logout }),
-    [user, ready, login, register, verifyAdminCode, logout],
-  );
+  const value = useMemo(() => ({ user, ready, refresh, logout }), [user, ready, refresh, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

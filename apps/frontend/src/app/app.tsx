@@ -1,20 +1,31 @@
+import { ClerkProvider } from '@clerk/react';
 import { RouterProvider } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { AuthModalProvider, AuthProvider, CartProvider } from '@/context';
 import { router } from '@/router';
 import { GlobalStyles, theme } from '@/theme';
 
+const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+if (!PUBLISHABLE_KEY) throw new Error('VITE_CLERK_PUBLISHABLE_KEY is missing — add it to apps/frontend/.env');
+
 export default function App() {
   return (
-    <ThemeProvider theme={theme}>
-      <GlobalStyles />
-      <AuthProvider>
-        <CartProvider>
-          <AuthModalProvider>
-            <RouterProvider router={router} />
-          </AuthModalProvider>
-        </CartProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <ClerkProvider
+      publishableKey={PUBLISHABLE_KEY}
+      afterSignOutUrl="/"
+      routerPush={(to) => router.navigate(to)}
+      routerReplace={(to) => router.navigate(to, { replace: true })}
+    >
+      <ThemeProvider theme={theme}>
+        <GlobalStyles />
+        <AuthProvider>
+          <CartProvider>
+            <AuthModalProvider>
+              <RouterProvider router={router} />
+            </AuthModalProvider>
+          </CartProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </ClerkProvider>
   );
 }

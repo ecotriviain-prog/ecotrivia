@@ -1,7 +1,7 @@
+import { getToken } from '@clerk/react';
 import type { ApiError } from '@ecotrivia/shared-utility';
 
 const BASE_URL = '/api';
-export const TOKEN_STORAGE_KEY = 'ecotrivia.token';
 
 export class HttpError extends Error {
   constructor(
@@ -14,8 +14,17 @@ export class HttpError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+/** The Clerk session token, or null when signed out (or if Clerk couldn't load). */
+const sessionToken = async (): Promise<string | null> => {
+  try {
+    return await getToken();
+  } catch {
+    return null;
+  }
+};
+
 export async function http<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
-  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  const token = await sessionToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {

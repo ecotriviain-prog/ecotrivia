@@ -55,7 +55,7 @@
  *
  *  [x] Phase 0 — Monorepo scaffold, NestJS API, React app, Botanical Living design system
  *  [x] Phase 1 — Database: Prisma + Neon — tables in `ingestdb`, read views in `semantic`
- *  [ ] Phase 2 — Auth: Clerk (replace custom JWT login)          → see section 4
+ *  [x] Phase 2 — Auth: Clerk (replace custom JWT login)          → see section 4
  *  [ ] Phase 3 — Images: Backblaze B2 + Cloudflare CDN           → see section 5
  *  [ ] Phase 4 — Deploy free stack: Render + Cloudflare Pages    → see section 6
  *  [ ] Phase 5 — Payments (Razorpay), admin dashboard UI, UI from Stitch designs

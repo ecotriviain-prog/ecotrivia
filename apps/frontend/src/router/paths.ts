@@ -9,6 +9,8 @@ export const PATHS = {
   login: '/login',
   register: '/register',
   account: '/account',
+  /** Google sign-in lands here, then moves on. */
+  ssoCallback: '/sso-callback',
   admin: '/admin',
   adminLogin: '/admin/login',
   adminAnnouncements: '/admin/announcements',

@@ -15,19 +15,22 @@ function GoogleMark() {
 interface Props {
   /** Off until Google OAuth credentials are configured. */
   enabled?: boolean;
+  /** True while redirecting to Google. */
+  busy?: boolean;
   onClick?: () => void;
 }
 
-export function GoogleButton({ enabled = false, onClick }: Props) {
+export function GoogleButton({ enabled = false, busy = false, onClick }: Props) {
   return (
     <Button
       type="button"
       onClick={onClick}
-      disabled={!enabled}
+      disabled={!enabled || busy}
+      aria-busy={busy}
       title={enabled ? undefined : 'Google sign-in is coming soon'}
     >
       <GoogleMark />
-      Continue with Google
+      {busy ? 'Opening Google…' : 'Continue with Google'}
       {!enabled && <Soon>Soon</Soon>}
     </Button>
   );

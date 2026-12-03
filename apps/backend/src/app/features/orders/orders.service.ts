@@ -4,7 +4,7 @@ import { Order, ShippingAddress } from '@ecotrivia/shared-utility';
 import type { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
-import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { MailService } from '../../mail/mail.service';
 import { CartService } from '../cart/cart.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -24,7 +24,7 @@ export class OrdersService {
    * Places an order in one transaction: reserve stock (fails if any line is short),
    * write the order + item snapshots, empty the cart. Nothing is saved if any step fails.
    */
-  async create(dto: CreateOrderDto, user?: JwtPayload): Promise<Order> {
+  async create(dto: CreateOrderDto, user?: AuthUser): Promise<Order> {
     const cart = await this.cart.get(dto.cartId);
     if (cart.items.length === 0) throw new BadRequestException('Your cart is empty');
 
@@ -83,7 +83,7 @@ export class OrdersService {
     return rows.map(toOrder);
   }
 
-  async findOne(id: string, user?: JwtPayload): Promise<Order> {
+  async findOne(id: string, user?: AuthUser): Promise<Order> {
     const row = await this.prisma.order.findUnique({ where: { id }, include: WITH_ITEMS });
     if (!row) throw new NotFoundException('Order not found');
     if (row.userId && row.userId !== user?.sub && user?.role !== 'ADMIN') {

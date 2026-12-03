@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AccountPage } from '@/app/account';
 import { AdminLoginPage, AnnouncementsAdminPage } from '@/app/admin';
-import { AuthEntry } from '@/app/auth';
+import { AuthEntry, SsoCallbackPage } from '@/app/auth';
 import { CartPage } from '@/app/cart';
 import { CheckoutPage, OrderSuccessPage } from '@/app/checkout';
 import { HomePage } from '@/app/home';
@@ -27,6 +27,7 @@ export const router = createBrowserRouter([
       // Open the sign-in modal over the home page.
       { path: '/login', element: <AuthEntry view="login" /> },
       { path: '/register', element: <AuthEntry view="register" /> },
+      { path: '/sso-callback', element: <SsoCallbackPage /> },
       { path: '/account', element: <ProtectedRoute><AccountPage /></ProtectedRoute> },
       { path: '*', element: <NotFoundPage /> },
     ],

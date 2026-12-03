@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@ecotrivia/shared-utility';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { AuthUser } from '../interfaces/auth-user.interface';
 
-/** Use after JwtAuthGuard: `@UseGuards(JwtAuthGuard, RolesGuard) @Roles('ADMIN')`. */
+/** Use after AuthGuard: `@UseGuards(AuthGuard, RolesGuard) @Roles('ADMIN')`. */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
@@ -19,7 +19,7 @@ export class RolesGuard implements CanActivate {
       ctx.getClass(),
     ]);
     if (!required?.length) return true;
-    const user: JwtPayload | undefined = ctx.switchToHttp().getRequest().user;
+    const user: AuthUser | undefined = ctx.switchToHttp().getRequest().user;
     if (!user || !required.includes(user.role)) {
       throw new ForbiddenException('You do not have permission to do this');
     }

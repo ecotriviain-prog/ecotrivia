@@ -42,6 +42,8 @@ export const Subheading = styled.p`
 export const Form = styled.form`
   display: grid;
   gap: ${({ theme }) => theme.space.md};
+
+  &[hidden] { display: none; }
 `;
 
 export const Resend = styled.div`

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AnnouncementsService } from './announcements.service';
 import { CreateAnnouncementDto, ReorderAnnouncementsDto, UpdateAnnouncementDto } from './dto/announcement.dto';
@@ -18,7 +18,7 @@ export class AnnouncementsController {
 
 /** Admin: full CRUD over every announcement, including off / scheduled / expired. */
 @Controller('admin/announcements')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class AdminAnnouncementsController {
   constructor(private readonly announcements: AnnouncementsService) {}

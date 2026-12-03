@@ -23,15 +23,28 @@ yarn dev
 
 Vite proxies `/api/*` to the backend, so the frontend always calls relative `/api/...` URLs.
 
-**Sign-in**
+**Sign-in (Clerk)**
 
-- **Customers** — the sign-in / create-account modal (header person icon, or `/login`, `/register`).
-  Manual sign-up asks for name, email, Indian mobile number and password. "Continue with Google" is shown
-  but disabled until Google OAuth is configured.
-- **Admin** — `/admin/login` (a modal). Only emails listed in `ADMIN_EMAILS` (`apps/backend/.env`) can sign in:
-  enter the email → a 6-digit code is emailed (valid 10 min, 5 tries, single use) → enter the code.
-  Admins have no password, and a database rule enforces that. **Until an email provider is connected the code
-  is printed in the backend terminal** (look for `[mail] … admin sign-in code`).
+Sign-in is handled by [Clerk](https://clerk.com) behind our own modals. Keys live in the gitignored
+`.env` files: `CLERK_SECRET_KEY` in `apps/backend/.env`, `VITE_CLERK_PUBLISHABLE_KEY` in `apps/frontend/.env`.
+
+- **Customers**: the sign-in / create-account modal (header person icon, or `/login`, `/register`).
+  - Sign in with email + password, or "Email me a code".
+  - Sign-up asks for name, email, Indian mobile number and password, then a 6-digit code Clerk emails.
+  - "Continue with Google" goes through Clerk and returns to `/sso-callback`.
+- **Admin**: `/admin/login` (a modal). Only emails listed in `ADMIN_EMAILS` (`apps/backend/.env`) get in:
+  - Enter the email. The API refuses any other address.
+  - Clerk emails a code; enter it to sign in.
+  - The API grants the ADMIN role from the verified email on every request, so removing an email from
+    `ADMIN_EMAILS` revokes access straight away.
+- **How the API knows who you are**:
+  - The browser sends the Clerk session token as `Authorization: Bearer …`, and `AuthGuard` verifies it.
+  - On a user's first request, a row is created in `ingestdb.users`, linked by `clerk_user_id`. Carts and
+    orders point at that row; the phone number entered at sign-up is copied from Clerk.
+- **Clerk dashboard settings this app expects**:
+  - Email + password sign-in on, and email code on.
+  - Username **off**.
+  - Google on.
 
 ## Database — Postgres (Neon) via Prisma
 
@@ -67,11 +80,11 @@ apps/
     app/
       app.module.ts              # wires all feature modules
       config/                    # env → typed config
-      common/                    # guards (JWT, roles), decorators, filters, interfaces
+      common/                    # guards (Clerk auth, roles), decorators, filters, interfaces
       middlewares/               # request logger
       mail/                      # MailService (logs for now; plug a provider in later)
       features/
-        auth/                    # register, login, me (JWT)
+        auth/                    # Clerk token → our user (me, sync, admin prepare)
         users/                   # profile, admin user list
         categories/              # category catalogue + seed
         products/                # listing w/ filter/sort/pagination, admin CRUD + seed
@@ -137,8 +150,9 @@ Sections done: **Announcements** (scrolling bar above the header — add, edit, 
 | Method | Path | Auth |
 |---|---|---|
 | GET | `/api/health` | — |
-| POST | `/api/auth/register`, `/api/auth/login` | — |
-| GET | `/api/auth/me` | user |
+| POST | `/api/auth/admin/prepare` (allow-listed admin email only) | — |
+| GET | `/api/auth/me`, POST `/api/auth/sync` | user |
+| PATCH | `/api/users/me` (name, phone) | user |
 | GET | `/api/categories`, `/api/categories/:slug` | — |
 | GET | `/api/products?category=&search=&minPrice=&maxPrice=&sort=&page=&pageSize=` | — |
 | GET | `/api/products/featured`, `/api/products/:slug` | — |
