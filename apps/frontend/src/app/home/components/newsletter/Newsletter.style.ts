@@ -55,3 +55,12 @@ export const Thanks = styled.p`
   gap: ${({ theme }) => theme.space.xs};
   color: ${({ theme }) => theme.palette.primary[80]};
 `;
+
+export const Problem = styled.p`
+  ${textStyle('bodySm')}
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: ${({ theme }) => theme.space.xs} 0 0;
+  color: ${({ theme }) => theme.palette.error[90]};
+`;

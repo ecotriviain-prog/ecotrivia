@@ -14,6 +14,7 @@ import {
   ProductsAdminPage,
   ReviewsAdminPage,
   EnquiriesAdminPage,
+  SubscribersAdminPage,
   SizeGuidesAdminPage,
   StoreSettingsPage,
 } from '@/app/admin';
@@ -70,6 +71,7 @@ export const router = createBrowserRouter([
       { path: 'coupons', element: <CouponsAdminPage /> },
       { path: 'reviews', element: <ReviewsAdminPage /> },
       { path: 'enquiries', element: <EnquiriesAdminPage /> },
+      { path: 'subscribers', element: <SubscribersAdminPage /> },
       { path: 'settings', element: <StoreSettingsPage /> },
       { path: 'size-guides', element: <SizeGuidesAdminPage /> },
       { path: 'announcements', element: <AnnouncementsAdminPage /> },

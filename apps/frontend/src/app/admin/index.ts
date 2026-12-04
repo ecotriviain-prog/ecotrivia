@@ -11,3 +11,4 @@ export * from './size-guides';
 export * from './home-sections';
 export * from './reviews';
 export * from './enquiries';
+export * from './subscribers';

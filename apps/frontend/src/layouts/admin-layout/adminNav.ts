@@ -44,6 +44,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminEnquiries,
   },
   {
+    label: 'Subscribers',
+    description: 'Newsletter sign-ups and CSV export',
+    icon: 'users',
+    to: PATHS.adminSubscribers,
+  },
+  {
     label: 'Coupons',
     description: 'Discount codes for checkout',
     icon: 'tag',

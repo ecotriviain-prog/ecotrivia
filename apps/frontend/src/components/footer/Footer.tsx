@@ -4,6 +4,7 @@ import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { Container } from '../container';
 import { BrandLogo } from '../brand-logo';
+import { FooterNewsletter } from '../newsletter-form';
 import { Bottom, Brand, ColumnTitle, FooterButton, FooterLink, Grid, LinkList, Muted, Wrapper } from './Footer.style';
 
 const SHOP_LINKS = [
@@ -25,6 +26,7 @@ export function Footer() {
             <BrandLogo height={72} />
             <Muted>Everything your garden needs — planters, tools, seeds and decor, delivered to your door.</Muted>
             {freeOver !== undefined && <Muted>Free delivery on orders over {formatPrice(freeOver)}.</Muted>}
+            <FooterNewsletter />
           </Brand>
           <div>
             <ColumnTitle>Shop</ColumnTitle>

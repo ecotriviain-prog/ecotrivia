@@ -16,3 +16,4 @@ export * from './size-guide';
 export * from './home-section';
 export * from './review';
 export * from './corporate';
+export * from './newsletter';

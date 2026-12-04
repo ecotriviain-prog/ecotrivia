@@ -26,6 +26,7 @@ export const PATHS = {
   adminCoupons: '/admin/coupons',
   adminReviews: '/admin/reviews',
   adminEnquiries: '/admin/enquiries',
+  adminSubscribers: '/admin/subscribers',
   adminSettings: '/admin/settings',
   adminSizeGuides: '/admin/size-guides',
 } as const;

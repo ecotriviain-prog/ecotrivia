@@ -19,6 +19,7 @@ import { OrdersModule } from './features/orders/orders.module';
 import { ProductsModule } from './features/products/products.module';
 import { ReviewsModule } from './features/reviews/reviews.module';
 import { EnquiriesModule } from './features/enquiries/enquiries.module';
+import { NewsletterModule } from './features/newsletter/newsletter.module';
 import { UsersModule } from './features/users/users.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
@@ -38,6 +39,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     OrdersModule,
     ReviewsModule,
     EnquiriesModule,
+    NewsletterModule,
     CouponsModule,
     SettingsModule,
     SizeGuidesModule,

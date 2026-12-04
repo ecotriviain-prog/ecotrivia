@@ -977,3 +977,27 @@ model CorporateEnquiry {
   @@map("corporate_enquiries")
   @@schema("ingestdb")
 }
+
+enum SubscriberStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+
+  @@schema("ingestdb")
+}
+
+/// Newsletter sign-ups from the footer and home page. Emails are stored lower-cased, once each;
+/// signing up again after unsubscribing switches the same row back on.
+model NewsletterSubscriber {
+  id             String           @id @default(uuid()) @db.Uuid
+  email          String           @unique
+  status         SubscriberStatus @default(SUBSCRIBED)
+  /// FOOTER or HOME: where they signed up (first time).
+  source         String
+  unsubscribedAt DateTime?        @map("unsubscribed_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("newsletter_subscribers")
+  @@schema("ingestdb")
+}

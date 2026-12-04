@@ -32,5 +32,6 @@ export * from './announcement-bar';
 export * from './brand-logo';
 export * from './header';
 export * from './footer';
+export * from './newsletter-form';
 export * from './whatsapp-button';
 export * from './hero-carousel';
