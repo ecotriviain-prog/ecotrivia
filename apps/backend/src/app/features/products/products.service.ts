@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   BundleItem,
+  Companion,
   DEFAULT_PAGE_SIZE,
   DEFAULT_VARIANT_NAME,
   Paginated,
@@ -14,6 +15,7 @@ import {
   ProductSort,
 } from '@ecotrivia/shared-utility';
 import type { Prisma } from '../../../generated/prisma/client';
+import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
@@ -90,11 +92,12 @@ export class ProductsService {
 
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
-    const [details, breadcrumbs, bundle, sizeGuide] = await Promise.all([
+    const [details, breadcrumbs, bundle, sizeGuide, companions] = await Promise.all([
       this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
       this.categories.trail(row.categoryId),
       this.bundleItems(row.id),
       this.sizeGuides.forProduct(row.id),
+      this.companions(row.id),
     ]);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     const images = details.images as unknown as StoredPhoto[];
@@ -117,7 +120,38 @@ export class ProductsService {
       bundleWorth: bundle.worth,
       breadcrumbs,
       ...(sizeGuide && { sizeGuide }),
+      companions,
     };
+  }
+
+  /**
+   * "Frequently bought together": companions on the store, each as its chosen option (or its only
+   * one). A companion whose chosen option was removed while it still has several is left out.
+   */
+  private async companions(productId: string): Promise<Companion[]> {
+    const rows = await this.prisma.productCompanion.findMany({
+      where: { productId },
+      orderBy: { position: 'asc' },
+      include: { companion: { select: { variants: { select: { id: true, name: true, price: true, compareAtPrice: true, stock: true } } } } },
+    });
+    if (!rows.length) return [];
+    const cards = await this.prisma.productCatalog.findMany({
+      where: { id: { in: rows.map((r) => r.companionId) }, ...this.onStore(await this.categories.visibleIds()) },
+    });
+    return rows.flatMap((r): Companion[] => {
+      const card = cards.find((c) => c.id === r.companionId);
+      const all = r.companion.variants;
+      const v = r.variantId ? all.find((x) => x.id === r.variantId) : all.length === 1 ? all[0] : undefined;
+      if (!card || !v) return [];
+      return [{
+        product: this.card(card),
+        variantId: v.id,
+        ...(v.name !== DEFAULT_VARIANT_NAME && { variantName: v.name }),
+        price: v.price.toNumber(),
+        ...(toNumber(v.compareAtPrice) !== undefined && { compareAtPrice: toNumber(v.compareAtPrice) }),
+        inStock: v.stock > 0,
+      }];
+    });
   }
 
   /** Other products from the same category, topped up from its parent's when there are few. */

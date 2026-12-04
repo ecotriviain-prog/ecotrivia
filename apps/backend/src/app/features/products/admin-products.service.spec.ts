@@ -120,6 +120,33 @@ describe('AdminProductsService rules', () => {
     });
   });
 
+  describe('frequently bought together', () => {
+    const POT = '55555555-5555-4555-8555-555555555555';
+    const V1 = '66666666-6666-4666-8666-666666666666';
+    const pick = (productId = POT, variantId: string | null = null) => ({ productId, variantId });
+
+    it('refuses the same product twice, the product itself, and unknown products', async () => {
+      await expect(service.create(input({ companions: [pick(), pick()] }))).rejects.toThrow('twice');
+      prisma.product.findUnique.mockResolvedValue({ id: ID, slug: 'snake-plant', variants: [], images: [] });
+      await expect(service.update(ID, input({ companions: [pick(ID)] }))).rejects.toThrow('itself');
+      prisma.product.findMany = jest.fn().mockResolvedValue([]);
+      await expect(service.create(input({ companions: [pick()] }))).rejects.toThrow('no longer exists');
+    });
+
+    it('needs an exact option when the product has several, and that option must exist', async () => {
+      prisma.product.findMany = jest.fn().mockResolvedValue([{ id: POT, name: 'Spiro Pot', variants: [{ id: V1 }, { id: 'v2' }] }]);
+      await expect(service.create(input({ companions: [pick()] }))).rejects.toThrow('Choose which option of “Spiro Pot”');
+      await expect(service.create(input({ companions: [pick(POT, '77777777-7777-4777-8777-777777777777')] }))).rejects.toThrow('no longer exists');
+    });
+
+    it('saves companions in order', async () => {
+      prisma.product.findMany = jest.fn().mockResolvedValue([{ id: POT, name: 'Spiro Pot', variants: [{ id: V1 }, { id: 'v2' }] }]);
+      prisma.product.create.mockRejectedValue(new Error('stop'));
+      await expect(service.create(input({ companions: [pick(POT, V1)] }))).rejects.toThrow('stop');
+      expect(prisma.product.create.mock.calls[0][0].data.companions).toEqual({ create: [{ companionId: POT, variantId: V1, position: 0 }] });
+    });
+  });
+
   it('will not delete a product that is inside a bundle', async () => {
     prisma.product.findUnique.mockResolvedValue({ id: ID, images: [], variants: [], highlights: [], inBundles: [{ bundle: { id: 'b', name: 'Starter Kit' } }], _count: { orderItems: 0 } });
     await expect(service.remove(ID)).rejects.toThrow('Starter Kit');

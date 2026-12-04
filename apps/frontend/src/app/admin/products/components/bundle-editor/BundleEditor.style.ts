@@ -9,9 +9,9 @@ export const Items = styled.ol`
   list-style: none;
 `;
 
-export const Item = styled.li`
+export const Item = styled.li<{ $noQuantity?: boolean }>`
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 200px 80px auto;
+  grid-template-columns: ${({ $noQuantity }) => ($noQuantity ? '52px minmax(0, 1fr) 240px auto' : '52px minmax(0, 1fr) 200px 80px auto')};
   align-items: center;
   gap: ${({ theme }) => theme.space.sm};
   padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};

@@ -71,6 +71,8 @@ interface Draft {
   faqs: FaqDraft[];
   /** Bundles only. */
   bundleItems: AdminBundleItem[];
+  /** Frequently bought together: offered beside this product, one exact option each. */
+  companions: AdminBundleItem[];
   slug: string;
   description: string;
   status: ProductStatus;
@@ -93,6 +95,7 @@ const emptyDraft = (): Draft => ({
   attrs: {},
   faqs: [],
   bundleItems: [],
+  companions: [],
   slug: '',
   description: '',
   status: 'DRAFT',
@@ -114,6 +117,7 @@ const toDraft = (p: AdminProduct): Draft => {
     attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
     faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
     bundleItems: p.bundleItems,
+    companions: p.companions ?? [],
     slug: p.slug,
     description: p.description,
     status: p.status,
@@ -141,6 +145,7 @@ const toInput = (d: Draft): ProductInput => ({
     .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
     .filter((f) => f.question || f.answer),
   bundleItems: d.type === 'BUNDLE' ? d.bundleItems.map((b) => ({ productId: b.productId, variantId: b.variantId, quantity: b.quantity })) : [],
+  companions: d.companions.map((c) => ({ productId: c.productId, variantId: c.variantId })),
   slug: d.slug.trim() || undefined,
   description: d.description.trim(),
   status: d.status,
@@ -170,6 +175,7 @@ function problemsOf(d: Draft): string[] {
     }
     if (d.status === 'ACTIVE' && !d.bundleItems.length) out.push('Add the products in this bundle before putting it on the store.');
   }
+  if (d.companions.some((c) => !c.variantId && c.variants.length > 1)) out.push('Choose an option for each product in “Frequently bought together”.');
   const pricing = toPricingInput(d.pricing, []);
   out.push(...optionProblems(pricing.options, pricing.variants.map((v) => v.options)).map((p) => `${p}.`));
   if (!d.pricing.variants.length) out.push('Sell at least one variant.');
@@ -478,6 +484,14 @@ export function ProductEditPage() {
                   <BundleEditor items={draft.bundleItems} onChange={(b) => set('bundleItems', b)} selfId={product?.id} showErrors={showErrors} disabled={saving} />
                 </Panel>
               )}
+
+              <Panel aria-labelledby="p-companions">
+                <PanelHead>
+                  <h2 id="p-companions">Frequently bought together</h2>
+                  <p>Up to {PRODUCT_LIMITS.maxCompanions} products to offer beside this one, such as a pot or soil for a plant. Shoppers tick the ones they want and add them in one go, at their usual prices. Products not on the store are left off.</p>
+                </PanelHead>
+                <BundleEditor mode="companions" items={draft.companions} onChange={(c) => set('companions', c)} selfId={product?.id} showErrors={showErrors} disabled={saving} />
+              </Panel>
 
               <Panel aria-labelledby="p-details">
                 <PanelHead>

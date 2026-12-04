@@ -96,6 +96,7 @@ export const PRODUCT_TYPE_SPECS: Record<ProductType, ProductTypeSpec> = {
       { key: 'germinationSteps', label: 'Germination', kind: 'list', show: 'section', placeholder: 'Keep the soil moist, not wet' },
       { key: 'transplanting', label: 'Transplanting', kind: 'list', show: 'section' },
       { key: 'growing', label: 'Growing', kind: 'list', show: 'section' },
+      { key: 'aftercare', label: 'Aftercare', kind: 'list', show: 'section', placeholder: 'Remove faded flowers to get more blooms' },
       { key: 'harvesting', label: 'Harvesting', kind: 'list', show: 'section' },
     ],
   },
@@ -301,6 +302,8 @@ export function formatAttribute(f: AttributeField, v: AttributeValue): string {
 export interface LabelValue {
   label: string;
   value: string;
+  /** The field it comes from (absent for free rows), e.g. for an icon. */
+  key?: string;
 }
 
 /** What the product page shows, already in display order and formatted. */
@@ -320,8 +323,8 @@ export function presentProduct(type: ProductType, attributes: ProductAttributes,
     const v = attributes[f.key];
     if (v === undefined) continue;
     if (f.show === 'section' && Array.isArray(v)) out.sections.push({ title: f.label, items: v });
-    else if (f.show === 'strip') out.facts.push({ label: f.label, value: formatAttribute(f, v) });
-    else out.specs.push({ label: f.label, value: formatAttribute(f, v) });
+    else if (f.show === 'strip') out.facts.push({ key: f.key, label: f.label, value: formatAttribute(f, v) });
+    else out.specs.push({ key: f.key, label: f.label, value: formatAttribute(f, v) });
   }
   // Quick facts are listed in the specifications too, so the table is complete on its own.
   out.specs = [...out.facts, ...out.specs.filter((s) => !COMMON_FIELDS.some((c) => c.label === s.label)), ...extraSpecs, ...out.specs.filter((s) => COMMON_FIELDS.some((c) => c.label === s.label))];

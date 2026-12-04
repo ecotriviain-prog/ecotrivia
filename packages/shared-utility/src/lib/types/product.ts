@@ -31,6 +31,8 @@ export const PRODUCT_LIMITS = {
   /** Products in one bundle, and how many of each. */
   maxBundleItems: 10,
   maxBundleQuantity: 20,
+  /** "Frequently bought together" products offered beside one product. */
+  maxCompanions: 3,
   /** A variant with this many or fewer left counts as low stock. */
   lowStock: 5,
 } as const;
@@ -103,6 +105,17 @@ export interface BundleItem {
   price?: number;
 }
 
+/** A "Frequently bought together" product: one exact option the shopper can add with one tap. */
+export interface Companion {
+  product: Product;
+  variantId: string;
+  /** e.g. "Set of 3" (absent for a product without options). */
+  variantName?: string;
+  price: number;
+  compareAtPrice?: number;
+  inStock: boolean;
+}
+
 /** Everything the product page shows. */
 export interface ProductDetail extends Product {
   type: ProductType;
@@ -125,6 +138,8 @@ export interface ProductDetail extends Product {
   breadcrumbs: { slug: string; name: string }[];
   /** Chart opened from the "Size guide" link. */
   sizeGuide?: SizeGuide;
+  /** "Frequently bought together" (on the store only), in the admin's order. */
+  companions: Companion[];
 }
 
 export interface ProductQuery {
@@ -203,6 +218,8 @@ export interface AdminProduct {
   faqs: ProductFaq[];
   /** Bundles only: the products inside. */
   bundleItems: AdminBundleItem[];
+  /** "Frequently bought together" (quantity is always 1). */
+  companions: AdminBundleItem[];
   /** Bundles this product is part of (it can't be deleted while it is in one). */
   inBundles: { id: string; name: string }[];
   tags: string[];
@@ -225,6 +242,12 @@ export interface AdminBundleItem {
   /** null = the shopper's usual choice (the product as a whole). */
   variantId: string | null;
   quantity: number;
+}
+
+export interface CompanionInput {
+  productId: string;
+  /** Required when the companion has several options. */
+  variantId: string | null;
 }
 
 export interface BundleItemInput {
@@ -269,6 +292,8 @@ export interface ProductInput {
   faqs: ProductFaq[];
   /** Bundles only (else []): the products inside, in order. */
   bundleItems: BundleItemInput[];
+  /** "Frequently bought together" (left out = none). */
+  companions?: CompanionInput[];
   tags: string[];
   isFeatured: boolean;
   /** A chart from the Size guides page (null or left out = none). */

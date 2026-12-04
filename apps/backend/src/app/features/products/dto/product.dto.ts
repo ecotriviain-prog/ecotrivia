@@ -38,6 +38,7 @@ import {
   ProductStatus,
   ProductVariantInput,
   BundleItemInput,
+  CompanionInput,
 } from '@ecotrivia/shared-utility';
 
 const STATUSES: ProductStatus[] = ['DRAFT', 'ACTIVE', 'ARCHIVED'];
@@ -84,6 +85,11 @@ export class ProductVariantDto implements ProductVariantInput {
 
   @IsInt() @Min(0) @Max(1_000_000)
   stock: number;
+}
+
+export class CompanionDto implements CompanionInput {
+  @IsUUID('4') productId: string;
+  @ValidateIf((_, v) => v !== null) @IsUUID('4') variantId: string | null;
 }
 
 export class BundleItemDto implements BundleItemInput {
@@ -160,6 +166,9 @@ export class SaveProductDto implements ProductInput {
 
   @IsArray() @ArrayMaxSize(L.maxBundleItems) @ValidateNested({ each: true }) @Type(() => BundleItemDto)
   bundleItems: BundleItemDto[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(L.maxCompanions) @ValidateNested({ each: true }) @Type(() => CompanionDto)
+  companions?: CompanionDto[];
 
   @IsArray() @ArrayMaxSize(L.maxTags)
   @Transform(({ value }) =>

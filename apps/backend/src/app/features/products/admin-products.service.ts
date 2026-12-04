@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AdminProduct,
+  CompanionInput,
   AdminProductRow,
   cleanAttributes,
   DEFAULT_VARIANT_NAME,
@@ -33,6 +34,20 @@ const FULL = {
     orderBy: { position: 'asc' },
     include: {
       product: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          images: { orderBy: { position: 'asc' }, take: 1, select: { media: { select: { variants: true } } } },
+          variants: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, price: true } },
+        },
+      },
+    },
+  },
+  companions: {
+    orderBy: { position: 'asc' },
+    include: {
+      companion: {
         select: {
           id: true,
           name: true,
@@ -131,6 +146,7 @@ export class AdminProductsService {
           images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
           highlights: { create: dto.highlights.map((h, position) => ({ ...h, position })) },
           bundleItems: { create: dto.bundleItems.map((b, position) => ({ ...bundleData(b), position })) },
+          companions: { create: (dto.companions ?? []).map((c, position) => ({ companionId: c.productId, variantId: c.variantId, position })) },
         },
       }),
     );
@@ -169,6 +185,10 @@ export class AdminProductsService {
         await tx.bundleItem.deleteMany({ where: { bundleId: id } });
         await tx.bundleItem.createMany({
           data: dto.bundleItems.map((b, position) => ({ bundleId: id, ...bundleData(b), position })),
+        });
+        await tx.productCompanion.deleteMany({ where: { productId: id } });
+        await tx.productCompanion.createMany({
+          data: (dto.companions ?? []).map((c, position) => ({ productId: id, companionId: c.productId, variantId: c.variantId, position })),
         });
       }),
     );
@@ -247,6 +267,7 @@ export class AdminProductsService {
     }
 
     await this.checkBundle(dto, id);
+    await this.checkCompanions(dto.companions ?? [], id);
     await this.sizeGuides.assertExists(dto.sizeGuideId);
 
     const category = await this.prisma.category.count({ where: { id: dto.categoryId } });
@@ -289,6 +310,23 @@ export class AdminProductsService {
       if (b.variantId && !p.variants.some((v) => v.id === b.variantId)) {
         throw new BadRequestException(`The chosen option of “${p.name}” no longer exists. Reload the page.`);
       }
+    }
+  }
+
+  /** "Frequently bought together": other real products, each once, as an exact option when it has several. */
+  private async checkCompanions(list: CompanionInput[], id: string | null) {
+    if (!list.length) return;
+    const ids = list.map((c) => c.productId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('The same product is in “Frequently bought together” twice');
+    if (id && ids.includes(id)) throw new BadRequestException('A product can’t be bought together with itself');
+    const found = await this.prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, variants: { select: { id: true } } } });
+    for (const c of list) {
+      const p = found.find((x) => x.id === c.productId);
+      if (!p) throw new BadRequestException('A product in “Frequently bought together” no longer exists. Reload the page.');
+      if (c.variantId && !p.variants.some((v) => v.id === c.variantId)) {
+        throw new BadRequestException(`The chosen option of “${p.name}” no longer exists. Reload the page.`);
+      }
+      if (!c.variantId && p.variants.length > 1) throw new BadRequestException(`Choose which option of “${p.name}” shoppers get`);
     }
   }
 
@@ -375,6 +413,15 @@ export class AdminProductsService {
         variants: b.product.variants.map((v) => ({ id: v.id, name: v.name, price: v.price.toNumber() })),
         variantId: b.variantId,
         quantity: b.quantity,
+      })),
+      companions: row.companions.map((c) => ({
+        productId: c.companionId,
+        productName: c.companion.name,
+        status: c.companion.status,
+        thumbnail: c.companion.images[0] ? this.media.urlsFor(c.companion.images[0].media.variants) : undefined,
+        variants: c.companion.variants.map((v) => ({ id: v.id, name: v.name, price: v.price.toNumber() })),
+        variantId: c.variantId,
+        quantity: 1,
       })),
       inBundles: [...new Map(row.inBundles.map((b) => [b.bundle.id, { id: b.bundle.id, name: b.bundle.name }])).values()],
       tags: row.tags,

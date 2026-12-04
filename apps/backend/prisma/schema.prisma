@@ -165,6 +165,9 @@ model Product {
   bundleItems BundleItem[]       @relation("BundleContents")
   /// Bundles that include this product.
   inBundles   BundleItem[]       @relation("BundledProduct")
+  /// "Frequently bought together": up to 3 other products offered beside this one.
+  companions  ProductCompanion[] @relation("CompanionsOf")
+  companionOf ProductCompanion[] @relation("CompanionProduct")
 
   @@index([categoryId])
   @@index([sizeGuideId])
@@ -192,11 +195,12 @@ model ProductVariant {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
-  image      MediaAsset?  @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
-  cartItems  CartItem[]
-  orderItems OrderItem[]
-  inBundles  BundleItem[]
+  product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image       MediaAsset?        @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  inBundles   BundleItem[]
+  companionOf ProductCompanion[]
 
   @@unique([productId, optionValues])
   @@index([productId, sortOrder])
@@ -630,6 +634,26 @@ view LiveHeroSlide {
 
 /// One line of a bundle's "What's included": a real product (optionally one variant) and how many.
 /// A product can't be deleted while a bundle includes it; a removed variant falls back to the product.
+/// "Frequently bought together" on a product page: another product, as one exact option
+/// (variant_id; null only while the companion has a single option). Removing either product removes the pairing.
+model ProductCompanion {
+  id          String  @id @default(uuid()) @db.Uuid
+  productId   String  @map("product_id") @db.Uuid
+  companionId String  @map("companion_id") @db.Uuid
+  variantId   String? @map("variant_id") @db.Uuid
+  position    Int     @default(0)
+
+  product   Product         @relation("CompanionsOf", fields: [productId], references: [id], onDelete: Cascade)
+  companion Product         @relation("CompanionProduct", fields: [companionId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, companionId])
+  @@index([companionId])
+  @@index([variantId])
+  @@map("product_companions")
+  @@schema("ingestdb")
+}
+
 model BundleItem {
   id        String  @id @default(uuid()) @db.Uuid
   bundleId  String  @map("bundle_id") @db.Uuid

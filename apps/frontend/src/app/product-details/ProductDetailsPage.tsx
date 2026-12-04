@@ -12,6 +12,8 @@ import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { couponsApi, productsApi } from '@/services';
 import { HomeSections } from '@/components/page-sections';
+import { AboutBox } from './components/about-box';
+import { BoughtTogether } from './components/bought-together';
 import { CareCard } from './components/care-card';
 import { DeliveryCheck } from './components/delivery-check';
 import { FaqBlock } from './components/faq-block';
@@ -20,6 +22,7 @@ import { OffersBox } from './components/offers-box';
 import { ProductShelf } from './components/product-shelf';
 import { ReasonsBand } from './components/reasons-band';
 import { RecentlyViewed } from './components/recently-viewed';
+import { SeedFacts } from './components/seed-facts';
 import { SizeGuideLink } from './components/size-guide';
 import { SpecFold } from './components/spec-fold';
 import { STICKY_BAR_SPACE, StickyBuyBar } from './components/sticky-buy-bar';
@@ -111,6 +114,9 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const paragraphs = product.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const { facts, specs } = product.details;
   const isPlant = product.type === 'PLANT';
+  // Seed pages keep About and the growing steps in the right column, under the buying area.
+  const isSeed = product.type === 'SEED';
+  const perPacket = specs.find((s) => s.key === 'seedsPerPacket')?.value;
   const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
   const guides = product.details.sections.filter((x) => x.title !== REASONS_TITLE);
 
@@ -187,7 +193,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
               </Bundle>
             )}
 
-            {!isPlant && facts.length > 0 && (
+            {isSeed && <SeedFacts facts={facts} />}
+            {!isPlant && !isSeed && facts.length > 0 && (
               <Facts aria-label="Quick facts">
                 {facts.map((f) => (
                   <div key={f.label}>
@@ -270,11 +277,16 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
 
             {settings?.estimate && <DeliveryCheck plan={settings.estimate} />}
             {isPlant && <CareCard facts={facts} />}
+            {isSeed && (
+              <AboutBox paragraphs={paragraphs} reasons={reasons} guides={guides} note={perPacket && `Seeds per packet: ${perPacket}`} />
+            )}
             <SpecFold specs={specs} />
           </Info>
         </Grid>
 
-        {(paragraphs.length > 0 || (!isPlant && reasons.length > 0) || guides.length > 0) && (
+        <BoughtTogether product={product} variant={variant} companions={product.companions ?? []} />
+
+        {!isSeed && (paragraphs.length > 0 || (!isPlant && reasons.length > 0) || guides.length > 0) && (
           <Sections aria-label="Product information">
             {(paragraphs.length > 0 || (!isPlant && reasons.length > 0)) && (
               <Section open>
