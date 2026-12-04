@@ -31,6 +31,7 @@ import {
   PRODUCT_TYPES,
   ProductAttributes,
   ProductFaq,
+  ProductStoryBlock,
   ProductType,
   ProductBadge,
   ProductHighlight,
@@ -117,6 +118,11 @@ export class ProductFaqDto implements ProductFaq {
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(1000) answer: string;
 }
 
+export class ProductStoryBlockDto implements ProductStoryBlock {
+  @Transform(trim) @IsString() @MinLength(2) @MaxLength(L.storyHeadingMax) heading: string;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(L.storyTextMax) text: string;
+}
+
 export class SaveProductDto implements ProductInput {
   @Transform(trim) @IsString() @MinLength(2) @MaxLength(L.nameMax)
   name: string;
@@ -131,6 +137,9 @@ export class SaveProductDto implements ProductInput {
 
   @IsArray() @ArrayMaxSize(PRODUCT_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ProductFaqDto)
   faqs: ProductFaqDto[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(L.maxStoryBlocks) @ValidateNested({ each: true }) @Type(() => ProductStoryBlockDto)
+  story?: ProductStoryBlockDto[];
 
   @IsOptional()
   @Transform(trim)

@@ -12,6 +12,7 @@ import {
   PRODUCT_TYPE_SPECS,
   ProductAttributes,
   ProductFaq,
+  ProductStoryBlock,
   Paginated,
   ProductBadge,
   ProductStatus,
@@ -405,6 +406,7 @@ export class AdminProductsService {
       highlights: row.highlights.map((h) => ({ label: h.label, value: h.value })),
       attributes: row.attributes as unknown as ProductAttributes,
       faqs: row.faqs as unknown as ProductFaq[],
+      story: row.story as unknown as ProductStoryBlock[],
       bundleItems: row.bundleItems.map((b) => ({
         productId: b.productId,
         productName: b.product.name,
@@ -445,6 +447,7 @@ const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: Pr
   tagline: dto.tagline,
   attributes: attributes as Prisma.InputJsonValue,
   faqs: dto.faqs.map((f) => ({ question: f.question, answer: f.answer })) as unknown as Prisma.InputJsonValue,
+  story: (dto.story ?? []).map((b) => ({ heading: b.heading, text: b.text })) as unknown as Prisma.InputJsonValue,
   description: dto.description,
   status: dto.status,
   badge: dto.badge,

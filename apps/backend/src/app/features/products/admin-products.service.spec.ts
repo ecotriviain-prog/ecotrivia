@@ -147,6 +147,13 @@ describe('AdminProductsService rules', () => {
     });
   });
 
+  it('saves the "More about" article blocks in order', async () => {
+    prisma.product.create.mockRejectedValue(new Error('stop'));
+    const story = [{ heading: 'Why drainage matters', text: 'Roots need air.\n\nWet soil rots them.' }, { heading: 'Tips', text: 'Mix in perlite.' }];
+    await expect(service.create(input({ story }))).rejects.toThrow('stop');
+    expect(prisma.product.create.mock.calls[0][0].data.story).toEqual(story);
+  });
+
   it('will not delete a product that is inside a bundle', async () => {
     prisma.product.findUnique.mockResolvedValue({ id: ID, images: [], variants: [], highlights: [], inBundles: [{ bundle: { id: 'b', name: 'Starter Kit' } }], _count: { orderItems: 0 } });
     await expect(service.remove(ID)).rejects.toThrow('Starter Kit');

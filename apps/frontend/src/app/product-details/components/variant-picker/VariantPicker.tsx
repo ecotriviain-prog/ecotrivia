@@ -2,6 +2,19 @@ import { formatPrice, pickVariant, ProductOption, ProductVariant } from '@ecotri
 import type { ReactNode } from 'react';
 import { Choice, Choices, Head, Legend, Root, Swatch, Swatches } from './VariantPicker.style';
 
+/** "5 KG" → 5 kg, "500 ml" → 0.5 litre; anything else (or under half a kilo/litre) → undefined. */
+const UNIT = /^(\d+(?:\.\d+)?)\s*(kg|kgs|g|gm|gms|grams?|l|ltr|litres?|liters?|ml)$/i;
+function bulkAmount(name: string): { amount: number; unit: 'kg' | 'litre' } | undefined {
+  const m = UNIT.exec(name.trim());
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  const u = m[2].toLowerCase();
+  const small = u.startsWith('g') || u === 'ml';
+  const amount = small ? n / 1000 : n;
+  if (!(amount >= 0.5)) return undefined;
+  return { amount, unit: u.startsWith('g') || u.startsWith('k') ? 'kg' : 'litre' };
+}
+
 interface Props {
   options: ProductOption[];
   variants: ProductVariant[];
@@ -32,6 +45,9 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
           return { ov, target, exact, note, price: (exact ?? target)?.price };
         });
         const showPrices = new Set(values.map((v) => v.price)).size > 1;
+        // Price per kg / litre, only when every value of this option is a weight (or every one a volume).
+        const amounts = o.values.map((ov) => bulkAmount(ov.name));
+        const perUnit = showPrices && amounts.every((a) => a && a.unit === amounts[0]?.unit);
 
         return (
           <Root key={o.name} role="radiogroup" aria-labelledby={`option-${i}-label`}>
@@ -62,7 +78,7 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
               </Swatches>
             ) : (
               <Choices>
-                {values.map(({ ov, target, exact, note, price }) => {
+                {values.map(({ ov, target, exact, note, price }, vi) => {
                   const checked = current[i] === ov.name;
                   return (
                     <Choice key={ov.name} $checked={checked} $soldOut={!exact || exact.stock === 0} title={note || undefined}>
@@ -76,6 +92,9 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
                       />
                       <span>{ov.name}</span>
                       {showPrices && price !== undefined && <small>{formatPrice(price)}</small>}
+                      {perUnit && price !== undefined && amounts[vi] && (
+                        <small data-unit>({formatPrice(Math.round(price / amounts[vi]!.amount))}/{amounts[vi]!.unit})</small>
+                      )}
                       {note === 'sold out' && <em>Sold out</em>}
                     </Choice>
                   );

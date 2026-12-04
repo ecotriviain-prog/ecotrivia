@@ -22,14 +22,15 @@ import { OffersBox } from './components/offers-box';
 import { ProductShelf } from './components/product-shelf';
 import { ReasonsBand } from './components/reasons-band';
 import { RecentlyViewed } from './components/recently-viewed';
-import { SeedFacts } from './components/seed-facts';
+import { FactsStrip } from './components/facts-strip';
+import { StoryBlock } from './components/story-block';
 import { SizeGuideLink } from './components/size-guide';
 import { SpecFold } from './components/spec-fold';
 import { STICKY_BAR_SPACE, StickyBuyBar } from './components/sticky-buy-bar';
 import { SupportBanner } from './components/support-banner';
 import { VariantPicker } from './components/variant-picker';
 import {
-  Badges, Bands, Bundle, BuyRow, Crumbs, Facts, Gift, Grid, Info, Notice, Points, PriceRow, Saving, Section, Sections, Stock,
+  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, PriceRow, Saving, Section, Sections, Stock,
   StockMeter, Tagline,
 } from './ProductDetailsPage.style';
 
@@ -114,7 +115,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const paragraphs = product.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const { facts, specs } = product.details;
   const isPlant = product.type === 'PLANT';
-  // Seed pages keep About and the growing steps in the right column, under the buying area.
+  // Every page but a plant's keeps About and its guides in the right column, under the buying area.
   const isSeed = product.type === 'SEED';
   const perPacket = specs.find((s) => s.key === 'seedsPerPacket')?.value;
   const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
@@ -167,6 +168,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
               <Heading level={1} variant="displaySm">{product.name}</Heading>
               {product.tagline && <Tagline>{product.tagline}</Tagline>}
             </div>
+            {product.details.note && <PhotoNote><Icon name="info" size={18} /> {product.details.note}</PhotoNote>}
             {product.badge && (
               <Badges>
                 <Badge $tone="primary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>
@@ -193,17 +195,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
               </Bundle>
             )}
 
-            {isSeed && <SeedFacts facts={facts} />}
-            {!isPlant && !isSeed && facts.length > 0 && (
-              <Facts aria-label="Quick facts">
-                {facts.map((f) => (
-                  <div key={f.label}>
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
-              </Facts>
-            )}
+            {!isPlant && <FactsStrip facts={facts} />}
 
             {hasOptions ? (
               <VariantPicker
@@ -277,8 +269,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
 
             {settings?.estimate && <DeliveryCheck plan={settings.estimate} />}
             {isPlant && <CareCard facts={facts} />}
-            {isSeed && (
-              <AboutBox paragraphs={paragraphs} reasons={reasons} guides={guides} note={perPacket && `Seeds per packet: ${perPacket}`} />
+            {!isPlant && (
+              <AboutBox paragraphs={paragraphs} reasons={reasons} guides={guides} note={isSeed && perPacket ? `Seeds per packet: ${perPacket}` : undefined} />
             )}
             <SpecFold specs={specs} />
           </Info>
@@ -286,18 +278,12 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
 
         <BoughtTogether product={product} variant={variant} companions={product.companions ?? []} />
 
-        {!isSeed && (paragraphs.length > 0 || (!isPlant && reasons.length > 0) || guides.length > 0) && (
+        {isPlant && (paragraphs.length > 0 || guides.length > 0) && (
           <Sections aria-label="Product information">
-            {(paragraphs.length > 0 || (!isPlant && reasons.length > 0)) && (
+            {paragraphs.length > 0 && (
               <Section open>
                 <summary><h2>About this product</h2><Icon name="chevronDown" size={20} /></summary>
                 {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-                {!isPlant && reasons.length > 0 && (
-                  <>
-                    <h3>{REASONS_TITLE}</h3>
-                    <Points>{reasons.map((r, i) => <li key={i}><Icon name="check" size={18} />{r}</li>)}</Points>
-                  </>
-                )}
               </Section>
             )}
 
@@ -320,6 +306,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         <ProductShelf title="You may also like" products={related} />
         <FaqBlock faqs={product.faqs} photo={product.photos[2] ?? product.photos[0]} />
         <RecentlyViewed slug={product.slug} />
+        <StoryBlock name={product.name} blocks={product.story ?? []} />
 
         {settings?.support && (
           <SupportBanner

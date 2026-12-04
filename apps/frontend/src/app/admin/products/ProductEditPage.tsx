@@ -29,6 +29,7 @@ import { Hint } from '../shared/AdminUi.style';
 import { BundleEditor } from './components/bundle-editor';
 import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDrafts } from './components/attribute-fields';
 import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from './components/faq-editor';
+import { newStoryDraft, StoryDraft, StoryEditor, storyProblem } from './components/story-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
 import { PhotoDraft, PhotoManager } from './components/photo-manager';
 import {
@@ -69,6 +70,8 @@ interface Draft {
   tagline: string;
   attrs: AttributeDrafts;
   faqs: FaqDraft[];
+  /** "More about" article blocks. */
+  story: StoryDraft[];
   /** Bundles only. */
   bundleItems: AdminBundleItem[];
   /** Frequently bought together: offered beside this product, one exact option each. */
@@ -94,6 +97,7 @@ const emptyDraft = (): Draft => ({
   tagline: '',
   attrs: {},
   faqs: [],
+  story: [],
   bundleItems: [],
   companions: [],
   slug: '',
@@ -116,6 +120,7 @@ const toDraft = (p: AdminProduct): Draft => {
     tagline: p.tagline ?? '',
     attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
     faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
+    story: (p.story ?? []).map((b) => newStoryDraft(b.heading, b.text)),
     bundleItems: p.bundleItems,
     companions: p.companions ?? [],
     slug: p.slug,
@@ -141,6 +146,9 @@ const toInput = (d: Draft): ProductInput => ({
   type: d.type as ProductType, // problemsOf stops a save without one
   tagline: d.tagline.trim() || null,
   attributes: checkedAttributes(d).value,
+  story: d.story
+    .map((b) => ({ heading: b.heading.trim(), text: b.text.trim() }))
+    .filter((b) => b.heading || b.text),
   faqs: d.faqs
     .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
     .filter((f) => f.question || f.answer),
@@ -169,6 +177,7 @@ function problemsOf(d: Draft): string[] {
   else if (!d.type) out.push('Choose what kind of product this is.');
   if (d.type && Object.keys(checkedAttributes(d).errors).length) out.push(`Fix the marked boxes in ${PRODUCT_TYPE_SPECS[d.type].detailsTitle.toLowerCase()}.`);
   if (d.faqs.some((f) => faqProblem(f))) out.push('Each question needs an answer (or remove it).');
+  if (d.story.some((b) => storyProblem(b))) out.push('Each article block needs a heading and some text (or remove it).');
   if (d.type === 'BUNDLE') {
     if (d.bundleItems.some((b) => !Number.isInteger(b.quantity) || b.quantity < 1 || b.quantity > PRODUCT_LIMITS.maxBundleQuantity)) {
       out.push(`Each bundle item needs a quantity from 1 to ${PRODUCT_LIMITS.maxBundleQuantity}.`);
@@ -521,6 +530,7 @@ export function ProductEditPage() {
                   showErrors={showErrors}
                   disabled={saving}
                   groups={[
+                    { show: 'note', title: 'Note under the name', note: 'Optional. One short line with an ⓘ under the product name, e.g. what the photos show.' },
                     { show: 'section', title: 'Why you will love it', note: 'Short reasons to buy, one per line. Shown under the description.' },
                     { show: 'spec', title: 'Label information', note: 'Listed at the end of the specifications table.' },
                   ]}
@@ -541,6 +551,14 @@ export function ProductEditPage() {
                   <p>Optional. The questions shoppers ask most, at the bottom of the page.</p>
                 </PanelHead>
                 <FaqEditor faqs={draft.faqs} onChange={(f) => set('faqs', f)} showErrors={showErrors} disabled={saving} />
+              </Panel>
+
+              <Panel aria-labelledby="p-story">
+                <PanelHead>
+                  <h2 id="p-story">More about this product</h2>
+                  <p>Optional. A longer read near the bottom of the page: benefits, how it compares, tips for choosing. Each block is a heading and a few paragraphs.</p>
+                </PanelHead>
+                <StoryEditor blocks={draft.story} onChange={(b) => set('story', b)} showErrors={showErrors} disabled={saving} />
               </Panel>
             </>
           ) : (

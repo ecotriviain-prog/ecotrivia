@@ -144,6 +144,8 @@ model Product {
   attributes  Json          @default("{}")
   /// [{ question, answer }]
   faqs        Json          @default("[]")
+  /// "More about" article below the page: [{ heading, text }] (text keeps blank-line paragraphs).
+  story       Json          @default("[]")
   status      ProductStatus @default(DRAFT)
   badge       ProductBadge?
   /// Up to 3 option axes: [{ name: "Size", swatches: false, values: [{ name: "Small" }] }, { name: "Colour", swatches: true, values: [{ name: "White", color: "#ffffff" }] }].
@@ -465,6 +467,8 @@ view ProductDetail {
   images      Json
   /// [{ label, value }]
   highlights  Json
+  /// [{ heading, text }]
+  story       Json
 
   @@map("product_details")
   @@schema("semantic")

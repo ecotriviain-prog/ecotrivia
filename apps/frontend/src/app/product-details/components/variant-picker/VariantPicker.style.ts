@@ -56,6 +56,7 @@ export const Choice = styled.label<{ $checked: boolean; $soldOut: boolean }>`
     text-decoration: ${({ $soldOut }) => ($soldOut ? 'line-through' : 'none')};
   }
   small { ${textStyle('bodySm')} font-weight: 600; }
+  small[data-unit] { font-weight: 400; opacity: 0.85; }
   em { ${textStyle('labelSm')} font-style: normal; }
   input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   &:hover { border-color: ${({ theme }) => theme.colors.primary}; }

@@ -46,9 +46,9 @@ export interface AttributeField {
   hint?: string;
   min?: number;
   max?: number;
-  /** Where the store shows it: strip of quick facts under the price, the specifications table,
-   *  or (lists only) its own section below the photos. */
-  show: 'strip' | 'spec' | 'section';
+  /** Where the store shows it: strip of quick facts under the name, the specifications table,
+   *  (lists only) its own section, or (text only) a note line under the name. */
+  show: 'strip' | 'spec' | 'section' | 'note';
 }
 
 export interface ProductTypeSpec {
@@ -176,6 +176,7 @@ export const PRODUCT_TYPE_SPECS: Record<ProductType, ProductTypeSpec> = {
 
 /** Details every product can have, whatever its type (shown in the specifications table). */
 export const COMMON_FIELDS: AttributeField[] = [
+  { key: 'photoNote', label: 'Note under the name', kind: 'text', show: 'note', placeholder: 'Plants are only for representation purpose.' },
   { key: 'reasons', label: 'Why you will love it', kind: 'list', show: 'section', placeholder: 'Grows happily in low light' },
   { key: 'netQuantity', label: 'Net quantity', kind: 'text', show: 'spec', placeholder: '1 plant with pot / 5 kg / 250 seeds' },
   { key: 'countryOfOrigin', label: 'Country of origin', kind: 'text', show: 'spec', placeholder: 'India' },
@@ -308,8 +309,10 @@ export interface LabelValue {
 
 /** What the product page shows, already in display order and formatted. */
 export interface ProductPresentation {
-  /** Quick facts under the price. */
+  /** Quick facts under the name. */
   facts: LabelValue[];
+  /** One line with an info icon under the name (e.g. what the photos show). */
+  note?: string;
   /** Bullet sections below the photos (e.g. Sowing, How to use). */
   sections: { title: string; items: string[] }[];
   /** Specifications table. */
@@ -322,7 +325,8 @@ export function presentProduct(type: ProductType, attributes: ProductAttributes,
   for (const f of fieldsFor(type)) {
     const v = attributes[f.key];
     if (v === undefined) continue;
-    if (f.show === 'section' && Array.isArray(v)) out.sections.push({ title: f.label, items: v });
+    if (f.show === 'note' && typeof v === 'string') out.note = v;
+    else if (f.show === 'section' && Array.isArray(v)) out.sections.push({ title: f.label, items: v });
     else if (f.show === 'strip') out.facts.push({ key: f.key, label: f.label, value: formatAttribute(f, v) });
     else out.specs.push({ key: f.key, label: f.label, value: formatAttribute(f, v) });
   }

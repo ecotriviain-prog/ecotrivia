@@ -101,20 +101,16 @@ export const Bundle = styled.section`
 `;
 
 /** Quick facts under the price. */
-export const Facts = styled.dl`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+/** "Plants are only for representation purpose." under the name. */
+export const PhotoNote = styled.p`
+  ${textStyle('bodyMd')}
+  display: flex;
+  align-items: flex-start;
   gap: ${({ theme }) => theme.space.xs};
   margin: 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
 
-  div {
-    padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
-    border-radius: ${({ theme }) => theme.radius.md};
-    background: ${({ theme }) => theme.colors.surfaceContainer};
-    min-width: 0;
-  }
-  dt { ${textStyle('labelSm')} text-transform: uppercase; letter-spacing: 0.05em; color: ${({ theme }) => theme.colors.textMuted}; }
-  dd { ${textStyle('bodyMd')} margin: 2px 0 0; color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
+  svg { flex-shrink: 0; margin-top: 2px; }
 `;
 
 export const Stock = styled.p<{ $tone: 'ok' | 'low' | 'out' }>`

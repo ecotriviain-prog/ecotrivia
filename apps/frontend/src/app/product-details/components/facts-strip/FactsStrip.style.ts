@@ -1,9 +1,13 @@
 import styled from 'styled-components';
 import { textStyle } from '@/theme';
 
-export const Strip = styled.dl`
+/** Up to 3 facts in a row; 4 make 2 × 2. */
+const columns = (count: number) => (count === 4 ? 2 : Math.min(count, 3));
+
+export const Strip = styled.dl<{ $count: number }>`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(${({ $count }) => columns($count)}, minmax(0, 1fr));
+  row-gap: ${({ theme }) => theme.space.xs};
   margin: 0;
   padding: ${({ theme }) => theme.space.sm};
   border-radius: ${({ theme }) => theme.radius.lg};
@@ -15,18 +19,17 @@ export const Strip = styled.dl`
     gap: ${({ theme }) => theme.space.sm};
     min-width: 0;
     padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+    border-left: 1px solid ${({ theme }) => theme.colors.secondaryContainerHover};
   }
-  > div + div { border-left: 1px solid ${({ theme }) => theme.colors.secondaryContainerHover}; }
+  /* The divider only separates neighbours in a row. */
+  > div:nth-child(${({ $count }) => columns($count)}n + 1) { border-left: 0; }
   svg { flex-shrink: 0; color: ${({ theme }) => theme.colors.primary}; }
   span { display: grid; min-width: 0; }
   dt { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textSecondary}; }
   dd { ${textStyle('titleSm')} margin: 0; color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
 
-  /* Phones: still side by side, icon above the words. */
+  /* Phones: icon above the words. */
   @media (max-width: 480px) {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
     padding: ${({ theme }) => theme.space.xs};
 
     > div {

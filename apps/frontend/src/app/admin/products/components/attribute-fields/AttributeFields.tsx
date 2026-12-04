@@ -57,7 +57,7 @@ interface Props {
 }
 
 const DEFAULT_GROUPS: NonNullable<Props['groups']> = [
-  { show: 'strip', title: 'Quick facts', note: 'Shown as tiles under the price, and in the specifications table.' },
+  { show: 'strip', title: 'Quick facts', note: 'Shown as a strip under the name, and in the specifications table.' },
   { show: 'spec', title: 'Details', note: 'Listed in the specifications table.' },
   { show: 'section', title: 'Guides', note: 'Each becomes its own section on the page. One point per line.' },
 ];

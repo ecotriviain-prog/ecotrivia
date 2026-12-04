@@ -33,6 +33,10 @@ export const PRODUCT_LIMITS = {
   maxBundleQuantity: 20,
   /** "Frequently bought together" products offered beside one product. */
   maxCompanions: 3,
+  /** "More about" article: blocks, heading and text lengths. */
+  maxStoryBlocks: 8,
+  storyHeadingMax: 120,
+  storyTextMax: 2000,
   /** A variant with this many or fewer left counts as low stock. */
   lowStock: 5,
 } as const;
@@ -106,6 +110,12 @@ export interface BundleItem {
 }
 
 /** A "Frequently bought together" product: one exact option the shopper can add with one tap. */
+/** One block of a product's "More about" article: a heading and its text (blank lines split paragraphs). */
+export interface ProductStoryBlock {
+  heading: string;
+  text: string;
+}
+
 export interface Companion {
   product: Product;
   variantId: string;
@@ -130,6 +140,8 @@ export interface ProductDetail extends Product {
   /** Quick facts, bullet sections and specifications, laid out for this product's type. */
   details: ProductPresentation;
   faqs: ProductFaq[];
+  /** "More about" article below the page. */
+  story: ProductStoryBlock[];
   /** Bundles only: the products inside, in order. */
   bundleItems: BundleItem[];
   /** Bundles only: what the items cost bought separately, when every item is on the store. */
@@ -216,6 +228,7 @@ export interface AdminProduct {
   highlights: ProductHighlight[];
   attributes: ProductAttributes;
   faqs: ProductFaq[];
+  story: ProductStoryBlock[];
   /** Bundles only: the products inside. */
   bundleItems: AdminBundleItem[];
   /** "Frequently bought together" (quantity is always 1). */
@@ -290,6 +303,8 @@ export interface ProductInput {
   /** Type-specific details (see PRODUCT_TYPE_SPECS). */
   attributes: ProductAttributes;
   faqs: ProductFaq[];
+  /** "More about" article (left out = none). */
+  story?: ProductStoryBlock[];
   /** Bundles only (else []): the products inside, in order. */
   bundleItems: BundleItemInput[];
   /** "Frequently bought together" (left out = none). */
