@@ -22,4 +22,5 @@ export const PATHS = {
   adminProduct: (id: string) => `/admin/products/${id}`,
   adminOrders: '/admin/orders',
   adminOrder: (id: string) => `/admin/orders/${encodeURIComponent(id)}`,
+  adminCoupons: '/admin/coupons',
 } as const;

@@ -21,6 +21,14 @@ export const Row = styled.div`
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
 
+export const DiscountRow = styled(Row)`
+  color: ${({ theme }) => theme.colors.primary};
+  gap: ${({ theme }) => theme.space.sm};
+
+  span:first-child { overflow-wrap: anywhere; }
+  span:last-child { white-space: nowrap; }
+`;
+
 export const TotalRow = styled(Row)`
   ${textStyle('titleLg')}
   color: ${({ theme }) => theme.colors.text};

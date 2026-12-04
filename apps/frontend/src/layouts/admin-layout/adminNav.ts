@@ -26,6 +26,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminProducts,
   },
   {
+    label: 'Coupons',
+    description: 'Discount codes for checkout',
+    icon: 'tag',
+    to: PATHS.adminCoupons,
+  },
+  {
     label: 'Announcements',
     description: 'Scrolling bar above the header',
     icon: 'megaphone',

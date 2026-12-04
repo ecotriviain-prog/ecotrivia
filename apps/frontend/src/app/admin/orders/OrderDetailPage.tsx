@@ -125,6 +125,7 @@ export function OrderDetailPage() {
             </Lines>
             <Totals>
               <dt>Items</dt><dd>{formatPrice(order.subtotal)}</dd>
+              {order.discount > 0 && <><dt>Coupon {order.couponCode}</dt><dd>−{formatPrice(order.discount)}</dd></>}
               <dt>Delivery</dt><dd>{order.shipping ? formatPrice(order.shipping) : 'Free'}</dd>
               <dt>Total</dt><dd>{formatPrice(order.total)}</dd>
             </Totals>

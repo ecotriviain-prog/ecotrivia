@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEmail, IsIn, IsOptional, IsString, Matches, MinLength, ValidateNested } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
 import { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
 
 export class ShippingAddressDto implements ShippingAddress {
@@ -18,4 +18,6 @@ export class CreateOrderDto {
   @IsEmail() email: string;
   @IsIn(['COD', 'CARD', 'UPI']) paymentMethod: PaymentMethod;
   @ValidateNested() @Type(() => ShippingAddressDto) shippingAddress: ShippingAddressDto;
+  /** Checked again here: a code that stopped working since it was applied is refused. */
+  @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
 }

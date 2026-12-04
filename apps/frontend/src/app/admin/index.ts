@@ -5,3 +5,4 @@ export * from './menu';
 export * from './hero-slides';
 export * from './products';
 export * from './orders';
+export * from './coupons';

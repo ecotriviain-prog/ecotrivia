@@ -8,6 +8,7 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { MailService } from '../../mail/mail.service';
 import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
+import { CouponsService } from '../coupons/coupons.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
 export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
@@ -20,6 +21,7 @@ export class OrdersService {
     private readonly cart: CartService,
     private readonly mail: MailService,
     private readonly storage: StorageService,
+    private readonly coupons: CouponsService,
   ) {}
 
   /**
@@ -29,6 +31,9 @@ export class OrdersService {
   async create(dto: CreateOrderDto, user?: AuthUser): Promise<Order> {
     const cart = await this.cart.get(dto.cartId);
     if (cart.items.length === 0) throw new BadRequestException('Your cart is empty');
+    // Delivery is decided on the items before the discount, so a code never adds a delivery fee.
+    const coupon = dto.couponCode?.trim() ? await this.coupons.resolve(dto.couponCode, cart.subtotal) : undefined;
+    const discount = coupon?.discount ?? 0;
 
     // B2 key of each line's smallest photo, kept with the order (URLs are built when read).
     const lines = await this.prisma.cartLine.findMany({ where: { cartId: dto.cartId }, select: { variantId: true, imageVariants: true } });
@@ -56,8 +61,11 @@ export class OrdersService {
           paymentMethod: dto.paymentMethod,
           shippingAddress: { ...dto.shippingAddress },
           subtotal: cart.subtotal,
+          discount,
+          couponCode: coupon?.code ?? null,
+          couponId: coupon?.id ?? null,
           shipping: cart.shipping,
-          total: cart.total,
+          total: Math.round((cart.subtotal - discount + cart.shipping) * 100) / 100,
           // TODO: integrate a payment gateway (e.g. Razorpay/Stripe) and set PAID on webhook.
           status: 'PENDING',
           events: { create: { status: 'PENDING' } },
@@ -121,6 +129,8 @@ export class OrdersService {
   shippingAddress: row.shippingAddress as unknown as ShippingAddress,
   paymentMethod: row.paymentMethod,
   subtotal: toNumber(row.subtotal) ?? 0,
+  discount: toNumber(row.discount) ?? 0,
+  couponCode: row.couponCode ?? undefined,
   shipping: toNumber(row.shipping) ?? 0,
   total: toNumber(row.total) ?? 0,
   status: row.status,

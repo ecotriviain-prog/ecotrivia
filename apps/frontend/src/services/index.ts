@@ -9,3 +9,4 @@ export * from './clerk-errors';
 export * from './menu.api';
 export * from './media.api';
 export * from './hero-slides.api';
+export * from './coupons.api';

@@ -6,6 +6,7 @@ export interface PlaceOrderInput {
   email: string;
   paymentMethod: PaymentMethod;
   shippingAddress: ShippingAddress;
+  couponCode?: string;
 }
 
 export const ordersApi = {

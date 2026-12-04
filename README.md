@@ -52,7 +52,7 @@ The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/sche
 
 | Schema | Holds | Written by | Used for |
 |---|---|---|---|
-| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_variants`, `product_images`, `product_highlights`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
+| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_variants`, `product_images`, `product_highlights`, `carts`, `cart_items`, `orders`, `order_items`, `order_events`, `coupons`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
 | `semantic` | **Views** over `ingestdb` — `product_catalog`, `product_details`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales`, `live_hero_slides` | Nobody (read-only) | Storefront reads + reporting |
 
 Rules:
@@ -89,7 +89,8 @@ apps/
         categories/              # category catalogue + seed
         products/                # store listing/detail/related + admin CRUD (variants, photos, status)
         cart/                    # guest cart keyed by id stored in localStorage
-        orders/                  # checkout from cart, my orders, admin list
+        orders/                  # checkout from cart, my orders, admin orders
+        coupons/                 # discount codes: apply at checkout + admin CRUD
   frontend/src/
     main.tsx
     app/
@@ -151,6 +152,7 @@ Sections done:
   - Status: Draft (admins only), On the store, Archived. A product needs a photo and a price before it can go on the store. An ordered product can be archived but never deleted.
   - Photos use the same B2 pipeline as banners (1 : 1, best 1200 × 1200, stored at 1200/800/400 px). Removed or unsaved photos are deleted from B2.
   - **Orders** (`/admin/orders`, first in the admin menu): newest first, counts per status, search by order number, name, email or phone. An order's page shows items and totals, customer and address, payment method, and its history (who changed what, when, with notes). Next steps follow fixed rules (New → Paid / Shipped / Cancelled, Paid → Shipped / Cancelled, Shipped → Delivered); cash-on-delivery orders can ship before they are paid. Shipping records courier and tracking number, which the shopper sees on their account page; cancelling puts the stock back. A private note is for admins only.
+  - **Coupons** (`/admin/coupons`): codes for % off (whole number, up to 90%) or ₹ off the items, with an optional minimum order and last valid day (India time, inclusive). The list starts empty. A code never touches delivery: free delivery is judged on the items before the discount. Shoppers apply a code in the checkout summary; it is checked again when the order is placed, and the order keeps the code and the discount (shown on the thank-you page, in the email and on the admin order). Each code shows how many orders used it (cancelled ones not counted). A used code can be switched off or edited but not renamed or deleted. Applying a code is limited to 10 tries a minute per IP (the API trusts one proxy hop for the shopper's IP).
   - **Bundles** (products of the Bundle type): "What's included" is picked from real products by searching the shop, each with an optional specific option (e.g. Large) and a quantity. The product page lists them with photo and link (items not on the store show without a link) and, when every item is on the store and the bundle costs less, "Worth ₹X bought separately · you save ₹Y". The bundle keeps its own price and stock. Bundles can't include bundles, and a product can't be deleted while a bundle includes it.
   - **Product types** (fixed in code, `packages/shared-utility/src/lib/types/product-type.ts`): Plant, Seeds, Pot / Planter, Soil & care, Tool, Decor, Bundle. Each category can set a type; subcategories follow their parent unless they set their own, and a category without one (e.g. Gifting) lets each product choose. The admin picks the category first, and the form then asks for that type's details (e.g. light/water/pet friendly for plants; germination, sprouting days and sowing steps for seeds; material, size and drainage for pots), plus a tagline, reasons to buy, label information (net quantity, origin, manufacturer) and an FAQ. The API checks every detail against the type and refuses a type that doesn't match the category; a category's type can't change while products below it would end up with the wrong one.
   - Store: cards show "from ₹" for options at different prices, badges, sale %, sold out, and the second photo on hover. Cards add simple products straight to the cart; products with options open their page. The product page has a swipeable gallery (thumbnails on larger screens), breadcrumbs, a picker per option (pills, or colour circles; combinations that are sold out or not made are marked, and choosing one keeps the other choices where possible), the chosen variant's photo brought to the front, `?variant=` in the address so a link opens that exact choice, quick-fact tiles, then folding sections: About (with reasons to buy), the type's guides (e.g. Sowing, Care guide), Specifications and Questions, followed by related products. Star ratings are not shown until real reviews exist.
@@ -203,7 +205,12 @@ Sections done:
 | POST | `/api/orders` | optional |
 | GET | `/api/orders/me` | user |
 | GET | `/api/orders/:id` | optional |
-| GET | `/api/orders` | admin |
+| GET | `/api/admin/orders?status=&search=&page=` | admin |
+| GET | `/api/admin/orders/:id` | admin |
+| PATCH | `/api/admin/orders/:id/status`, `/api/admin/orders/:id/note` | admin |
+| POST | `/api/coupons/apply` (body `{ code, cartId }`; 10 tries a minute per IP) | — |
+| GET, POST | `/api/admin/coupons` | admin |
+| PUT, DELETE | `/api/admin/coupons/:id` (DELETE refused once used) | admin |
 | GET | `/api/users`, `/api/users/:id` | admin |
 | PATCH | `/api/users/me` | user |
 | GET | `/api/announcements` (live only, from `semantic.active_announcements`) | — |
@@ -228,5 +235,4 @@ Sections done:
 ## Next steps
 
 - Payment gateway (Razorpay / Stripe) — orders are created as `PENDING`
-- Admin orders page
 - Reviews (stars return on cards once real reviews exist) and wishlist

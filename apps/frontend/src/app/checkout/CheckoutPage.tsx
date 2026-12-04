@@ -1,4 +1,4 @@
-import type { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
+import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Button, Container, Field, FormError, FormRow, Heading, Icon, Input, Loader, RadioCard } from '@/components';
@@ -7,6 +7,7 @@ import { PATHS } from '@/router/paths';
 import { ordersApi } from '@/services';
 import { Layout } from '../cart/CartPage.style';
 import { OrderSummary } from '../cart/components/order-summary';
+import { CouponField } from './components/coupon-field';
 import { Form, Legend, PaymentOptions, Section, StepNumber } from './CheckoutPage.style';
 
 const EMPTY_ADDRESS: ShippingAddress = {
@@ -28,6 +29,7 @@ export function CheckoutPage() {
   const [payment, setPayment] = useState<PaymentMethod>('COD');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  const [coupon, setCoupon] = useState<AppliedCoupon>();
 
   if (!cart) return <Loader />;
   if (cart.items.length === 0) return <Navigate to={PATHS.cart} replace />;
@@ -45,9 +47,11 @@ export function CheckoutPage() {
         email,
         paymentMethod: payment,
         shippingAddress: { ...address, line2: address.line2 || undefined },
+        couponCode: coupon?.code,
       });
-      await refresh();
-      navigate(PATHS.orderSuccess(order.id));
+      // Leave checkout first: an emptied cart here would bounce the shopper to the cart page.
+      navigate(PATHS.orderSuccess(order.id), { replace: true });
+      void refresh();
     } catch (err) {
       setError((err as Error).message);
       setSubmitting(false);
@@ -97,7 +101,11 @@ export function CheckoutPage() {
           {error && <FormError role="alert"><Icon name="alert" size={18} /> {error}</FormError>}
         </Form>
 
-        <OrderSummary totals={cart}>
+        <OrderSummary
+          totals={cart}
+          coupon={coupon}
+          extra={<CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />}
+        >
           <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting}>
             {submitting ? 'Placing order…' : 'Place order'}
           </Button>

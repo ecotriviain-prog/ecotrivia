@@ -29,6 +29,9 @@ export function OrderSuccessPage() {
           <div><dt>Items</dt><dd>{itemCount}</dd></div>
           <div><dt>Payment</dt><dd>{order.paymentMethod}</dd></div>
           <div><dt>Status</dt><dd><Badge>{order.status}</Badge></dd></div>
+          {order.discount > 0 && (
+            <div><dt>Coupon {order.couponCode}</dt><dd>You saved {formatPrice(order.discount)}</dd></div>
+          )}
           <div><dt>Total</dt><dd>{formatPrice(order.total)}</dd></div>
         </Receipt>
         <Actions>
