@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
 import { AdminProductsService } from './admin-products.service';
 import { SaveProductDto } from './dto/product.dto';
@@ -9,6 +10,10 @@ const IMG = '44444444-4444-4444-8444-444444444444';
 
 const input = (over: Partial<SaveProductDto> = {}): SaveProductDto => ({
   name: 'Snake Plant',
+  type: 'PLANT',
+  tagline: null,
+  attributes: {},
+  faqs: [],
   description: '',
   status: 'DRAFT',
   badge: null,
@@ -26,6 +31,7 @@ describe('AdminProductsService rules', () => {
   let service: AdminProductsService;
   let prisma: Record<string, Record<string, jest.Mock>>;
   let media: { removeIfUnused: jest.Mock };
+  let categories: { productTypeOf: jest.Mock };
 
   beforeEach(() => {
     prisma = {
@@ -34,7 +40,8 @@ describe('AdminProductsService rules', () => {
       mediaAsset: { count: jest.fn().mockResolvedValue(1) },
     };
     media = { removeIfUnused: jest.fn() };
-    service = new AdminProductsService(prisma as unknown as PrismaService, media as unknown as MediaService);
+    categories = { productTypeOf: jest.fn().mockResolvedValue('PLANT') };
+    service = new AdminProductsService(prisma as unknown as PrismaService, media as unknown as MediaService, categories as unknown as CategoriesService);
   });
 
   it('refuses to put a product on the store without a photo', async () => {
@@ -55,6 +62,17 @@ describe('AdminProductsService rules', () => {
   it('refuses photos that are not product photos', async () => {
     prisma.mediaAsset.count.mockResolvedValue(0);
     await expect(service.create(input({ photos: [{ imageId: IMG, alt: 'Snake plant' }] }))).rejects.toThrow('not a product photo');
+  });
+
+  it('refuses a type that does not match the category', async () => {
+    categories.productTypeOf.mockResolvedValue('SEED');
+    await expect(service.create(input())).rejects.toThrow('Seeds products, not Plant');
+  });
+
+  it('refuses details that do not belong to the type, or are out of range', async () => {
+    await expect(service.create(input({ attributes: { germination: 70 } }))).rejects.toThrow('not a plant detail');
+    await expect(service.create(input({ attributes: { height: { min: 40, max: 30 } } }))).rejects.toThrow('must not be smaller');
+    await expect(service.create(input({ attributes: { light: 'Moonlight' } }))).rejects.toThrow('listed options');
   });
 
   it('will not delete an ordered product (archive instead)', async () => {

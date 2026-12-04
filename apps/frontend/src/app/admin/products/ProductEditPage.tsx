@@ -1,13 +1,21 @@
 import {
   AdminCategory,
   AdminProduct,
+  cleanAttributes,
+  COMMON_FIELDS,
   DEFAULT_VARIANT_NAME,
+  effectiveProductType,
+  fieldsFor,
   MediaAsset,
   PRODUCT_BADGE_LABEL,
   PRODUCT_LIMITS,
+  PRODUCT_TAGLINE_MAX_LENGTH,
+  PRODUCT_TYPE_SPECS,
+  PRODUCT_TYPES,
   ProductBadge,
   ProductInput,
   ProductStatus,
+  ProductType,
   slugify,
 } from '@ecotrivia/shared-utility';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +24,8 @@ import { Button, Field, FormError, FormRow, Heading, Icon, Input, Loader, Select
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi, adminMediaApi, adminProductsApi } from '@/services';
 import { Hint } from '../shared/AdminUi.style';
+import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDrafts } from './components/attribute-fields';
+import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from './components/faq-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
 import { PhotoDraft, PhotoManager } from './components/photo-manager';
 import { newVariantDraft, VariantDraft, VariantEditor, variantProblems } from './components/variant-editor';
@@ -43,6 +53,11 @@ const STATUS_CHOICES: { value: ProductStatus; label: string; help: string }[] = 
 
 interface Draft {
   name: string;
+  /** '' until a category (or, for a mixed category, the admin) decides it. */
+  type: ProductType | '';
+  tagline: string;
+  attrs: AttributeDrafts;
+  faqs: FaqDraft[];
   slug: string;
   description: string;
   status: ProductStatus;
@@ -59,6 +74,10 @@ interface Draft {
 
 const emptyDraft = (): Draft => ({
   name: '',
+  type: '',
+  tagline: '',
+  attrs: {},
+  faqs: [],
   slug: '',
   description: '',
   status: 'DRAFT',
@@ -77,6 +96,10 @@ const toDraft = (p: AdminProduct): Draft => {
   const hasOptions = p.variants.length > 1 || (p.variants[0] && p.variants[0].name !== DEFAULT_VARIANT_NAME);
   return {
     name: p.name,
+    type: p.type,
+    tagline: p.tagline ?? '',
+    attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
+    faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
     slug: p.slug,
     description: p.description,
     status: p.status,
@@ -100,8 +123,18 @@ const toDraft = (p: AdminProduct): Draft => {
   };
 };
 
+/** The details checked against the type's spec: tidied values plus any problems. */
+const checkedAttributes = (d: Draft) =>
+  d.type ? cleanAttributes(d.type, fromAttributeDrafts(fieldsFor(d.type), d.attrs)) : { value: {}, errors: {} };
+
 const toInput = (d: Draft): ProductInput => ({
   name: d.name.trim(),
+  type: d.type as ProductType, // problemsOf stops a save without one
+  tagline: d.tagline.trim() || null,
+  attributes: checkedAttributes(d).value,
+  faqs: d.faqs
+    .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
+    .filter((f) => f.question || f.answer),
   slug: d.slug.trim() || undefined,
   description: d.description.trim(),
   status: d.status,
@@ -129,11 +162,14 @@ function problemsOf(d: Draft): string[] {
   const out: string[] = [];
   if (d.name.trim().length < 2) out.push('Give the product a name.');
   if (!d.categoryId) out.push('Choose a category.');
+  else if (!d.type) out.push('Choose what kind of product this is.');
+  if (d.type && Object.keys(checkedAttributes(d).errors).length) out.push(`Fix the marked boxes in ${PRODUCT_TYPE_SPECS[d.type].detailsTitle.toLowerCase()}.`);
+  if (d.faqs.some((f) => faqProblem(f))) out.push('Each question needs an answer (or remove it).');
   if (d.variants.some((v) => Object.keys(variantProblems(v, d.hasOptions)).length)) out.push('Fix the marked prices / stock boxes.');
   const names = d.variants.map((v) => v.name.trim().toLowerCase());
   if (d.hasOptions && new Set(names).size !== names.length) out.push('Two options have the same name.');
   if (d.photos.some((p) => p.alt.trim().length < PRODUCT_LIMITS.altMin)) out.push('Describe every photo in a few words (at least 3 characters).');
-  if (d.highlights.some((h) => !!h.label.trim() !== !!h.value.trim())) out.push('Fill in both sides of each highlight, or remove it.');
+  if (d.highlights.some((h) => !!h.label.trim() !== !!h.value.trim())) out.push('Fill in both sides of each extra spec, or remove it.');
   if (d.status === 'ACTIVE' && !d.photos.length) out.push('Add at least one photo before putting the product on the store.');
   return out;
 }
@@ -208,6 +244,34 @@ export function ProductEditPage() {
     return out;
   }, [categories]);
 
+  /** The type a category gives its products; undefined = mixed category, the admin picks. */
+  const typeOf = (categoryId: string) => effectiveProductType(categoryId, categories ?? []);
+  const categoryType = draft.categoryId ? typeOf(draft.categoryId) : undefined;
+
+  /** Switch type, asking first if that throws away details already filled in. */
+  const switchType = (next: ProductType | '', patch: Partial<Draft>) => {
+    const typeKeys = draft.type ? PRODUCT_TYPE_SPECS[draft.type].fields.map((f) => f.key) : [];
+    const filled = typeKeys.some((k) => {
+      const v = draft.attrs[k];
+      return typeof v === 'string' ? v.trim() : v && (v.min.trim() || v.max.trim());
+    });
+    if (draft.type && next !== draft.type && filled) {
+      const ok = window.confirm(
+        `${next ? `This makes it a ${PRODUCT_TYPE_SPECS[next].label.toLowerCase()} product. ` : ''}` +
+          `The ${PRODUCT_TYPE_SPECS[draft.type].detailsTitle.toLowerCase()} you filled in will be cleared. Continue?`,
+      );
+      if (!ok) return;
+    }
+    const keepCommon = Object.fromEntries(Object.entries(draft.attrs).filter(([k]) => COMMON_FIELDS.some((f) => f.key === k)));
+    setDraft((d) => ({ ...d, ...patch, type: next, attrs: next === d.type ? d.attrs : keepCommon }));
+    setJustSaved(false);
+  };
+  // A mixed category keeps whatever type was already chosen.
+  const changeCategory = (categoryId: string) => switchType(typeOf(categoryId) ?? (categoryId ? draft.type : ''), { categoryId });
+  const setAttr = (key: string, value: AttributeDrafts[string]) => set('attrs', { ...draft.attrs, [key]: value });
+
+  const attrErrors = checkedAttributes(draft).errors;
+  const spec = draft.type ? PRODUCT_TYPE_SPECS[draft.type] : undefined;
   const problems = problemsOf(draft);
   const hasPhoto = draft.photos.length > 0;
   const hasPrice = draft.variants.some((v) => Number(v.price) >= 1);
@@ -291,7 +355,37 @@ export function ProductEditPage() {
       <Columns>
         <Stack>
           <Panel aria-labelledby="p-basics">
-            <PanelHead><h2 id="p-basics">Basics</h2></PanelHead>
+            <PanelHead>
+              <h2 id="p-basics">Basics</h2>
+              <p>Start with the category: it decides which details the form asks for.</p>
+            </PanelHead>
+            <FormRow>
+              <Field>
+                Category
+                <Select value={draft.categoryId} onChange={(e) => changeCategory(e.target.value)} aria-invalid={showErrors && !draft.categoryId} required>
+                  <option value="">Choose a category…</option>
+                  {categoryOptions.map(({ c, depth }) => (
+                    <option key={c.id} value={c.id}>
+                      {depth ? `${'   '.repeat(depth)}↳ ` : `${c.icon} `}
+                      {c.name}
+                      {c.isActive ? '' : ' (hidden)'}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field>
+                <span>Kind of product {categoryType && <Hint>(set by the category)</Hint>}</span>
+                <Select
+                  value={draft.type}
+                  onChange={(e) => switchType(e.target.value as ProductType | '', {})}
+                  disabled={!draft.categoryId || !!categoryType}
+                  aria-invalid={showErrors && !!draft.categoryId && !draft.type}
+                >
+                  <option value="">{draft.categoryId ? 'Choose…' : 'Choose a category first'}</option>
+                  {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{PRODUCT_TYPE_SPECS[t].label}</option>)}
+                </Select>
+              </Field>
+            </FormRow>
             <Field>
               Name
               <Input
@@ -302,6 +396,10 @@ export function ProductEditPage() {
                 aria-invalid={showErrors && draft.name.trim().length < 2}
                 required
               />
+            </Field>
+            <Field>
+              <span>Tagline <Hint>(optional · one line under the name, e.g. “Thrives on neglect”)</Hint></span>
+              <Input value={draft.tagline} onChange={(e) => set('tagline', e.target.value)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
             </Field>
             <Field>
               <span>Description <Hint>(plain text; a blank line starts a new paragraph)</Hint></span>
@@ -358,13 +456,66 @@ export function ProductEditPage() {
             />
           </Panel>
 
-          <Panel aria-labelledby="p-highlights">
-            <PanelHead>
-              <h2 id="p-highlights">Highlights</h2>
-              <p>Quick facts shown next to the photos, e.g. light, watering, size, material.</p>
-            </PanelHead>
-            <HighlightEditor highlights={draft.highlights} onChange={(h) => set('highlights', h)} showErrors={showErrors} disabled={saving} />
-          </Panel>
+          {spec ? (
+            <>
+              <Panel aria-labelledby="p-details">
+                <PanelHead>
+                  <h2 id="p-details">{spec.detailsTitle}</h2>
+                  <p>Fill in what you know; empty boxes are simply left off the page.</p>
+                </PanelHead>
+                <AttributeFields
+                  fields={spec.fields}
+                  values={draft.attrs}
+                  onChange={setAttr}
+                  errors={attrErrors}
+                  showErrors={showErrors}
+                  disabled={saving}
+                />
+              </Panel>
+
+              <Panel aria-labelledby="p-common">
+                <PanelHead>
+                  <h2 id="p-common">Selling points and label</h2>
+                  <p>Asked for every product, whatever its kind.</p>
+                </PanelHead>
+                <AttributeFields
+                  fields={COMMON_FIELDS}
+                  values={draft.attrs}
+                  onChange={setAttr}
+                  errors={attrErrors}
+                  showErrors={showErrors}
+                  disabled={saving}
+                  groups={[
+                    { show: 'section', title: 'Why you will love it', note: 'Short reasons to buy, one per line. Shown under the description.' },
+                    { show: 'spec', title: 'Label information', note: 'Listed at the end of the specifications table.' },
+                  ]}
+                />
+              </Panel>
+
+              <Panel aria-labelledby="p-highlights">
+                <PanelHead>
+                  <h2 id="p-highlights">Extra specs</h2>
+                  <p>Anything not asked above, as label and value rows in the specifications table.</p>
+                </PanelHead>
+                <HighlightEditor highlights={draft.highlights} onChange={(h) => set('highlights', h)} showErrors={showErrors} disabled={saving} />
+              </Panel>
+
+              <Panel aria-labelledby="p-faq">
+                <PanelHead>
+                  <h2 id="p-faq">Questions and answers</h2>
+                  <p>Optional. The questions shoppers ask most, at the bottom of the page.</p>
+                </PanelHead>
+                <FaqEditor faqs={draft.faqs} onChange={(f) => set('faqs', f)} showErrors={showErrors} disabled={saving} />
+              </Panel>
+            </>
+          ) : (
+            <Panel aria-label="Product details">
+              <PanelHead>
+                <h2>Product details</h2>
+                <p>{draft.categoryId ? 'Choose the kind of product above' : 'Choose a category above'} to see the details to fill in: care for plants, sowing for seeds, size and material for pots, and so on.</p>
+              </PanelHead>
+            </Panel>
+          )}
         </Stack>
 
         <Stack>
@@ -392,19 +543,6 @@ export function ProductEditPage() {
 
           <Panel aria-labelledby="p-org">
             <PanelHead><h2 id="p-org">Organise</h2></PanelHead>
-            <Field>
-              Category
-              <Select value={draft.categoryId} onChange={(e) => set('categoryId', e.target.value)} aria-invalid={showErrors && !draft.categoryId} required>
-                <option value="">Choose a category…</option>
-                {categoryOptions.map(({ c, depth }) => (
-                  <option key={c.id} value={c.id}>
-                    {depth ? `${'   '.repeat(depth)}↳ ` : `${c.icon} `}
-                    {c.name}
-                    {c.isActive ? '' : ' (hidden)'}
-                  </option>
-                ))}
-              </Select>
-            </Field>
             <Field>
               <span>Badge <Hint>(ribbon on the photo)</Hint></span>
               <Select value={draft.badge} onChange={(e) => set('badge', e.target.value as ProductBadge | '')}>

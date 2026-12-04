@@ -1,5 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AdminCategory, Category, CATEGORY_MAX_DEPTH, slugify } from '@ecotrivia/shared-utility';
+import {
+  AdminCategory,
+  Category,
+  CATEGORY_MAX_DEPTH,
+  effectiveProductType,
+  PRODUCT_TYPE_SPECS,
+  ProductType,
+  slugify,
+} from '@ecotrivia/shared-utility';
 import type { CategorySummary } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
@@ -73,6 +81,7 @@ export class CategoriesService {
       sortOrder: r.sortOrder,
       productCount: r._count.products,
       childCount: r._count.children,
+      productType: r.productType,
     }));
   }
 
@@ -90,6 +99,7 @@ export class CategoriesService {
         icon: dto.icon,
         parentId,
         isActive: dto.isActive ?? true,
+        productType: dto.productType ?? null,
         sortOrder: (last._max.sortOrder ?? -1) + 1,
       },
     });
@@ -101,6 +111,12 @@ export class CategoriesService {
     if (dto.parentId !== undefined) await this.assertValidParent(id, dto.parentId ?? null);
     if (dto.slug && dto.slug !== row.slug) await this.assertSlugFree(dto.slug);
     const moving = dto.parentId !== undefined && (dto.parentId ?? null) !== row.parentId;
+    if (moving || (dto.productType !== undefined && (dto.productType ?? null) !== row.productType)) {
+      await this.assertTypesStillFit(id, {
+        parentId: dto.parentId === undefined ? row.parentId : (dto.parentId ?? null),
+        productType: dto.productType === undefined ? row.productType : (dto.productType ?? null),
+      });
+    }
     let sortOrder: number | undefined;
     if (moving) {
       const last = await this.prisma.category.aggregate({ where: { parentId: dto.parentId ?? null }, _max: { sortOrder: true } });
@@ -115,6 +131,7 @@ export class CategoriesService {
         icon: dto.icon,
         parentId: dto.parentId === undefined ? undefined : dto.parentId,
         isActive: dto.isActive,
+        productType: dto.productType === undefined ? undefined : (dto.productType ?? null),
         sortOrder,
       },
     });
@@ -147,6 +164,38 @@ export class CategoriesService {
       ids.map((id, sortOrder) => this.prisma.category.update({ where: { id }, data: { sortOrder } })),
     );
     return this.listAll();
+  }
+
+  /** The product type a category gives its products (its own or its nearest parent's). */
+  async productTypeOf(categoryId: string): Promise<ProductType | undefined> {
+    const all = await this.prisma.category.findMany({ select: { id: true, parentId: true, productType: true } });
+    return effectiveProductType(categoryId, all);
+  }
+
+  /**
+   * Changing a category's type (or moving it) changes the type its products must have.
+   * Refused while products below it are of another type, so no product ends up with the wrong details.
+   */
+  private async assertTypesStillFit(id: string, next: { parentId: string | null; productType: ProductType | null }) {
+    const all = (await this.prisma.category.findMany({ select: { id: true, parentId: true, productType: true, name: true } }))
+      .map((c) => (c.id === id ? { ...c, ...next } : c));
+    const products = await this.prisma.product.findMany({ select: { categoryId: true, type: true } });
+    const misfits = new Map<string, { name: string; type: ProductType; count: number }>();
+    for (const p of products) {
+      const want = effectiveProductType(p.categoryId, all);
+      if (!want || want === p.type) continue;
+      const c = all.find((x) => x.id === p.categoryId)!;
+      const key = `${c.id}:${p.type}`;
+      misfits.set(key, { name: c.name, type: p.type, count: (misfits.get(key)?.count ?? 0) + 1 });
+    }
+    if (misfits.size) {
+      const [first] = misfits.values();
+      const total = [...misfits.values()].reduce((n, m) => n + m.count, 0);
+      throw new ConflictException(
+        `${total} product${total === 1 ? '' : 's'} would get the wrong type (e.g. ${first.count} ${PRODUCT_TYPE_SPECS[first.type].label} ` +
+          `product${first.count === 1 ? '' : 's'} in “${first.name}”). Move ${total === 1 ? 'it' : 'them'} to another category first.`,
+      );
+    }
   }
 
   private async adminById(id: string): Promise<AdminCategory> {

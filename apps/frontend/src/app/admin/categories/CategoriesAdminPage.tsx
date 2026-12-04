@@ -1,4 +1,4 @@
-import { AdminCategory, CATEGORY_MAX_DEPTH, CategoryInput } from '@ecotrivia/shared-utility';
+import { AdminCategory, CATEGORY_MAX_DEPTH, CategoryInput, effectiveProductType, PRODUCT_TYPE_SPECS } from '@ecotrivia/shared-utility';
 import { ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, FormError, Heading, Icon, IconButton, Loader, Modal, SearchInput, StatusMessage, Switch, Text } from '@/components';
 import { invalidateNavMenu } from '@/hooks/useNavMenu';
@@ -69,6 +69,7 @@ export function CategoriesAdminPage() {
   const tops = useMemo(() => (items ?? []).filter((c) => !c.parentId).sort(bySort), [items]);
   const childrenOf = (id: string) => (items ?? []).filter((c) => c.parentId === id).sort(bySort);
   const nameOf = (id: string | null) => items?.find((c) => c.id === id)?.name;
+  const inheritedType = (c: AdminCategory) => effectiveProductType(c.parentId, items ?? []);
 
   /** Every category in tree order with its level (0 = top), for the parent picker. */
   const ordered = useMemo(() => {
@@ -159,6 +160,15 @@ export function CategoriesAdminPage() {
                 <Badge $tone="secondary">Subcategory</Badge>
                 <Muted>of {nameOf(c.parentId)}</Muted>
               </>
+            )}
+          </Cell>
+        </Td>
+        <Td data-label="Product details">
+          <Cell>
+            {c.productType ? (
+              <strong>{PRODUCT_TYPE_SPECS[c.productType].label}</strong>
+            ) : (
+              <Muted>{inheritedType(c) ? `${PRODUCT_TYPE_SPECS[inheritedType(c)!].label} · from parent` : 'Chosen per product'}</Muted>
             )}
           </Cell>
         </Td>
@@ -264,7 +274,8 @@ export function CategoriesAdminPage() {
               <tr>
                 <Th $width="88px">Order</Th>
                 <Th>Category</Th>
-                <Th $width="200px">Type</Th>
+                <Th $width="200px">Level</Th>
+                <Th $width="170px">Product details</Th>
                 <Th $align="center" $width="96px">Products</Th>
                 <Th $width="96px">On store</Th>
                 <Th $align="right">Actions</Th>
@@ -272,7 +283,7 @@ export function CategoriesAdminPage() {
             </thead>
             <tbody>
               {rows.length ? rows : (
-                <tr><EmptyRow colSpan={6}>No category matches “{query}”.</EmptyRow></tr>
+                <tr><EmptyRow colSpan={7}>No category matches “{query}”.</EmptyRow></tr>
               )}
             </tbody>
           </Table>

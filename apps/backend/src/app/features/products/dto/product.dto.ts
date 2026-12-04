@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsNumber,
   IsOptional,
   IsString,
@@ -20,7 +21,13 @@ import {
 } from 'class-validator';
 import {
   AdminProductQuery,
+  PRODUCT_FAQ_MAX,
   PRODUCT_LIMITS as L,
+  PRODUCT_TAGLINE_MAX_LENGTH,
+  PRODUCT_TYPES,
+  ProductAttributes,
+  ProductFaq,
+  ProductType,
   ProductBadge,
   ProductHighlight,
   ProductInput,
@@ -71,9 +78,25 @@ export class ProductHighlightDto implements ProductHighlight {
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(L.highlightValueMax) value: string;
 }
 
+export class ProductFaqDto implements ProductFaq {
+  @Transform(trim) @IsString() @MinLength(3) @MaxLength(200) question: string;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(1000) answer: string;
+}
+
 export class SaveProductDto implements ProductInput {
   @Transform(trim) @IsString() @MinLength(2) @MaxLength(L.nameMax)
   name: string;
+
+  @IsIn(PRODUCT_TYPES) type: ProductType;
+
+  @Transform(emptyToNull) @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(PRODUCT_TAGLINE_MAX_LENGTH)
+  tagline: string | null;
+
+  /** Checked field by field against the type's spec in the service. */
+  @IsObject() attributes: ProductAttributes;
+
+  @IsArray() @ArrayMaxSize(PRODUCT_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ProductFaqDto)
+  faqs: ProductFaqDto[];
 
   @IsOptional()
   @Transform(trim)

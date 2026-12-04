@@ -1,4 +1,5 @@
 import type { MediaAsset, MediaVariant } from './media';
+import type { LabelValue, ProductAttributes, ProductFaq, ProductPresentation, ProductType } from './product-type';
 
 /** newest = recently added first; price sorts use each product's lowest variant price. */
 export type ProductSort = 'newest' | 'price-asc' | 'price-desc';
@@ -77,20 +78,22 @@ export interface ProductVariant {
   stock: number;
 }
 
-export interface ProductHighlight {
-  label: string;
-  value: string;
-}
+export type ProductHighlight = LabelValue;
 
 /** Everything the product page shows. */
 export interface ProductDetail extends Product {
+  type: ProductType;
+  /** One line under the name, e.g. "Golden leaves, easy care". */
+  tagline?: string;
   description: string;
   /** What the variants differ by, e.g. "Pot size". */
   optionLabel?: string;
   variants: ProductVariant[];
   /** All photos, main first. */
   photos: ProductPhoto[];
-  highlights: ProductHighlight[];
+  /** Quick facts, bullet sections and specifications, laid out for this product's type. */
+  details: ProductPresentation;
+  faqs: ProductFaq[];
   /** Root category first, ending with the product's own category. */
   breadcrumbs: { slug: string; name: string }[];
 }
@@ -152,6 +155,8 @@ export interface AdminProduct {
   id: string;
   slug: string;
   name: string;
+  type: ProductType;
+  tagline?: string;
   description: string;
   status: ProductStatus;
   badge?: ProductBadge;
@@ -159,7 +164,10 @@ export interface AdminProduct {
   optionLabel?: string;
   variants: ProductVariant[];
   photos: AdminProductPhoto[];
+  /** Free extra rows for the specifications table. */
   highlights: ProductHighlight[];
+  attributes: ProductAttributes;
+  faqs: ProductFaq[];
   tags: string[];
   isFeatured: boolean;
   /** Ordered at least once: can be archived but not deleted. */
@@ -181,6 +189,9 @@ export interface ProductVariantInput {
 /** Full save from the admin form: variants, photos and highlights are replaced by these lists. */
 export interface ProductInput {
   name: string;
+  /** Must match the category's type when the category has one. */
+  type: ProductType;
+  tagline: string | null;
   /** Leave out to make one from the name. */
   slug?: string;
   description: string;
@@ -191,7 +202,11 @@ export interface ProductInput {
   variants: ProductVariantInput[];
   /** In display order; the first is the main photo. */
   photos: { imageId: string; alt: string }[];
+  /** Free extra rows for the specifications table. */
   highlights: ProductHighlight[];
+  /** Type-specific details (see PRODUCT_TYPE_SPECS). */
+  attributes: ProductAttributes;
+  faqs: ProductFaq[];
   tags: string[];
   isFeatured: boolean;
 }

@@ -1,5 +1,5 @@
 import {
-  FREE_SHIPPING_THRESHOLD, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
+  COMMON_FIELDS, FREE_SHIPPING_THRESHOLD, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
 } from '@ecotrivia/shared-utility';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -14,8 +14,11 @@ import { productsApi } from '@/services';
 import { Gallery } from './components/gallery';
 import { VariantPicker } from './components/variant-picker';
 import {
-  About, Badges, BuyRow, Crumbs, Divider, Grid, Highlights, Info, Notice, Perks, Related, Stock,
+  Badges, BuyRow, Crumbs, Divider, Facts, Faq, Grid, Info, Notice, Perks, Points, Related, Section, Sections, Specs, Stock, Tagline,
 } from './ProductDetailsPage.style';
+
+/** The common "reasons to buy" list goes inside About rather than in its own section. */
+const REASONS_TITLE = COMMON_FIELDS.find((f) => f.key === 'reasons')?.label;
 
 const RELATED_SHOWN = 4;
 
@@ -63,6 +66,9 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const max = Math.max(1, Math.min(stock, MAX_CART_ITEM_QUANTITY));
   const hasOptions = product.variants.length > 1;
   const paragraphs = product.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const { facts, specs } = product.details;
+  const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
+  const guides = product.details.sections.filter((x) => x.title !== REASONS_TITLE);
 
   const choose = (id: string) => {
     setVariantId(id);
@@ -100,7 +106,10 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         <Gallery photos={product.photos} name={product.name} />
 
         <Info>
-          <Heading level={1} variant="displaySm">{product.name}</Heading>
+          <div>
+            <Heading level={1} variant="displaySm">{product.name}</Heading>
+            {product.tagline && <Tagline>{product.tagline}</Tagline>}
+          </div>
           {(product.badge || (variant?.compareAtPrice ?? 0) > (variant?.price ?? 0)) && (
             <Badges>
               {product.badge && <Badge $tone="primary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>}
@@ -109,15 +118,15 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           )}
           {variant && <PriceTag price={variant.price} compareAtPrice={variant.compareAtPrice} size="lg" />}
 
-          {product.highlights.length > 0 && (
-            <Highlights>
-              {product.highlights.map((h) => (
-                <div key={h.label + h.value}>
-                  <dt>{h.label}</dt>
-                  <dd>{h.value}</dd>
+          {facts.length > 0 && (
+            <Facts aria-label="Quick facts">
+              {facts.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
                 </div>
               ))}
-            </Highlights>
+            </Facts>
           )}
 
           <Divider />
@@ -151,11 +160,55 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         </Info>
       </Grid>
 
-      {paragraphs.length > 0 && (
-        <About aria-labelledby="about-title">
-          <Heading level={2} variant="headlineSm" id="about-title">About this product</Heading>
-          {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-        </About>
+      {(paragraphs.length > 0 || reasons.length > 0 || guides.length > 0 || specs.length > 0 || product.faqs.length > 0) && (
+        <Sections aria-label="Product information">
+          {(paragraphs.length > 0 || reasons.length > 0) && (
+            <Section open>
+              <summary><h2>About this product</h2><Icon name="chevronDown" size={20} /></summary>
+              {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+              {reasons.length > 0 && (
+                <>
+                  <h3>{REASONS_TITLE}</h3>
+                  <Points>{reasons.map((r, i) => <li key={i}><Icon name="check" size={18} />{r}</li>)}</Points>
+                </>
+              )}
+            </Section>
+          )}
+
+          {guides.map((g) => (
+            <Section key={g.title}>
+              <summary><h2>{g.title}</h2><Icon name="chevronDown" size={20} /></summary>
+              <Points>{g.items.map((item, i) => <li key={i}><Icon name="check" size={18} />{item}</li>)}</Points>
+            </Section>
+          ))}
+
+          {specs.length > 0 && (
+            <Section>
+              <summary><h2>Specifications</h2><Icon name="chevronDown" size={20} /></summary>
+              <Specs>
+                <tbody>
+                  {specs.map((row) => (
+                    <tr key={row.label}><th scope="row">{row.label}</th><td>{row.value}</td></tr>
+                  ))}
+                </tbody>
+              </Specs>
+            </Section>
+          )}
+
+          {product.faqs.length > 0 && (
+            <Section>
+              <summary><h2>Questions and answers</h2><Icon name="chevronDown" size={20} /></summary>
+              <Faq>
+                {product.faqs.map((f, i) => (
+                  <div key={i}>
+                    <dt>{f.question}</dt>
+                    <dd>{f.answer}</dd>
+                  </div>
+                ))}
+              </Faq>
+            </Section>
+          )}
+        </Sections>
       )}
 
       {related.length > 0 && (

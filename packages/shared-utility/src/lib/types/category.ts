@@ -1,3 +1,5 @@
+import type { ProductType } from './product-type';
+
 /** Deepest category level: category → subcategory → sub-subcategory (e.g. Plant Care › Garden Decor › Pebbles). */
 export const CATEGORY_MAX_DEPTH = 3;
 
@@ -28,6 +30,8 @@ export interface AdminCategory {
   /** Products directly in this category (not its subcategories). */
   productCount: number;
   childCount: number;
+  /** Its own product type; null = same as its parent (or chosen per product at the top). */
+  productType: ProductType | null;
 }
 
 export interface CategoryInput {
@@ -38,4 +42,6 @@ export interface CategoryInput {
   icon: string;
   parentId?: string | null;
   isActive?: boolean;
+  /** null = same as the parent category. */
+  productType?: ProductType | null;
 }

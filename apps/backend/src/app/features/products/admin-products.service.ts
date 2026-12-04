@@ -2,7 +2,11 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import {
   AdminProduct,
   AdminProductRow,
+  cleanAttributes,
   DEFAULT_PAGE_SIZE,
+  PRODUCT_TYPE_SPECS,
+  ProductAttributes,
+  ProductFaq,
   Paginated,
   ProductBadge,
   ProductStatus,
@@ -11,6 +15,7 @@ import {
 import { Prisma } from '../../../generated/prisma/client';
 import { isUuid, toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
+import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
 import { AdminProductQueryDto, SaveProductDto } from './dto/product.dto';
 import { StoredPhoto } from './product-mappers';
@@ -32,6 +37,7 @@ export class AdminProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly media: MediaService,
+    private readonly categories: CategoriesService,
   ) {}
 
   async list(query: AdminProductQueryDto): Promise<Paginated<AdminProductRow>> {
@@ -93,12 +99,12 @@ export class AdminProductsService {
 
   async create(dto: SaveProductDto): Promise<AdminProduct> {
     if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
-    await this.check(dto);
+    const attributes = await this.check(dto);
     const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
     const { id } = await this.write(() =>
       this.prisma.product.create({
         data: {
-          ...scalars(dto),
+          ...scalars(dto, attributes),
           slug,
           variants: { create: dto.variants.map((v, i) => variantData(v, i)) },
           images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
@@ -114,13 +120,13 @@ export class AdminProductsService {
     const own = new Set(current.variants.map((v) => v.id));
     const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
     if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
-    await this.check(dto);
+    const attributes = await this.check(dto);
     const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
 
     const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
     await this.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await tx.product.update({ where: { id }, data: { ...scalars(dto), slug } });
+        await tx.product.update({ where: { id }, data: { ...scalars(dto, attributes), slug } });
         // Removed options (cart lines using them go too; past orders keep their snapshot).
         await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: [...keep] } } });
         // Clear kept SKUs first so two options can swap SKUs in one save.
@@ -170,9 +176,20 @@ export class AdminProductsService {
     return row;
   }
 
-  /** Checks that need the database or look across fields. */
-  private async check(dto: SaveProductDto) {
+  /** Checks that need the database or look across fields; returns the tidied type details. */
+  private async check(dto: SaveProductDto): Promise<ProductAttributes> {
     if (dto.status === 'ACTIVE') assertSellable(dto.photos.length, dto.variants.length);
+
+    // The category decides the type (when it has one), and the type decides the details.
+    const want = await this.categories.productTypeOf(dto.categoryId);
+    if (want && want !== dto.type) {
+      throw new BadRequestException(
+        `Products in this category are ${PRODUCT_TYPE_SPECS[want].label} products, not ${PRODUCT_TYPE_SPECS[dto.type].label}`,
+      );
+    }
+    const { value: attributes, errors } = cleanAttributes(dto.type, dto.attributes);
+    const problems = Object.values(errors);
+    if (problems.length) throw new BadRequestException(problems.join('. '));
 
     const names = dto.variants.map((v) => v.name.toLowerCase());
     if (new Set(names).size !== names.length) throw new BadRequestException('Two options have the same name');
@@ -193,6 +210,7 @@ export class AdminProductsService {
       const found = await this.prisma.mediaAsset.count({ where: { id: { in: ids }, kind: 'product' } });
       if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
     }
+    return attributes;
   }
 
   /** Runs a write, turning a duplicate SKU / slug into a clear message. */
@@ -249,6 +267,8 @@ export class AdminProductsService {
       id: row.id,
       slug: row.slug,
       name: row.name,
+      type: row.type,
+      tagline: row.tagline ?? undefined,
       description: row.description,
       status: row.status,
       badge: row.badge ?? undefined,
@@ -264,6 +284,8 @@ export class AdminProductsService {
       })),
       photos: row.images.map((i) => ({ image: this.media.toAsset(i.media), alt: i.alt })),
       highlights: row.highlights.map((h) => ({ label: h.label, value: h.value })),
+      attributes: row.attributes as unknown as ProductAttributes,
+      faqs: row.faqs as unknown as ProductFaq[],
       tags: row.tags,
       isFeatured: row.isFeatured,
       hasOrders: row._count.orderItems > 0,
@@ -278,8 +300,12 @@ const assertSellable = (photos: number, variants: number) => {
   if (!variants) throw new BadRequestException('Add a price before putting the product on the store');
 };
 
-const scalars = (dto: SaveProductDto) => ({
+const scalars = (dto: SaveProductDto, attributes: ProductAttributes) => ({
   name: dto.name,
+  type: dto.type,
+  tagline: dto.tagline,
+  attributes: attributes as Prisma.InputJsonValue,
+  faqs: dto.faqs.map((f) => ({ question: f.question, answer: f.answer })) as unknown as Prisma.InputJsonValue,
   description: dto.description,
   status: dto.status,
   badge: dto.badge,

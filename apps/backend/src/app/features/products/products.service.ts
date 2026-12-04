@@ -1,5 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DEFAULT_PAGE_SIZE, Paginated, Product, ProductDetail, ProductHighlight, ProductSort } from '@ecotrivia/shared-utility';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginated,
+  presentProduct,
+  Product,
+  ProductAttributes,
+  ProductDetail,
+  ProductFaq,
+  ProductHighlight,
+  ProductSort,
+} from '@ecotrivia/shared-utility';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
@@ -81,11 +91,18 @@ export class ProductsService {
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     return {
       ...this.card(row),
+      type: details.type,
+      tagline: details.tagline ?? undefined,
       description: details.description,
       optionLabel: details.optionLabel ?? undefined,
       variants: (details.variants as unknown as StoredVariant[]).map(toVariant),
       photos: (details.images as unknown as StoredPhoto[]).map((p) => toPhoto(p, urlsFor)),
-      highlights: details.highlights as unknown as ProductHighlight[],
+      details: presentProduct(
+        details.type,
+        details.attributes as unknown as ProductAttributes,
+        details.highlights as unknown as ProductHighlight[],
+      ),
+      faqs: details.faqs as unknown as ProductFaq[],
       breadcrumbs,
     };
   }

@@ -56,9 +56,17 @@ export const Badges = styled.div`
   gap: ${({ theme }) => theme.space.xs};
 `;
 
-export const Highlights = styled.dl`
+export const Tagline = styled.p`
+  ${textStyle('bodyLg')}
+  margin: 4px 0 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  overflow-wrap: anywhere;
+`;
+
+/** Quick facts under the price. */
+export const Facts = styled.dl`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
   gap: ${({ theme }) => theme.space.xs};
   margin: 0;
 
@@ -70,8 +78,6 @@ export const Highlights = styled.dl`
   }
   dt { ${textStyle('labelSm')} text-transform: uppercase; letter-spacing: 0.05em; color: ${({ theme }) => theme.colors.textMuted}; }
   dd { ${textStyle('bodyMd')} margin: 2px 0 0; color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
-
-  ${media.sm} { grid-template-columns: minmax(0, 1fr); }
 `;
 
 export const Divider = styled.hr`
@@ -129,14 +135,87 @@ export const Perks = styled.ul`
   svg { color: ${({ theme }) => theme.colors.primary}; flex-shrink: 0; }
 `;
 
-export const About = styled.section`
+/** Accordions below the photos: about, guides, specifications, questions. */
+export const Sections = styled.section`
+  display: grid;
+  max-width: 860px;
+  padding-bottom: ${({ theme }) => theme.space.xl};
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+`;
+
+export const Section = styled.details`
+  border-bottom: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: ${({ theme }) => theme.space.md};
+    padding: ${({ theme }) => theme.space.md} 0;
+    cursor: pointer;
+    list-style: none;
+    color: ${({ theme }) => theme.colors.text};
+
+    &::-webkit-details-marker { display: none; }
+    &:hover h2 { color: ${({ theme }) => theme.colors.primary}; }
+    &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+    svg { flex-shrink: 0; transition: transform 0.2s ease; color: ${({ theme }) => theme.colors.textSecondary}; }
+  }
+  h2 { ${textStyle('titleLg')} margin: 0; overflow-wrap: anywhere; }
+  &[open] summary svg { transform: rotate(180deg); }
+  &[open] { padding-bottom: ${({ theme }) => theme.space.lg}; }
+
+  > p { ${textStyle('bodyLg')} margin: 0 0 ${({ theme }) => theme.space.sm}; color: ${({ theme }) => theme.colors.textSecondary}; overflow-wrap: anywhere; }
+  h3 { ${textStyle('titleMd')} margin: ${({ theme }) => theme.space.md} 0 ${({ theme }) => theme.space.sm}; color: ${({ theme }) => theme.colors.text}; }
+
+  ${media.sm} { h2 { ${textStyle('titleMd')} } }
+`;
+
+export const Points = styled.ul`
   display: grid;
   gap: ${({ theme }) => theme.space.sm};
-  max-width: 760px;
-  padding: ${({ theme }) => theme.space.lg} 0;
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
-  p { ${textStyle('bodyLg')} color: ${({ theme }) => theme.colors.textSecondary}; overflow-wrap: anywhere; }
+  li {
+    ${textStyle('bodyMd')}
+    display: flex;
+    align-items: flex-start;
+    gap: ${({ theme }) => theme.space.sm};
+    color: ${({ theme }) => theme.colors.textSecondary};
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  svg { flex-shrink: 0; margin-top: 2px; color: ${({ theme }) => theme.colors.primary}; }
+`;
+
+export const Specs = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  th, td {
+    ${textStyle('bodyMd')}
+    padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  th { width: 40%; font-weight: 600; color: ${({ theme }) => theme.colors.text}; }
+  td { color: ${({ theme }) => theme.colors.textSecondary}; }
+  tr:nth-child(odd) { background: ${({ theme }) => theme.colors.surfaceContainer}; }
+
+  ${media.sm} { th, td { padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm}; } }
+`;
+
+export const Faq = styled.dl`
+  display: grid;
+  gap: ${({ theme }) => theme.space.md};
+  margin: 0;
+
+  dt { ${textStyle('titleSm')} color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
+  dd { ${textStyle('bodyMd')} margin: 4px 0 0; color: ${({ theme }) => theme.colors.textSecondary}; overflow-wrap: anywhere; white-space: pre-line; }
 `;
 
 export const Related = styled.section`

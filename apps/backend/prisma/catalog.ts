@@ -76,6 +76,24 @@ export const CATEGORY_TREE: SeedCategory[] = [
   cat('corporate-gifts', 'Corporate Gifts', '💼', 'Green gifts for teams and clients.'),
 ];
 
+/**
+ * Product type per category; subcategories without one take their parent's.
+ * Plant Care, Gifting and Corporate Gifts have none: the admin picks a type per product there.
+ */
+export const CATEGORY_TYPES: Record<string, 'PLANT' | 'SEED' | 'POT' | 'CARE' | 'TOOL' | 'DECOR' | 'BUNDLE'> = {
+  plants: 'PLANT',
+  'plant-bundles': 'BUNDLE',
+  seeds: 'SEED',
+  pots: 'POT',
+  'plant-stands': 'DECOR',
+  'garden-decor': 'DECOR',
+  'ecotrivia-tools': 'TOOL',
+  'garden-tools': 'TOOL',
+  'watering-tools': 'TOOL',
+  'potting-mix-fertilizers': 'CARE',
+  'pest-control': 'CARE',
+};
+
 export const ANNOUNCEMENTS = [
   { emoji: '🚚', message: 'Free shipping on orders above ₹999', linkUrl: '/shop' },
   { emoji: '🪴', message: 'Self-watering planters — now up to 25% off', linkUrl: '/shop?category=pots' },

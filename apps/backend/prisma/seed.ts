@@ -10,7 +10,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { ANNOUNCEMENTS, CATEGORY_TREE, MENU, SeedCategory, SeedMenu } from './catalog';
+import { ANNOUNCEMENTS, CATEGORY_TREE, CATEGORY_TYPES, MENU, SeedCategory, SeedMenu } from './catalog';
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set (apps/backend/.env)');
@@ -26,7 +26,7 @@ async function main() {
   for (const { slug, name, icon, description, parent, sortOrder } of categories) {
     const row = await prisma.category.upsert({
       where: { slug },
-      create: { slug, name, icon, description, sortOrder, parentId: parent ? categoryIds.get(parent) : null },
+      create: { slug, name, icon, description, sortOrder, parentId: parent ? categoryIds.get(parent) : null, productType: CATEGORY_TYPES[slug] ?? null },
       update: {},
     });
     categoryIds.set(slug, row.id);

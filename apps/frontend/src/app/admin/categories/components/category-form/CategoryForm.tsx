@@ -1,4 +1,13 @@
-import { AdminCategory, CATEGORY_MAX_DEPTH, CategoryInput, slugify } from '@ecotrivia/shared-utility';
+import {
+  AdminCategory,
+  CATEGORY_MAX_DEPTH,
+  CategoryInput,
+  effectiveProductType,
+  PRODUCT_TYPE_SPECS,
+  PRODUCT_TYPES,
+  ProductType,
+  slugify,
+} from '@ecotrivia/shared-utility';
 import { FormEvent, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch, TextArea } from '@/components';
 import { Form, FormActions, FormIntro, FormTitle, Hint } from '../../../shared/AdminUi.style';
@@ -23,6 +32,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const [description, setDescription] = useState(initial?.description ?? '');
   const [parent, setParent] = useState<string>(initial?.parentId ?? parentId ?? '');
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
+  const [productType, setProductType] = useState<ProductType | ''>(initial?.productType ?? '');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -31,6 +41,11 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const below = new Set<string>(initial ? [initial.id] : []);
   parents.forEach(({ category }) => category.parentId && below.has(category.parentId) && below.add(category.id));
   const parentOptions = parents.filter(({ category, depth }) => depth < CATEGORY_MAX_DEPTH - 1 && !below.has(category.id));
+  const inherited = parent ? effectiveProductType(parent, parents.map((p) => p.category)) : undefined;
+  const inheritLabel = parent
+    ? `Same as “${parents.find((p) => p.category.id === parent)?.category.name}” (${inherited ? PRODUCT_TYPE_SPECS[inherited].label : 'chosen per product'})`
+    : 'Mixed: chosen for each product';
+  const shown = productType || inherited;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -44,6 +59,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
         description: description.trim(),
         parentId: parent || null,
         isActive,
+        productType: productType || null,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -107,6 +123,22 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           maxLength={300}
           placeholder="Shown on the category page and in search results."
         />
+      </Field>
+
+      <Field>
+        <span>Products in it are <Hint>(decides the details the product form asks for)</Hint></span>
+        <Select value={productType} onChange={(e) => setProductType(e.target.value as ProductType | '')}>
+          <option value="">{inheritLabel}</option>
+          {PRODUCT_TYPES.map((t) => (
+            <option key={t} value={t}>{PRODUCT_TYPE_SPECS[t].label}</option>
+          ))}
+        </Select>
+        <Hint>
+          {shown
+            ? PRODUCT_TYPE_SPECS[shown].description
+            : 'Each product picks its own type, e.g. a gift category holding plants and pots.'}
+          {' '}Subcategories follow this unless they choose their own.
+        </Hint>
       </Field>
 
       <Switch checked={isActive} onChange={setIsActive} label="Show on the store" />

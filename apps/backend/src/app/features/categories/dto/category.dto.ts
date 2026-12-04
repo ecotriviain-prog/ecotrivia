@@ -4,6 +4,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,7 +13,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { CategoryInput } from '@ecotrivia/shared-utility';
+import { CategoryInput, PRODUCT_TYPES, ProductType } from '@ecotrivia/shared-utility';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) =>
@@ -51,6 +52,13 @@ export class CreateCategoryDto implements CategoryInput {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** null = same as the parent category. */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @ValidateIf((_, v) => v !== null)
+  @IsIn(PRODUCT_TYPES)
+  productType?: ProductType | null;
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

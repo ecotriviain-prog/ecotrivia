@@ -48,6 +48,19 @@ enum ProductStatus {
   @@schema("ingestdb")
 }
 
+/// Decides which details a product has and how its page shows them (see PRODUCT_TYPE_SPECS in shared-utility).
+enum ProductType {
+  PLANT
+  SEED
+  POT
+  CARE
+  TOOL
+  DECOR
+  BUNDLE
+
+  @@schema("ingestdb")
+}
+
 /// Ribbon on the product photo.
 enum ProductBadge {
   BESTSELLER
@@ -102,6 +115,8 @@ model Category {
   parentId    String?  @map("parent_id") @db.Uuid
   /// Hidden categories (and their subcategories) disappear from the store and menu.
   isActive    Boolean  @default(true) @map("is_active")
+  /// Product type for products here; null = same as the parent (or chosen per product at the top).
+  productType ProductType? @map("product_type")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -121,6 +136,14 @@ model Product {
   name        String
   description String         @default("")
   categoryId  String         @map("category_id") @db.Uuid
+  /// Must match the category's (inherited) type when it has one.
+  type        ProductType
+  /// One line under the name on the product page.
+  tagline     String?
+  /// Type-specific details, checked against PRODUCT_TYPE_SPECS: { light: "Low light", sproutDays: { min, max }, sowing: [...] }.
+  attributes  Json           @default("{}")
+  /// [{ question, answer }]
+  faqs        Json           @default("[]")
   status      ProductStatus  @default(DRAFT)
   badge       ProductBadge?
   /// What the variants differ by, e.g. "Pot size". Shown above the variant picker.
@@ -391,6 +414,10 @@ view ProductDetail {
   id          String        @unique @db.Uuid
   slug        String        @unique
   status      ProductStatus
+  type        ProductType
+  tagline     String?
+  attributes  Json
+  faqs        Json
   description String
   optionLabel String?       @map("option_label")
   /// [{ id, name, sku, price, compareAtPrice, stock }] in display order.

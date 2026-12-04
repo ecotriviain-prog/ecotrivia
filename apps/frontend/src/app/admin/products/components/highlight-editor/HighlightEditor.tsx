@@ -26,7 +26,7 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Short "label: value" facts shown near the top of the product page. */
+/** Free "label: value" rows added to the specifications table. */
 export function HighlightEditor({ highlights, onChange, showErrors, disabled }: Props) {
   const set = (index: number, patch: Partial<HighlightDraft>) =>
     onChange(highlights.map((h, i) => (i === index ? { ...h, ...patch } : h)));
@@ -42,7 +42,7 @@ export function HighlightEditor({ highlights, onChange, showErrors, disabled }: 
         <List>
           {highlights.map((h, i) => {
             const [exLabel, exValue] = EXAMPLES[i % EXAMPLES.length];
-            const name = h.label.trim() || `highlight ${i + 1}`;
+            const name = h.label.trim() || `spec ${i + 1}`;
             return (
               <Row key={h.key}>
                 <Input
@@ -50,7 +50,7 @@ export function HighlightEditor({ highlights, onChange, showErrors, disabled }: 
                   onChange={(e) => set(i, { label: e.target.value })}
                   placeholder={exLabel}
                   maxLength={PRODUCT_LIMITS.highlightLabelMax}
-                  aria-label={`Highlight ${i + 1} label`}
+                  aria-label={`Spec ${i + 1} label`}
                   aria-invalid={!!showErrors && !h.label.trim()}
                   disabled={disabled}
                 />
@@ -59,7 +59,7 @@ export function HighlightEditor({ highlights, onChange, showErrors, disabled }: 
                   onChange={(e) => set(i, { value: e.target.value })}
                   placeholder={exValue}
                   maxLength={PRODUCT_LIMITS.highlightValueMax}
-                  aria-label={`Highlight ${i + 1} text`}
+                  aria-label={`Spec ${i + 1} value`}
                   aria-invalid={!!showErrors && !h.value.trim()}
                   disabled={disabled}
                 />
@@ -75,10 +75,10 @@ export function HighlightEditor({ highlights, onChange, showErrors, disabled }: 
       )}
       {highlights.length < PRODUCT_LIMITS.maxHighlights ? (
         <Button type="button" variant="outlined" size="sm" startIcon="plus" disabled={disabled} onClick={() => onChange([...highlights, newHighlightDraft()])}>
-          Add highlight
+          Add spec row
         </Button>
       ) : (
-        <Hint>That's the most highlights a product can have ({PRODUCT_LIMITS.maxHighlights}).</Hint>
+        <Hint>That's the most extra specs a product can have ({PRODUCT_LIMITS.maxHighlights}).</Hint>
       )}
     </div>
   );

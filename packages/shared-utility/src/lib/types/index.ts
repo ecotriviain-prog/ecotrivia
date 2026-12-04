@@ -4,6 +4,7 @@ export * from './cart';
 export * from './category';
 export * from './order';
 export * from './product';
+export * from './product-type';
 export * from './user';
 export * from './menu';
 export * from './media';
