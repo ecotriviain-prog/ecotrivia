@@ -9,6 +9,7 @@ import { AuthModule } from './features/auth/auth.module';
 import { CartModule } from './features/cart/cart.module';
 import { CategoriesModule } from './features/categories/categories.module';
 import { CouponsModule } from './features/coupons/coupons.module';
+import { SettingsModule } from './features/settings/settings.module';
 import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
 import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
@@ -32,6 +33,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     CartModule,
     OrdersModule,
     CouponsModule,
+    SettingsModule,
     AnnouncementsModule,
     MenuModule,
     MediaModule,

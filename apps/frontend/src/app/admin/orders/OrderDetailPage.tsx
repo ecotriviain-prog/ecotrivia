@@ -6,7 +6,7 @@ import { PATHS } from '@/router/paths';
 import { adminOrdersApi } from '@/services';
 import { Bar, BarActions, BarTitle, Columns, Panel, PanelHead, SaveState, Stack } from '../products/ProductEditPage.style';
 import { Hint } from '../shared/AdminUi.style';
-import { Facts, Final, LineMoney, LineName, Lines, LineThumb, NextSteps, Timeline, Totals } from './OrderDetailPage.style';
+import { Facts, Final, GiftCard, GiftHeading, LineMoney, LineName, Lines, LineThumb, NextSteps, Timeline, Totals } from './OrderDetailPage.style';
 import { formatWhen, PAYMENT_LABEL, STATUS_TONE } from './orderFormat';
 
 /** What each next-step button says. */
@@ -146,6 +146,15 @@ export function OrderDetailPage() {
         </Stack>
 
         <Stack>
+          {order.giftMessage && (
+            <Panel aria-labelledby="o-gift">
+              <PanelHead>
+                <GiftHeading id="o-gift"><Icon name="gift" size={18} /> Gift: pack this message</GiftHeading>
+                <p>Write or print it and put it in the box.</p>
+              </PanelHead>
+              <GiftCard>{order.giftMessage}</GiftCard>
+            </Panel>
+          )}
           <Panel aria-labelledby="o-next">
             <PanelHead>
               <h2 id="o-next">Next step</h2>

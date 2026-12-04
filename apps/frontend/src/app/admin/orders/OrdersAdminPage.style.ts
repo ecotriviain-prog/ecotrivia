@@ -48,3 +48,16 @@ export const Count = styled.span`
   background: ${({ theme }) => theme.colors.surfaceContainer};
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
+
+export const GiftTag = styled.span`
+  ${textStyle('labelSm')}
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.tertiaryContainer};
+  color: ${({ theme }) => theme.colors.onTertiaryContainer};
+`;

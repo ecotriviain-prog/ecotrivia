@@ -32,6 +32,7 @@ export function OrderSuccessPage() {
           {order.discount > 0 && (
             <div><dt>Coupon {order.couponCode}</dt><dd>You saved {formatPrice(order.discount)}</dd></div>
           )}
+          {order.giftMessage && <div><dt>Gift message</dt><dd>Packed with your order</dd></div>}
           <div><dt>Total</dt><dd>{formatPrice(order.total)}</dd></div>
         </Receipt>
         <Actions>

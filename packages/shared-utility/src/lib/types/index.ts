@@ -11,3 +11,4 @@ export * from './menu';
 export * from './media';
 export * from './hero';
 export * from './coupon';
+export * from './settings';

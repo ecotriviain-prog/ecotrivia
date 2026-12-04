@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { Order, ShippingAddress } from '@ecotrivia/shared-utility';
+import { cleanGiftMessage, GIFT_NOTE_MAX, Order, ShippingAddress } from '@ecotrivia/shared-utility';
 import type { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
@@ -9,6 +9,7 @@ import { MailService } from '../../mail/mail.service';
 import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
 import { CouponsService } from '../coupons/coupons.service';
+import { SettingsService } from '../settings/settings.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
 export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
@@ -22,6 +23,7 @@ export class OrdersService {
     private readonly mail: MailService,
     private readonly storage: StorageService,
     private readonly coupons: CouponsService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -34,6 +36,7 @@ export class OrdersService {
     // Delivery is decided on the items before the discount, so a code never adds a delivery fee.
     const coupon = dto.couponCode?.trim() ? await this.coupons.resolve(dto.couponCode, cart.subtotal) : undefined;
     const discount = coupon?.discount ?? 0;
+    const giftMessage = await this.giftMessage(dto.giftMessage);
 
     // B2 key of each line's smallest photo, kept with the order (URLs are built when read).
     const lines = await this.prisma.cartLine.findMany({ where: { cartId: dto.cartId }, select: { variantId: true, imageVariants: true } });
@@ -64,6 +67,7 @@ export class OrdersService {
           discount,
           couponCode: coupon?.code ?? null,
           couponId: coupon?.id ?? null,
+          giftMessage,
           shipping: cart.shipping,
           total: Math.round((cart.subtotal - discount + cart.shipping) * 100) / 100,
           // TODO: integrate a payment gateway (e.g. Razorpay/Stripe) and set PAID on webhook.
@@ -111,6 +115,17 @@ export class OrdersService {
   }
 
   /** A stored order as the API returns it (also used by the admin orders service). */
+  /** A tidied gift message, or null; refused while gift notes are switched off. */
+  private async giftMessage(raw?: string): Promise<string | null> {
+    const text = cleanGiftMessage(raw ?? '');
+    if (!text) return null;
+    if (!(await this.settings.get()).giftNotes) {
+      throw new BadRequestException('Gift notes aren’t available right now. Remove the gift message to place your order.');
+    }
+    if (text.length > GIFT_NOTE_MAX) throw new BadRequestException(`Gift message: up to ${GIFT_NOTE_MAX} characters`);
+    return text;
+  }
+
   toOrder = (row: OrderRow): Order => ({
   id: row.id,
   userId: row.userId ?? undefined,
@@ -131,6 +146,7 @@ export class OrdersService {
   subtotal: toNumber(row.subtotal) ?? 0,
   discount: toNumber(row.discount) ?? 0,
   couponCode: row.couponCode ?? undefined,
+  giftMessage: row.giftMessage ?? undefined,
   shipping: toNumber(row.shipping) ?? 0,
   total: toNumber(row.total) ?? 0,
   status: row.status,

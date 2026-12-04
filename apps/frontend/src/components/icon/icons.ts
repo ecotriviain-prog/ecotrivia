@@ -48,6 +48,8 @@ export const ICONS = {
   grip: ['M9 6h.01', 'M15 6h.01', 'M9 12h.01', 'M15 12h.01', 'M9 18h.01', 'M15 18h.01'],
   archive: ['M3.5 4.5h17v4h-17z', 'M5 8.5V19.5h14V8.5', 'M10 12.5h4'],
   box: ['M12 3 20 7.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5', 'M12 12v9'],
+  gift: ['M4 9h16v4H4z', 'M5.5 13v7.5h13V13', 'M12 9v11.5', 'M12 9C10.5 5 6.5 4.5 6.5 7c0 1.5 2.5 2 5.5 2z', 'M12 9c1.5-4 5.5-4.5 5.5-2 0 1.5-2.5 2-5.5 2z'],
+  settings: ['M4 7h10', 'M18 7h2', circle(16, 7, 2), 'M4 17h2', 'M10 17h10', circle(8, 17, 2), 'M4 12h4', 'M12 12h8', circle(10, 12, 2)],
 } as const;
 
 export type IconName = keyof typeof ICONS;

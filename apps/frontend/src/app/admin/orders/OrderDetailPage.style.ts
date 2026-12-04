@@ -107,3 +107,22 @@ export const Final = styled.p`
   margin: 0;
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
+
+/** The gift message as the recipient will read it. */
+export const GiftCard = styled.blockquote`
+  ${textStyle('bodyLg')}
+  margin: 0;
+  padding: ${({ theme }) => theme.space.md};
+  border-left: 3px solid ${({ theme }) => theme.colors.tertiary};
+  background: ${({ theme }) => theme.colors.tertiaryContainer};
+  color: ${({ theme }) => theme.colors.text};
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+`;
+
+export const GiftHeading = styled.h2`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  color: ${({ theme }) => theme.colors.tertiaryStrong};
+`;

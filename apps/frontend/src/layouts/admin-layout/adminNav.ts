@@ -55,4 +55,10 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'shapes',
     to: PATHS.adminCategories,
   },
+  {
+    label: 'Store settings',
+    description: 'What the store offers shoppers',
+    icon: 'settings',
+    to: PATHS.adminSettings,
+  },
 ];

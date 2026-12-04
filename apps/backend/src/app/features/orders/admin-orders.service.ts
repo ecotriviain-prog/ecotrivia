@@ -64,6 +64,7 @@ export class AdminOrdersService {
         city: r.shipCity ?? '',
         itemCount: r.itemCount,
         total: toNumber(r.total) ?? 0,
+        isGift: r.isGift,
       })),
       total,
       page,

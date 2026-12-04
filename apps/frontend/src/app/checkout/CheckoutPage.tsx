@@ -3,11 +3,13 @@ import { ChangeEvent, FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Button, Container, Field, FormError, FormRow, Heading, Icon, Input, Loader, RadioCard } from '@/components';
 import { useAuth, useCart } from '@/context';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { ordersApi } from '@/services';
 import { Layout } from '../cart/CartPage.style';
 import { OrderSummary } from '../cart/components/order-summary';
 import { CouponField } from './components/coupon-field';
+import { GiftNote } from './components/gift-note';
 import { Form, Legend, PaymentOptions, Section, StepNumber } from './CheckoutPage.style';
 
 const EMPTY_ADDRESS: ShippingAddress = {
@@ -30,6 +32,9 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const [coupon, setCoupon] = useState<AppliedCoupon>();
+  const [isGift, setIsGift] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
+  const settings = useStoreSettings();
 
   if (!cart) return <Loader />;
   if (cart.items.length === 0) return <Navigate to={PATHS.cart} replace />;
@@ -48,6 +53,7 @@ export function CheckoutPage() {
         paymentMethod: payment,
         shippingAddress: { ...address, line2: address.line2 || undefined },
         couponCode: coupon?.code,
+        giftMessage: settings?.giftNotes && isGift ? giftMessage : undefined,
       });
       // Leave checkout first: an emptied cart here would bounce the shopper to the cart page.
       navigate(PATHS.orderSuccess(order.id), { replace: true });
@@ -84,6 +90,9 @@ export function CheckoutPage() {
               <Field>PIN code<Input required autoComplete="postal-code" value={address.postalCode} onChange={set('postalCode')} /></Field>
               <Field>Country<Input required autoComplete="country-name" value={address.country} onChange={set('country')} /></Field>
             </FormRow>
+            {settings?.giftNotes && (
+              <GiftNote isGift={isGift} onGiftChange={setIsGift} message={giftMessage} onMessageChange={setGiftMessage} />
+            )}
           </Section>
 
           <Section>

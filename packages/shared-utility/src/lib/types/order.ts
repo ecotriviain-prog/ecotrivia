@@ -26,6 +26,8 @@ export interface Order {
   /** Coupon discount on the items (0 without one). */
   discount: number;
   couponCode?: string;
+  /** Message to pack with a gift order. */
+  giftMessage?: string;
   shipping: number;
   total: number;
   status: OrderStatus;
@@ -71,6 +73,8 @@ export interface AdminOrderRow {
   city: string;
   itemCount: number;
   total: number;
+  /** Has a gift message to pack. */
+  isGift: boolean;
 }
 
 /** The admin list, plus how many orders are in each status (ignoring the status filter). */

@@ -20,4 +20,6 @@ export class CreateOrderDto {
   @ValidateNested() @Type(() => ShippingAddressDto) shippingAddress: ShippingAddressDto;
   /** Checked again here: a code that stopped working since it was applied is refused. */
   @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
+  /** Only taken while gift notes are on in store settings; tidied and limited to GIFT_NOTE_MAX. */
+  @IsOptional() @IsString() @MaxLength(400) giftMessage?: string;
 }

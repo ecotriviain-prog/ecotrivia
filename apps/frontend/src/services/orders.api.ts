@@ -7,6 +7,7 @@ export interface PlaceOrderInput {
   paymentMethod: PaymentMethod;
   shippingAddress: ShippingAddress;
   couponCode?: string;
+  giftMessage?: string;
 }
 
 export const ordersApi = {

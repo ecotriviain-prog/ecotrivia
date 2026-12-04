@@ -1,13 +1,13 @@
 import { AdminOrderList, formatPrice, ORDER_STATUS_LABEL, OrderStatus } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Badge, Heading, IconButton, Loader, SearchInput, StatusMessage, Text } from '@/components';
+import { Badge, Heading, Icon, IconButton, Loader, SearchInput, StatusMessage, Text } from '@/components';
 import { PATHS } from '@/router/paths';
 import { adminOrdersApi } from '@/services';
 import { Cell, EmptyRow, Muted, Table, TableWrap, Td, Th, Tr } from '../shared/AdminTable.style';
 import { PageHeader, SearchBox, SegmentButton, Segmented, Toolbar, Wrapper } from '../shared/AdminUi.style';
 import { formatWhen, PAYMENT_LABEL, STATUS_TONE } from './orderFormat';
-import { Count, Customer, Money, OrderId, Pager } from './OrdersAdminPage.style';
+import { Count, Customer, GiftTag, Money, OrderId, Pager } from './OrdersAdminPage.style';
 
 const PAGE_SIZE = 20;
 const FILTERS: (OrderStatus | '')[] = ['', 'PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
@@ -106,6 +106,7 @@ export function OrdersAdminPage() {
                     <OrderId>
                       <Link to={PATHS.adminOrder(o.id)}>{o.id}</Link>
                       <small>{formatWhen(o.createdAt)}</small>
+                      {o.isGift && <GiftTag><Icon name="gift" size={14} /> Gift</GiftTag>}
                     </OrderId>
                   </Td>
                   <Td>

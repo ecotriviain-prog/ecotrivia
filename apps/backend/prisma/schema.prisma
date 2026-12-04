@@ -288,6 +288,8 @@ model Order {
   trackingNumber  String?       @map("tracking_number")
   /// Private note for the team.
   adminNote       String?       @map("admin_note")
+  /// Gift message to pack with the order (only taken while gift notes are on in store settings).
+  giftMessage     String?       @map("gift_message")
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -520,6 +522,7 @@ view OrderSummary {
   /// Name and phone on the delivery address (guests have no account name).
   shipName      String?       @map("ship_name")
   phone         String?
+  isGift        Boolean       @map("is_gift")
 
   @@map("order_summary")
   @@schema("semantic")
@@ -641,6 +644,18 @@ model BundleItem {
 }
 
 /// An order's history: placed, paid, shipped… with who did it and an optional note.
+/// One row (id = 1): what the store offers shoppers. Everything starts OFF.
+model StoreSettings {
+  id        Int      @id @default(1) @db.SmallInt
+  giftNotes Boolean  @default(false) @map("gift_notes")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Admin email of the last change.
+  updatedBy String?  @map("updated_by")
+
+  @@map("store_settings")
+  @@schema("ingestdb")
+}
+
 model OrderEvent {
   id        String      @id @default(uuid()) @db.Uuid
   orderId   String      @map("order_id")

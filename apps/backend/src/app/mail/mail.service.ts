@@ -17,7 +17,7 @@ export class MailService {
     await this.send(
       order.email,
       `Order ${order.id} confirmed`,
-      `Thanks for your order of ${order.items.length} item(s), total ${formatPrice(order.total)}${order.discount ? ` (you saved ${formatPrice(order.discount)} with ${order.couponCode})` : ''}.`,
+      `Thanks for your order of ${order.items.length} item(s), total ${formatPrice(order.total)}${order.discount ? ` (you saved ${formatPrice(order.discount)} with ${order.couponCode})` : ''}.${order.giftMessage ? ' Your gift message will be packed with it.' : ''}`,
     );
   }
 
