@@ -1,5 +1,6 @@
-import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@ecotrivia/shared-utility';
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { useAuth, useAuthModal } from '@/context';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { Container } from '../container';
 import { BrandLogo } from '../brand-logo';
@@ -15,6 +16,7 @@ const SHOP_LINKS = [
 export function Footer() {
   const { user } = useAuth();
   const { openAuth } = useAuthModal();
+  const freeOver = useStoreSettings()?.delivery.freeOver;
   return (
     <Wrapper>
       <Container>
@@ -22,7 +24,7 @@ export function Footer() {
           <Brand>
             <BrandLogo height={72} />
             <Muted>Everything your garden needs — planters, tools, seeds and decor, delivered to your door.</Muted>
-            <Muted>Free shipping on orders over {formatPrice(FREE_SHIPPING_THRESHOLD)}.</Muted>
+            {freeOver !== undefined && <Muted>Free delivery on orders over {formatPrice(freeOver)}.</Muted>}
           </Brand>
           <div>
             <ColumnTitle>Shop</ColumnTitle>

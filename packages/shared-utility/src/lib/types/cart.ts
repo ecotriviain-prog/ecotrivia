@@ -19,6 +19,8 @@ export interface CartTotals {
   subtotal: number;
   shipping: number;
   total: number;
+  /** Items worth this much ship free (from store settings); absent when there's no such offer. */
+  freeDeliveryOver?: number;
 }
 
 export interface Cart extends CartTotals {

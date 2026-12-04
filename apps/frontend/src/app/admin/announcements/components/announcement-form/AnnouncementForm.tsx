@@ -67,7 +67,7 @@ export function AnnouncementForm({ initial, onSubmit, onCancel }: Props) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           maxLength={ANNOUNCEMENT_MAX_LENGTH}
-          placeholder="Free shipping on orders above ₹999"
+          placeholder="New-season seeds have landed"
           required
         />
         <Counter>{message.length}/{ANNOUNCEMENT_MAX_LENGTH}</Counter>

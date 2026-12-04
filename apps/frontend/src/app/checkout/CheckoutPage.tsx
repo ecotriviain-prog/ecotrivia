@@ -9,6 +9,7 @@ import { ordersApi } from '@/services';
 import { Layout } from '../cart/CartPage.style';
 import { OrderSummary } from '../cart/components/order-summary';
 import { CouponField } from './components/coupon-field';
+import { DeliveryEstimate } from './components/delivery-estimate';
 import { GiftNote } from './components/gift-note';
 import { Form, Legend, PaymentOptions, Section, StepNumber } from './CheckoutPage.style';
 
@@ -113,6 +114,7 @@ export function CheckoutPage() {
         <OrderSummary
           totals={cart}
           coupon={coupon}
+          delivery={settings?.estimate && <DeliveryEstimate plan={settings.estimate} pin={address.postalCode} />}
           extra={<CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />}
         >
           <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting}>

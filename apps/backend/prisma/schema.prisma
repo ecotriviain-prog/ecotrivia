@@ -648,6 +648,15 @@ model BundleItem {
 model StoreSettings {
   id        Int      @id @default(1) @db.SmallInt
   giftNotes Boolean  @default(false) @map("gift_notes")
+  /// Delivery fee below free_delivery_over (0 = always free); null free_delivery_over = no free-delivery offer.
+  deliveryFee      Decimal  @default(79) @map("delivery_fee") @db.Decimal(10, 2)
+  freeDeliveryOver Decimal? @default(999) @map("free_delivery_over") @db.Decimal(10, 2)
+  /// Show estimated delivery dates at checkout, worked out from delivery_plan (DeliveryPlan in shared-utility).
+  estimateOn       Boolean  @default(false) @map("estimate_on")
+  deliveryPlan     Json     @map("delivery_plan")
+  /// Promises: null = off.
+  returnsDays      Int?     @map("returns_days") @db.SmallInt
+  guaranteeDays    Int?     @map("guarantee_days") @db.SmallInt
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Admin email of the last change.
   updatedBy String?  @map("updated_by")

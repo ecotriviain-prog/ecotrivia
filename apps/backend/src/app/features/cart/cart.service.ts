@@ -3,6 +3,7 @@ import { Cart, DEFAULT_VARIANT_NAME, MAX_CART_ITEM_QUANTITY, calculateCartTotals
 import { isUuid, toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { MediaService } from '../media/media.service';
+import { SettingsService } from '../settings/settings.service';
 
 /**
  * Guest-friendly cart keyed by an id the client keeps in localStorage.
@@ -15,6 +16,7 @@ export class CartService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly media: MediaService,
+    private readonly settings: SettingsService,
   ) {}
 
   async create(): Promise<Cart> {
@@ -43,7 +45,7 @@ export class CartService {
       id,
       items,
       itemCount: items.reduce((n, i) => n + i.quantity, 0),
-      ...calculateCartTotals(items),
+      ...calculateCartTotals(items, await this.settings.charges()),
       updatedAt: cart.updatedAt.toISOString(),
     };
   }

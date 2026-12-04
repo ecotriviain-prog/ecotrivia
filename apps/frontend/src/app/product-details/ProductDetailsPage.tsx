@@ -1,5 +1,5 @@
 import {
-  COMMON_FIELDS, FREE_SHIPPING_THRESHOLD, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
+  COMMON_FIELDS, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
 } from '@ecotrivia/shared-utility';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -9,6 +9,7 @@ import {
 } from '@/components';
 import { useCart } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { Gallery } from './components/gallery';
@@ -52,6 +53,7 @@ function NotFound() {
 
 function ProductView({ product, related }: { product: ProductDetail; related: Product[] }) {
   const { addItem } = useCart();
+  const settings = useStoreSettings();
   const [params, setParams] = useSearchParams();
   const linked = params.get(VARIANT_PARAM);
   const [variantId, setVariantId] = useState(() =>
@@ -186,9 +188,16 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
               <FormError role="alert"><Icon name="alert" size={18} /> {notice.text}</FormError>
             ))}
 
-          <Perks>
-            <li><Icon name="truck" /> Free shipping over {formatPrice(FREE_SHIPPING_THRESHOLD)}</li>
-          </Perks>
+          {/* Promises from store settings: each shown only while the admin has it on. */}
+          {settings && (settings.delivery.freeOver !== undefined || settings.returnsDays || (settings.guaranteeDays && product.type === 'PLANT')) && (
+            <Perks aria-label="Delivery and returns">
+              {settings.delivery.freeOver !== undefined && <li><Icon name="truck" /> Free delivery on orders over {formatPrice(settings.delivery.freeOver)}</li>}
+              {!!settings.returnsDays && <li><Icon name="returns" /> Returns accepted within {settings.returnsDays} days of delivery</li>}
+              {!!settings.guaranteeDays && product.type === 'PLANT' && (
+                <li><Icon name="shield" /> Arrived damaged? Tell us within {settings.guaranteeDays} days of delivery for a free replacement</li>
+              )}
+            </Perks>
+          )}
         </Info>
       </Grid>
 

@@ -1,4 +1,4 @@
-import type { AdminStoreSettings, StoreSettings } from '@ecotrivia/shared-utility';
+import type { AdminStoreSettings, StoreSettings, StoreSettingsInput } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 /** Storefront: which optional offers (gift notes, …) are switched on. */
@@ -8,5 +8,5 @@ export const settingsApi = {
 
 export const adminSettingsApi = {
   get: () => http<AdminStoreSettings>('/admin/settings'),
-  update: (input: StoreSettings) => http<AdminStoreSettings>('/admin/settings', 'PUT', input),
+  update: (input: StoreSettingsInput) => http<AdminStoreSettings>('/admin/settings', 'PUT', input),
 };
