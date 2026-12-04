@@ -1,5 +1,6 @@
-import { pickVariant, ProductOption, ProductVariant } from '@ecotrivia/shared-utility';
-import { Choice, Choices, Legend, Root, Swatch } from './VariantPicker.style';
+import { formatPrice, pickVariant, ProductOption, ProductVariant } from '@ecotrivia/shared-utility';
+import type { ReactNode } from 'react';
+import { Choice, Choices, Head, Legend, Root, Swatch, Swatches } from './VariantPicker.style';
 
 interface Props {
   options: ProductOption[];
@@ -7,57 +8,83 @@ interface Props {
   /** The chosen variant's id. */
   value: string;
   onChange: (id: string) => void;
+  /** Shown at the right of an option's heading, by option index (e.g. the size guide link). */
+  aside?: Partial<Record<number, ReactNode>>;
 }
 
 /**
- * One group per option (Size, Planter, Colour) as real radio buttons: pills, or colour circles for
- * swatch options. Choosing a value keeps the other choices where that combination exists.
+ * One group per option (Size, Planter, Colour) as real radio buttons: tiles, or colour circles for
+ * swatch options. A tile shows its price when the price changes with that option.
+ * Choosing a value keeps the other choices where that combination exists.
  * Values whose combination with the other choices is sold out or not made stay visible, marked.
  */
-export function VariantPicker({ options, variants, value, onChange }: Props) {
+export function VariantPicker({ options, variants, value, onChange, aside }: Props) {
   const selected = variants.find((v) => v.id === value) ?? variants[0];
   const current = selected?.options ?? [];
 
   return (
     <>
-      {options.map((o, i) => (
-        <Root key={o.name}>
-          <Legend>
-            {o.name}: <strong>{current[i]}</strong>
-          </Legend>
-          <Choices>
-            {o.values.map((ov) => {
-              const target = pickVariant(variants, current, i, ov.name);
-              const exact = variants.find((v) => v.options.every((x, j) => (j === i ? x === ov.name : x === current[j])));
-              const unavailable = !exact || exact.stock === 0;
-              const note = !exact ? 'not available with your other choices' : exact.stock === 0 ? 'sold out' : '';
-              const checked = current[i] === ov.name;
-              const input = (
-                <input
-                  type="radio"
-                  name={`option-${i}`}
-                  value={ov.name}
-                  checked={checked}
-                  disabled={!target}
-                  onChange={() => target && onChange(target.id)}
-                  aria-label={o.swatches ? `${ov.name}${note ? `, ${note}` : ''}` : undefined}
-                />
-              );
-              return o.swatches ? (
-                <Swatch key={ov.name} $color={ov.color ?? '#cccccc'} $checked={checked} $unavailable={unavailable} title={`${ov.name}${note ? ` (${note})` : ''}`}>
-                  {input}
-                </Swatch>
-              ) : (
-                <Choice key={ov.name} $checked={checked} $soldOut={unavailable} title={note || undefined}>
-                  {input}
-                  {ov.name}
-                  {note === 'sold out' && <small> · sold out</small>}
-                </Choice>
-              );
-            })}
-          </Choices>
-        </Root>
-      ))}
+      {options.map((o, i) => {
+        const values = o.values.map((ov) => {
+          const target = pickVariant(variants, current, i, ov.name);
+          const exact = variants.find((v) => v.options.every((x, j) => (j === i ? x === ov.name : x === current[j])));
+          const note = !exact ? 'not available with your other choices' : exact.stock === 0 ? 'sold out' : '';
+          return { ov, target, exact, note, price: (exact ?? target)?.price };
+        });
+        const showPrices = new Set(values.map((v) => v.price)).size > 1;
+
+        return (
+          <Root key={o.name} role="radiogroup" aria-labelledby={`option-${i}-label`}>
+            <Head>
+              <Legend id={`option-${i}-label`}>
+                {o.swatches ? <>{o.name} – <strong>{current[i]}</strong></> : <>Select {o.name.toLowerCase()}</>}
+              </Legend>
+              {aside?.[i]}
+            </Head>
+            {o.swatches ? (
+              <Swatches>
+                {values.map(({ ov, target, exact, note }) => {
+                  const checked = current[i] === ov.name;
+                  return (
+                    <Swatch key={ov.name} $color={ov.color ?? '#cccccc'} $checked={checked} $unavailable={!exact || exact.stock === 0} title={`${ov.name}${note ? ` (${note})` : ''}`}>
+                      <input
+                        type="radio"
+                        name={`option-${i}`}
+                        value={ov.name}
+                        checked={checked}
+                        disabled={!target}
+                        onChange={() => target && onChange(target.id)}
+                        aria-label={`${ov.name}${note ? `, ${note}` : ''}`}
+                      />
+                    </Swatch>
+                  );
+                })}
+              </Swatches>
+            ) : (
+              <Choices>
+                {values.map(({ ov, target, exact, note, price }) => {
+                  const checked = current[i] === ov.name;
+                  return (
+                    <Choice key={ov.name} $checked={checked} $soldOut={!exact || exact.stock === 0} title={note || undefined}>
+                      <input
+                        type="radio"
+                        name={`option-${i}`}
+                        value={ov.name}
+                        checked={checked}
+                        disabled={!target}
+                        onChange={() => target && onChange(target.id)}
+                      />
+                      <span>{ov.name}</span>
+                      {showPrices && price !== undefined && <small>{formatPrice(price)}</small>}
+                      {note === 'sold out' && <em>Sold out</em>}
+                    </Choice>
+                  );
+                })}
+              </Choices>
+            )}
+          </Root>
+        );
+      })}
     </>
   );
 }

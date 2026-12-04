@@ -31,6 +31,7 @@ export function CouponForm({ initial, onSubmit, onCancel }: Props) {
   const [expiresOn, setExpiresOn] = useState(initial?.expiresOn ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
+  const [showOnStore, setShowOnStore] = useState(initial?.showOnStore ?? false);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -60,7 +61,7 @@ export function CouponForm({ initial, onSubmit, onCancel }: Props) {
     setSaving(true);
     setError(undefined);
     try {
-      await onSubmit({ code, kind, value: v!, minOrder: min, expiresOn: expiresOn || null, isActive, note: note.trim() || null });
+      await onSubmit({ code, kind, value: v!, minOrder: min, expiresOn: expiresOn || null, isActive, showOnStore, note: note.trim() || null });
     } catch (err) {
       setError((err as Error).message);
       setSaving(false);
@@ -131,6 +132,12 @@ export function CouponForm({ initial, onSubmit, onCancel }: Props) {
       {example && <Example>{example}</Example>}
 
       <Switch checked={isActive} onChange={setIsActive} label="Code works at checkout" />
+      <Switch checked={showOnStore} onChange={setShowOnStore} label="Show on product pages" />
+      <Hint>
+        {showOnStore
+          ? 'Listed under “Offers for you” on every product page (newest 3 shown), so anyone can use it. It disappears after its last valid day.'
+          : 'Private: only shoppers you give the code to can use it.'}
+      </Hint>
 
       {error && <FormError role="alert">{error}</FormError>}
 

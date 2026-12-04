@@ -36,13 +36,16 @@ export const Grid = styled.div`
   align-items: start;
   padding: ${({ theme }) => theme.space.lg} 0 ${({ theme }) => theme.space.xl};
 
-  ${media.md} { grid-template-columns: minmax(0, 1fr); gap: ${({ theme }) => theme.space.lg}; }
+  /* The photos stay in view while the (often long) choices column scrolls past. */
+  > :first-child { position: sticky; top: calc(${({ theme }) => theme.layout.headerTotalHeight} + ${({ theme }) => theme.space.md}); }
+
+  ${media.md} { grid-template-columns: minmax(0, 1fr); gap: ${({ theme }) => theme.space.lg}; > :first-child { position: static; } }
   ${media.sm} { padding-top: ${({ theme }) => theme.space.md}; }
 `;
 
 export const Info = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.space.md};
+  gap: ${({ theme }) => theme.space.lg};
   align-content: start;
   min-width: 0;
 
@@ -114,13 +117,6 @@ export const Facts = styled.dl`
   dd { ${textStyle('bodyMd')} margin: 2px 0 0; color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
 `;
 
-export const Divider = styled.hr`
-  width: 100%;
-  border: none;
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-  margin: 0;
-`;
-
 export const Stock = styled.p<{ $tone: 'ok' | 'low' | 'out' }>`
   ${textStyle('labelLg')}
   display: inline-flex;
@@ -130,13 +126,72 @@ export const Stock = styled.p<{ $tone: 'ok' | 'low' | 'out' }>`
     ({ ok: theme.colors.success, low: theme.colors.warning, out: theme.colors.error })[$tone]};
 `;
 
+/** Quantity, Add to cart (grows), Buy it now. On phones Buy it now takes its own full row. */
 export const BuyRow = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: ${({ theme }) => theme.space.md};
+  gap: ${({ theme }) => theme.space.sm};
 
-  ${media.sm} { > button { flex: 1; } }
+  > button { flex: 1 1 160px; border-radius: ${({ theme }) => theme.radius.pill}; }
+  ${media.sm} { > button:last-child { flex-basis: 100%; } }
+`;
+
+export const PriceRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};
+
+  small { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textMuted}; }
+`;
+
+/** "Only 4 left in stock" over a short bar. */
+export const StockMeter = styled.p`
+  ${textStyle('labelMd')}
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  strong { color: ${({ theme }) => theme.colors.warning}; }
+  i { display: block; height: 4px; border-radius: ${({ theme }) => theme.radius.pill}; background: ${({ theme }) => theme.colors.outlineVariant}; overflow: hidden; }
+  b { display: block; height: 100%; border-radius: inherit; background: ${({ theme }) => theme.colors.warning}; }
+`;
+
+export const Gift = styled.p`
+  ${textStyle('bodyMd')}
+  display: flex;
+  align-items: flex-start;
+  gap: ${({ theme }) => theme.space.xs};
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  svg { flex-shrink: 0; margin-top: 2px; color: ${({ theme }) => theme.colors.primary}; }
+`;
+
+/** Promise bands (plant guarantee, returns): warm, rounded, one per line. */
+export const Bands = styled.ul`
+  display: grid;
+  gap: ${({ theme }) => theme.space.xs};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    ${textStyle('labelLg')}
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.space.sm};
+    padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+    border-radius: ${({ theme }) => theme.radius.sm};
+    background: ${({ theme }) => theme.colors.tertiaryContainer};
+    color: ${({ theme }) => theme.colors.onTertiaryContainer};
+  }
+  li[data-strong] { background: ${({ theme }) => theme.colors.tertiaryStrong}; color: ${({ theme }) => theme.colors.onTertiary}; }
+  svg { flex-shrink: 0; }
 `;
 
 export const Notice = styled.p`
@@ -150,23 +205,6 @@ export const Notice = styled.p`
   color: ${({ theme }) => theme.colors.onPrimaryContainer};
 
   a { text-decoration: underline; font-weight: 600; }
-`;
-
-export const Perks = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: ${({ theme }) => theme.space.sm};
-
-  li {
-    ${textStyle('bodyMd')}
-    display: flex;
-    align-items: center;
-    gap: ${({ theme }) => theme.space.sm};
-    color: ${({ theme }) => theme.colors.textSecondary};
-  }
-  svg { color: ${({ theme }) => theme.colors.primary}; flex-shrink: 0; }
 `;
 
 /** Accordions below the photos: about, guides, specifications, questions. */
@@ -224,37 +262,3 @@ export const Points = styled.ul`
   svg { flex-shrink: 0; margin-top: 2px; color: ${({ theme }) => theme.colors.primary}; }
 `;
 
-export const Specs = styled.table`
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-
-  th, td {
-    ${textStyle('bodyMd')}
-    padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
-    text-align: left;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  th { width: 40%; font-weight: 600; color: ${({ theme }) => theme.colors.text}; }
-  td { color: ${({ theme }) => theme.colors.textSecondary}; }
-  tr:nth-child(odd) { background: ${({ theme }) => theme.colors.surfaceContainer}; }
-
-  ${media.sm} { th, td { padding: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm}; } }
-`;
-
-export const Faq = styled.dl`
-  display: grid;
-  gap: ${({ theme }) => theme.space.md};
-  margin: 0;
-
-  dt { ${textStyle('titleSm')} color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
-  dd { ${textStyle('bodyMd')} margin: 4px 0 0; color: ${({ theme }) => theme.colors.textSecondary}; overflow-wrap: anywhere; white-space: pre-line; }
-`;
-
-export const Related = styled.section`
-  display: grid;
-  gap: ${({ theme }) => theme.space.lg};
-  padding: ${({ theme }) => theme.space.xl} 0 ${({ theme }) => theme.space.xxl};
-  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-`;

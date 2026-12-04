@@ -14,13 +14,14 @@ const row = (over: Record<string, unknown> = {}) => ({
   minOrder: null,
   expiresOn: null,
   isActive: true,
+  showOnStore: false,
   note: null,
   createdAt: new Date('2026-12-01T00:00:00Z'),
   updatedAt: new Date('2026-12-01T00:00:00Z'),
   ...over,
 });
 const dto = (over: Partial<CouponDto> = {}): CouponDto =>
-  ({ code: 'GREEN10', kind: 'PERCENT', value: 10, minOrder: null, expiresOn: null, isActive: true, note: null, ...over }) as CouponDto;
+  ({ code: 'GREEN10', kind: 'PERCENT', value: 10, minOrder: null, expiresOn: null, isActive: true, showOnStore: false, note: null, ...over }) as CouponDto;
 
 describe('CouponsService', () => {
   let prisma: Record<string, any>;
@@ -28,10 +29,21 @@ describe('CouponsService', () => {
 
   beforeEach(() => {
     prisma = {
-      coupon: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+      coupon: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
       order: { count: jest.fn().mockResolvedValue(0) },
     };
     service = new CouponsService(prisma as unknown as PrismaService);
+  });
+
+  describe('offers', () => {
+    it('lists only shown, active, unexpired codes, without private details', async () => {
+      prisma.coupon.findMany.mockResolvedValue([row({ showOnStore: true, minOrder: dec(1499), note: 'Instagram' })]);
+      expect(await service.offers()).toEqual([{ code: 'GREEN10', label: '10% off', minOrder: 1499 }]);
+      const { where, take } = prisma.coupon.findMany.mock.calls[0][0];
+      expect(where).toMatchObject({ isActive: true, showOnStore: true });
+      expect(where.OR[1].expiresOn.gte).toBeInstanceOf(Date);
+      expect(take).toBe(3);
+    });
   });
 
   describe('resolve', () => {

@@ -1,8 +1,10 @@
 import {
   AdminStoreSettings,
+  cleanSupport,
   DeliveryPlan,
   estimateDelivery,
   formatDeliveryDay,
+  formatPhone,
   formatDeliveryWindow,
   GIFT_NOTE_MAX,
   parsePrefixes,
@@ -36,6 +38,10 @@ interface Draft {
   returnsDays: string;
   guaranteeOn: boolean;
   guaranteeDays: string;
+  whatsapp: string;
+  phone: string;
+  email: string;
+  hours: string;
 }
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -57,6 +63,10 @@ const toDraft = (s: AdminStoreSettings): Draft => ({
   returnsDays: String(s.returnsDays ?? 7),
   guaranteeOn: s.guaranteeDays !== null,
   guaranteeDays: String(s.guaranteeDays ?? 2),
+  whatsapp: s.support.whatsapp ?? '',
+  phone: s.support.phone ?? '',
+  email: s.support.email ?? '',
+  hours: s.support.hours ?? '',
 });
 
 const n = (text: string) => (text.trim() === '' ? NaN : Number(text));
@@ -76,6 +86,7 @@ const fromDraft = (d: Draft): StoreSettingsInput => {
     plan,
     returnsDays: d.returnsOn ? n(d.returnsDays) : null,
     guaranteeDays: d.guaranteeOn ? n(d.guaranteeDays) : null,
+    support: cleanSupport({ whatsapp: d.whatsapp, phone: d.phone, email: d.email, hours: d.hours }),
   };
 };
 
@@ -296,6 +307,42 @@ export function StoreSettingsPage() {
               <li>The message (up to {GIFT_NOTE_MAX} characters) shows on the order, and gift orders are marked “Gift” in the orders list.</li>
               <li>Your team writes or prints it and packs it in the box. It is free for the shopper.</li>
             </Points>
+          </Panel>
+
+          <Panel aria-labelledby="s-support">
+            <PanelHead>
+              <h2 id="s-support">Support contact</h2>
+              <p>
+                Product pages show a “Need help?” banner with these buttons. Leave a field empty to hide its button; with all
+                three empty, the banner is hidden.
+              </p>
+            </PanelHead>
+            <Inline>
+              <Field>
+                <span>WhatsApp number <Hint>(10-digit mobile)</Hint></span>
+                <Input type="tel" inputMode="tel" value={draft.whatsapp} placeholder="98765 43210" maxLength={20} onChange={(e) => set({ whatsapp: e.target.value })} />
+              </Field>
+              <Field>
+                <span>Phone <Hint>(with area code)</Hint></span>
+                <Input type="tel" inputMode="tel" value={draft.phone} placeholder="080 1234 5678" maxLength={20} onChange={(e) => set({ phone: e.target.value })} />
+              </Field>
+            </Inline>
+            <Inline>
+              <Field>
+                Email
+                <Input type="email" value={draft.email} placeholder="help@yourstore.in" maxLength={L.supportEmailMax} onChange={(e) => set({ email: e.target.value })} />
+              </Field>
+              <Field>
+                <span>When you answer <Hint>(optional)</Hint></span>
+                <Input value={draft.hours} placeholder="Mon–Sat, 9:30 am – 6:30 pm" maxLength={L.supportHoursMax} onChange={(e) => set({ hours: e.target.value })} />
+              </Field>
+            </Inline>
+            {input && (input.support.whatsapp || input.support.phone) && (
+              <Points>
+                {input.support.whatsapp && <li>WhatsApp button opens a chat with {formatPhone(input.support.whatsapp)}.</li>}
+                {input.support.phone && <li>Call button dials {formatPhone(input.support.phone)}.</li>}
+              </Points>
+            )}
           </Panel>
 
           <SaveBar>

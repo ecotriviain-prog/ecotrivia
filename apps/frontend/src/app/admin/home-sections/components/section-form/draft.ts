@@ -5,6 +5,7 @@ import {
   HomeSectionConfig,
   HomeSectionInput,
   HomeSectionKind,
+  HomeSectionPage,
   HomeSectionTone,
   MediaAsset,
 } from '@ecotrivia/shared-utility';
@@ -25,6 +26,7 @@ export interface DraftItem {
 
 export interface Draft {
   kind: HomeSectionKind;
+  page: HomeSectionPage;
   title: string;
   subtitle: string;
   tone: HomeSectionTone;
@@ -43,7 +45,7 @@ export const emptyItem = (columns = 0): DraftItem => ({
 });
 
 /** A new section of this kind, with sensible starting values. */
-export function newDraft(kind: HomeSectionKind): Draft {
+export function newDraft(kind: HomeSectionKind, page: HomeSectionPage): Draft {
   const spec = HOME_SECTION_SPECS[kind];
   const config: HomeSectionConfig =
     kind === 'PRODUCTS' ? { source: 'FEATURED', limit: 8 }
@@ -53,7 +55,7 @@ export function newDraft(kind: HomeSectionKind): Draft {
     : {};
   const columns = config.columns?.length ?? 0;
   return {
-    kind, title: '', subtitle: '', tone: spec.defaultTone, isActive: true, config,
+    kind, page, title: '', subtitle: '', tone: spec.defaultTone, isActive: true, config,
     items: Array.from({ length: kind === 'BANNERS' ? 2 : spec.minItems }, () => emptyItem(columns)),
   };
 }
@@ -61,6 +63,7 @@ export function newDraft(kind: HomeSectionKind): Draft {
 export function draftOf(s: AdminHomeSection): Draft {
   return {
     kind: s.kind,
+    page: s.page,
     title: s.title ?? '',
     subtitle: s.subtitle ?? '',
     tone: s.tone,
@@ -84,6 +87,7 @@ export function draftOf(s: AdminHomeSection): Draft {
 /** What the API takes; the shared cleaner trims and drops fields the kind doesn't use. */
 export const inputOf = (d: Draft): HomeSectionInput => ({
   kind: d.kind,
+  page: d.page,
   title: d.title,
   subtitle: d.subtitle,
   tone: d.tone,

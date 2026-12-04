@@ -3,7 +3,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { heroSlidesApi } from '@/services';
 import { CategoryBand } from './components/category-band';
 import { Hero } from './components/hero';
-import { HomeSections } from './components/sections';
+import { HomeSections } from '@/components/page-sections';
 import { Newsletter } from './components/newsletter';
 import { TrustStrip } from './components/trust-strip';
 import { Page } from './HomePage.style';

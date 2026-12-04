@@ -1,7 +1,11 @@
+import { BadRequestException } from '@nestjs/common';
 import { cleanHomeSection, homeSectionProblems, HomeSectionInput } from '@ecotrivia/shared-utility';
+import { PrismaService } from '../../database/prisma.service';
+import { MediaService } from '../media/media.service';
+import { HomeSectionsService } from './home-sections.service';
 
 const base = (over: Partial<HomeSectionInput>): HomeSectionInput => ({
-  kind: 'PRODUCTS', title: 'Our picks', subtitle: null, tone: 'PLAIN', isActive: true, config: {}, items: [], ...over,
+  kind: 'PRODUCTS', page: 'HOME', title: 'Our picks', subtitle: null, tone: 'PLAIN', isActive: true, config: {}, items: [], ...over,
 });
 const problems = (over: Partial<HomeSectionInput>) => homeSectionProblems(cleanHomeSection(base(over)));
 
@@ -43,5 +47,27 @@ describe('home section rules', () => {
       .toContain('Button link: a path like /shop, an https:// address, mailto: or tel:');
     expect(problems({ kind: 'HELP', config: {} })).toContain('Add the button (words and link)');
     expect(problems({ kind: 'HELP', config: { buttonLabel: 'Chat with us', buttonUrl: 'https://wa.me/919999999999' } })).toEqual([]);
+  });
+});
+
+describe('section pages', () => {
+  it('keeps a known page and puts anything else on the home page', () => {
+    expect(cleanHomeSection(base({ page: 'PLANT' })).page).toBe('PLANT');
+    expect(cleanHomeSection(base({ page: 'NOPE' as never })).page).toBe('HOME');
+  });
+
+  it('the store gets one page at a time, and reordering stays inside that page', async () => {
+    const prisma = {
+      liveHomeSection: { findMany: jest.fn().mockResolvedValue([]) },
+      liveHomeSectionItem: { findMany: jest.fn() },
+      homeSection: { findMany: jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]), update: jest.fn() },
+      $transaction: jest.fn(),
+    };
+    const service = new HomeSectionsService(prisma as unknown as PrismaService, {} as MediaService);
+    expect(await service.listLive('PLANT')).toEqual([]);
+    expect(prisma.liveHomeSection.findMany.mock.calls[0][0].where).toEqual({ page: 'PLANT' });
+    expect(prisma.liveHomeSectionItem.findMany).not.toHaveBeenCalled();
+    await expect(service.reorder('SEED', ['a'])).rejects.toThrow(BadRequestException);
+    expect(prisma.homeSection.findMany.mock.calls[0][0].where).toEqual({ page: 'SEED' });
   });
 });

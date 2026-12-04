@@ -1,13 +1,19 @@
 import styled from 'styled-components';
 import { media } from '@/theme';
 
-export const Root = styled.div`
+/** With several photos, a column of thumbnails sits left of the big photo (phones: dots below instead). */
+export const Root = styled.div<{ $thumbs?: boolean }>`
   display: grid;
-  gap: ${({ theme }) => theme.space.sm};
+  grid-template-columns: ${({ $thumbs }) => ($thumbs ? '88px minmax(0, 1fr)' : 'minmax(0, 1fr)')};
+  gap: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
   min-width: 0;
+
+  ${media.sm} { grid-template-columns: minmax(0, 1fr); }
 `;
 
 export const Track = styled.div`
+  grid-column: -2;
+  grid-row: 1;
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -29,6 +35,7 @@ export const Slide = styled.div`
 `;
 
 export const Dots = styled.div`
+  grid-column: 1 / -1;
   display: none;
   justify-content: center;
   gap: 6px;
@@ -44,16 +51,29 @@ export const Dot = styled.span<{ $on: boolean }>`
   transition: width ${({ theme }) => theme.transition.base};
 `;
 
-export const Thumbs = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: ${({ theme }) => theme.space.xs};
-  max-width: calc(6 * 96px + 5 * 8px);
+/** Fills the row the big photo sets, scrolling when there are more thumbnails than fit. */
+export const ThumbColumn = styled.div`
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
 
   ${media.sm} { display: none; }
 `;
 
+export const Thumbs = styled.div`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.sm};
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+`;
+
 export const Thumb = styled.button`
+  flex-shrink: 0;
+  width: 100%;
   aspect-ratio: 1;
   padding: 0;
   border: 2px solid transparent;

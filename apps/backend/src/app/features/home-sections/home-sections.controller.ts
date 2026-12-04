@@ -1,18 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { HomeSectionActiveDto, HomeSectionDto, ReorderHomeSectionsDto } from './home-section.dto';
+import { HomeSectionActiveDto, HomeSectionDto, LiveSectionsQueryDto, ReorderHomeSectionsDto } from './home-section.dto';
 import { HomeSectionsService } from './home-sections.service';
 
-/** Public: the home page's sections below the hero, in order. */
+/** Public: one page's sections in order (?page=PLANT for plant product pages; default the home page). */
 @Controller('home-sections')
 export class HomeSectionsController {
   constructor(private readonly sections: HomeSectionsService) {}
 
   @Get()
-  listLive() {
-    return this.sections.listLive();
+  listLive(@Query() query: LiveSectionsQueryDto) {
+    return this.sections.listLive(query.page ?? 'HOME');
   }
 }
 
@@ -36,7 +36,7 @@ export class AdminHomeSectionsController {
   // Declared before ':id' so "order" is not read as an id.
   @Put('order')
   reorder(@Body() dto: ReorderHomeSectionsDto) {
-    return this.sections.reorder(dto.ids);
+    return this.sections.reorder(dto.page, dto.ids);
   }
 
   @Put(':id')

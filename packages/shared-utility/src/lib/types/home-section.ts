@@ -1,4 +1,5 @@
 import type { MediaAsset, MediaKind, MediaVariant } from './media';
+import { PRODUCT_TYPES, type ProductType } from './product-type';
 
 /**
  * Home-page sections below the hero, built and ordered in /admin/home-sections.
@@ -24,6 +25,15 @@ export const HOME_SECTION_KINDS: HomeSectionKind[] = [
 ];
 
 /** Background of the band: page colour, soft grey-green, brand green (light text) or warm accent. */
+/** Where a section shows: the home page, or every product page of one type (below the details). */
+export type HomeSectionPage = 'HOME' | ProductType;
+export const HOME_SECTION_PAGES: HomeSectionPage[] = ['HOME', ...PRODUCT_TYPES];
+const PAGE_LABEL: Record<HomeSectionPage, string> = {
+  HOME: 'Home page', PLANT: 'Plant pages', SEED: 'Seed pages', POT: 'Pot pages', CARE: 'Soil & care pages',
+  TOOL: 'Tool pages', DECOR: 'Decor pages', BUNDLE: 'Bundle pages',
+};
+export const homeSectionPageLabel = (page: HomeSectionPage) => PAGE_LABEL[page];
+
 export type HomeSectionTone = 'PLAIN' | 'SOFT' | 'BRAND' | 'ACCENT';
 export const HOME_SECTION_TONES: HomeSectionTone[] = ['PLAIN', 'SOFT', 'BRAND', 'ACCENT'];
 export const HOME_SECTION_TONE_LABEL: Record<HomeSectionTone, string> = {
@@ -115,6 +125,7 @@ export interface AdminHomeSectionItem extends HomeSectionItemFields {
 export interface AdminHomeSection {
   id: string;
   kind: HomeSectionKind;
+  page: HomeSectionPage;
   title?: string;
   subtitle?: string;
   tone: HomeSectionTone;
@@ -132,6 +143,8 @@ export interface HomeSectionItemInput extends HomeSectionItemFields {
 
 export interface HomeSectionInput {
   kind: HomeSectionKind;
+  /** Set when the section is made; kept on later saves. */
+  page: HomeSectionPage;
   title: string | null;
   subtitle: string | null;
   tone: HomeSectionTone;
@@ -285,6 +298,7 @@ export function cleanHomeSection(input: HomeSectionInput): HomeSectionInput {
   }));
   return {
     kind: input.kind,
+    page: HOME_SECTION_PAGES.includes(input.page) ? input.page : 'HOME',
     title: clean(input.title, L.titleMax) ?? null,
     subtitle: clean(input.subtitle, L.subtitleMax) ?? null,
     tone: HOME_SECTION_TONES.includes(input.tone) ? input.tone : spec.defaultTone,

@@ -680,6 +680,12 @@ model StoreSettings {
   /// Promises: null = off.
   returnsDays      Int?     @map("returns_days") @db.SmallInt
   guaranteeDays    Int?     @map("guarantee_days") @db.SmallInt
+  /// Support contact shown on product pages (null = not shown). Phones are 10 digits.
+  supportWhatsapp  String?  @map("support_whatsapp")
+  supportPhone     String?  @map("support_phone")
+  supportEmail     String?  @map("support_email")
+  /// When the team answers, e.g. "Mon–Sat, 9:30 am – 6:30 pm".
+  supportHours     String?  @map("support_hours")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Admin email of the last change.
   updatedBy        String?  @map("updated_by")
@@ -713,19 +719,21 @@ enum CouponKind {
 
 /// A discount code: % or ₹ off the items, optional minimum order and last valid day (India time).
 model Coupon {
-  id        String     @id @default(uuid()) @db.Uuid
+  id          String     @id @default(uuid()) @db.Uuid
   /// Upper-case, e.g. WELCOME10.
-  code      String     @unique
-  kind      CouponKind
+  code        String     @unique
+  kind        CouponKind
   /// Percent (1–90) or rupees.
-  value     Decimal    @db.Decimal(10, 2)
-  minOrder  Decimal?   @map("min_order") @db.Decimal(10, 2)
+  value       Decimal    @db.Decimal(10, 2)
+  minOrder    Decimal?   @map("min_order") @db.Decimal(10, 2)
   /// Last valid day, inclusive.
-  expiresOn DateTime?  @map("expires_on") @db.Date
-  isActive  Boolean    @default(true) @map("is_active")
-  note      String?
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  expiresOn   DateTime?  @map("expires_on") @db.Date
+  isActive    Boolean    @default(true) @map("is_active")
+  /// Listed under "Offers for you" on product pages (other codes stay private).
+  showOnStore Boolean    @default(false) @map("show_on_store")
+  note        String?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   orders Order[]
 
@@ -738,6 +746,8 @@ model Coupon {
 model HomeSection {
   id        String   @id @default(uuid()) @db.Uuid
   kind      String
+  /// HOME, or a product type (PLANT, SEED, …): that type's product pages show it below the details.
+  page      String   @default("HOME")
   title     String?
   subtitle  String?
   /// PLAIN | SOFT | BRAND | ACCENT: the band's background.
@@ -751,7 +761,7 @@ model HomeSection {
 
   items HomeSectionItem[]
 
-  @@index([isActive, sortOrder])
+  @@index([page, isActive, sortOrder])
   @@map("home_sections")
   @@schema("ingestdb")
 }
@@ -793,6 +803,7 @@ view LiveHomeSection {
   config       Json
   categorySlug String? @map("category_slug")
   sortOrder    Int     @map("sort_order")
+  page         String
 
   @@map("live_home_sections")
   @@schema("semantic")

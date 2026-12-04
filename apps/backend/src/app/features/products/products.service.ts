@@ -45,7 +45,7 @@ export class ProductsService {
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
-    const { category, search, sale, minPrice, maxPrice, sort = 'newest' } = query;
+    const { category, search, sale, minPrice, maxPrice, slugs, sort = 'newest' } = query;
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
@@ -56,6 +56,7 @@ export class ProductsService {
     const where: Prisma.ProductCatalogWhereInput = {
       ...this.onStore(categoryIds),
       ...(sale && { discountPercent: { gt: 0 } }),
+      ...(slugs && { slug: { in: slugs } }),
       ...(term && {
         OR: [
           { name: { contains: term, mode: 'insensitive' } },

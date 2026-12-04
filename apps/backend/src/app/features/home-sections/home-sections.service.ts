@@ -10,6 +10,7 @@ import {
   homeItemImageKind,
   homeSectionProblems,
   HomeSectionKind,
+  HomeSectionPage,
   HomeSectionTone,
   MediaKind,
 } from '@ecotrivia/shared-utility';
@@ -44,11 +45,11 @@ export class HomeSectionsService {
 
   // ── store ──
 
-  async listLive(): Promise<HomeSection[]> {
-    const [sections, items] = await Promise.all([
-      this.prisma.liveHomeSection.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
-      this.prisma.liveHomeSectionItem.findMany({ orderBy: [{ position: 'asc' }, { id: 'asc' }] }),
-    ]);
+  async listLive(page: HomeSectionPage): Promise<HomeSection[]> {
+    const sections = await this.prisma.liveHomeSection.findMany({ where: { page }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+    const items = sections.length
+      ? await this.prisma.liveHomeSectionItem.findMany({ where: { sectionId: { in: sections.map((s) => s.id) } }, orderBy: [{ position: 'asc' }, { id: 'asc' }] })
+      : [];
     return sections.map((s) => ({
       id: s.id,
       kind: s.kind as HomeSectionKind,
@@ -71,15 +72,15 @@ export class HomeSectionsService {
   // ── admin ──
 
   async list(): Promise<AdminHomeSection[]> {
-    const rows = await this.prisma.homeSection.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], include: WITH_ITEMS });
+    const rows = await this.prisma.homeSection.findMany({ orderBy: [{ page: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }], include: WITH_ITEMS });
     return rows.map((r) => this.toAdmin(r));
   }
 
   async create(raw: HomeSectionInput): Promise<AdminHomeSection> {
     const input = await this.check(raw);
-    const last = await this.prisma.homeSection.aggregate({ _max: { sortOrder: true } });
+    const last = await this.prisma.homeSection.aggregate({ where: { page: input.page }, _max: { sortOrder: true } });
     const row = await this.prisma.homeSection.create({
-      data: { ...sectionData(input), sortOrder: (last._max.sortOrder ?? -1) + 1, items: { create: input.items.map(itemData) } },
+      data: { ...sectionData(input), page: input.page, sortOrder: (last._max.sortOrder ?? -1) + 1, items: { create: input.items.map(itemData) } },
       include: WITH_ITEMS,
     });
     return this.toAdmin(row);
@@ -111,9 +112,9 @@ export class HomeSectionsService {
     await this.dropUnused(imageIds(current.items));
   }
 
-  /** Sets sort_order to each id's position. `ids` must list every section exactly once. */
-  async reorder(ids: string[]): Promise<AdminHomeSection[]> {
-    const known = new Set((await this.prisma.homeSection.findMany({ select: { id: true } })).map((r) => r.id));
+  /** Sets sort_order to each id's position. `ids` must list every section of the page exactly once. */
+  async reorder(page: HomeSectionPage, ids: string[]): Promise<AdminHomeSection[]> {
+    const known = new Set((await this.prisma.homeSection.findMany({ where: { page }, select: { id: true } })).map((r) => r.id));
     if (ids.length !== known.size || ids.some((i) => !known.has(i))) throw new BadRequestException('ids must list every section exactly once');
     await this.prisma.$transaction(ids.map((id, sortOrder) => this.prisma.homeSection.update({ where: { id }, data: { sortOrder } })));
     return this.list();
@@ -159,6 +160,7 @@ export class HomeSectionsService {
     return {
       id: r.id,
       kind: r.kind as HomeSectionKind,
+      page: r.page as HomeSectionPage,
       ...(r.title && { title: r.title }),
       ...(r.subtitle && { subtitle: r.subtitle }),
       tone: r.tone as HomeSectionTone,

@@ -1,8 +1,9 @@
-import type { AdminCoupon, AppliedCoupon, CouponInput } from '@ecotrivia/shared-utility';
+import type { AdminCoupon, AppliedCoupon, CouponInput, StoreOffer } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
-/** Storefront: check a code against the cart. */
+/** Storefront: check a code against the cart; list the codes shown on product pages. */
 export const couponsApi = {
+  offers: () => http<StoreOffer[]>('/coupons/offers'),
   apply: (code: string, cartId: string) => http<AppliedCoupon>('/coupons/apply', 'POST', { code, cartId }),
 };
 

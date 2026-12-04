@@ -11,7 +11,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { DeliveryCharges, DeliveryPlan, DeliveryZone, SETTINGS_LIMITS, StoreSettingsInput } from '@ecotrivia/shared-utility';
+import { DeliveryCharges, DeliveryPlan, DeliveryZone, SETTINGS_LIMITS, StoreSettingsInput, SupportContact } from '@ecotrivia/shared-utility';
 
 // Shapes only; ranges and cross-field rules come from settingsProblems() in shared-utility.
 
@@ -38,6 +38,13 @@ class DeliveryChargesDto implements DeliveryCharges {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) freeOver?: number;
 }
 
+class SupportContactDto implements SupportContact {
+  @IsOptional() @IsString() @MaxLength(30) whatsapp?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsString() @MaxLength(200) email?: string;
+  @IsOptional() @IsString() @MaxLength(200) hours?: string;
+}
+
 export class StoreSettingsDto implements StoreSettingsInput {
   @IsBoolean() giftNotes: boolean;
   @ValidateNested() @Type(() => DeliveryChargesDto) delivery: DeliveryChargesDto;
@@ -45,4 +52,5 @@ export class StoreSettingsDto implements StoreSettingsInput {
   @ValidateNested() @Type(() => DeliveryPlanDto) plan: DeliveryPlanDto;
   @ValidateIf((_, v) => v !== null) @IsInt() returnsDays: number | null;
   @ValidateIf((_, v) => v !== null) @IsInt() guaranteeDays: number | null;
+  @ValidateNested() @Type(() => SupportContactDto) support: SupportContactDto;
 }

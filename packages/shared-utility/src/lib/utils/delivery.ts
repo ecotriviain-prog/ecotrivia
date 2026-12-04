@@ -1,5 +1,5 @@
 import type { DeliveryCharges, DeliveryPlan, StoreSettingsInput } from '../types/settings';
-import { PIN_PATTERN, PIN_PREFIX_PATTERN, SETTINGS_LIMITS as L } from '../types/settings';
+import { EMAIL_PATTERN, MOBILE_PATTERN, PHONE_PATTERN, PIN_PATTERN, PIN_PREFIX_PATTERN, SETTINGS_LIMITS as L } from '../types/settings';
 
 /** Delivery fee for items worth `subtotal` (an empty cart pays nothing). */
 export const deliveryFee = (c: DeliveryCharges, subtotal: number) =>
@@ -102,5 +102,11 @@ export function settingsProblems(s: StoreSettingsInput): string[] {
   }
   if (s.returnsDays !== null && !wholeIn(s.returnsDays, 1, L.returnsDaysMax)) out.push(`Returns: 1 to ${L.returnsDaysMax} days`);
   if (s.guaranteeDays !== null && !wholeIn(s.guaranteeDays, 1, L.guaranteeDaysMax)) out.push(`Plant guarantee: 1 to ${L.guaranteeDaysMax} days to report`);
+  const c = s.support;
+  if (c.whatsapp !== undefined && !MOBILE_PATTERN.test(c.whatsapp)) out.push('WhatsApp: a 10-digit Indian mobile number');
+  if (c.phone !== undefined && !PHONE_PATTERN.test(c.phone)) out.push('Phone: 10 digits with the area code');
+  if (c.email !== undefined && (c.email.length > L.supportEmailMax || !EMAIL_PATTERN.test(c.email))) out.push('Support email: a full email address');
+  if (c.hours !== undefined && c.hours.length > L.supportHoursMax) out.push(`Support hours: up to ${L.supportHoursMax} characters`);
+  if (c.hours !== undefined && !c.whatsapp && !c.phone && !c.email) out.push('Support hours: add a WhatsApp number, phone or email too');
   return out;
 }

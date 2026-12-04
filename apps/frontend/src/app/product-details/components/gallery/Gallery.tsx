@@ -1,7 +1,7 @@
 import type { ProductPhoto } from '@ecotrivia/shared-utility';
 import { useEffect, useRef, useState } from 'react';
 import { ProductImage } from '@/components';
-import { Dot, Dots, Root, Slide, Thumb, Thumbs, Track } from './Gallery.style';
+import { Dot, Dots, Root, Slide, Thumb, ThumbColumn, Thumbs, Track } from './Gallery.style';
 
 interface Props {
   photos: ProductPhoto[];
@@ -12,7 +12,7 @@ interface Props {
   jumpKey?: string;
 }
 
-/** Big square photo. Swipe on phones (with dots); thumbnails below on larger screens. */
+/** Big square photo. Swipe on phones (with dots); a column of thumbnails beside it on larger screens. */
 export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -57,7 +57,7 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
   }
 
   return (
-    <Root aria-roledescription="carousel" aria-label={`Photos of ${name}`}>
+    <Root $thumbs={photos.length > 1} aria-roledescription="carousel" aria-label={`Photos of ${name}`}>
       <Track ref={trackRef} tabIndex={photos.length > 1 ? 0 : -1} aria-label={photos.length > 1 ? 'Swipe or scroll for more photos' : undefined}>
         {photos.map((p, i) => (
           <Slide
@@ -77,13 +77,15 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
           <Dots aria-hidden>
             {photos.map((_, i) => <Dot key={i} $on={i === current} />)}
           </Dots>
-          <Thumbs role="group" aria-label="Choose a photo">
-            {photos.map((p, i) => (
-              <Thumb key={i} type="button" aria-label={`Show photo ${i + 1}: ${p.alt}`} aria-current={i === current} onClick={() => show(i)}>
-                <ProductImage photo={p} sizes="96px" alt="" />
-              </Thumb>
-            ))}
-          </Thumbs>
+          <ThumbColumn>
+            <Thumbs role="group" aria-label="Choose a photo">
+              {photos.map((p, i) => (
+                <Thumb key={i} type="button" aria-label={`Show photo ${i + 1}: ${p.alt}`} aria-current={i === current} onClick={() => show(i)}>
+                  <ProductImage photo={p} sizes="96px" alt="" />
+                </Thumb>
+              ))}
+            </Thumbs>
+          </ThumbColumn>
         </>
       )}
     </Root>

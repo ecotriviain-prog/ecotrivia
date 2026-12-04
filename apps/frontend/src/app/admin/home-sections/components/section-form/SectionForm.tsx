@@ -16,6 +16,8 @@ import {
   HomeBannerLayout,
   HomeSectionInput,
   HomeSectionKind,
+  homeSectionPageLabel,
+  HomeSectionPage,
   HomeSectionTone,
   MediaAsset,
 } from '@ecotrivia/shared-utility';
@@ -31,6 +33,8 @@ import {
 
 interface Props {
   initial?: AdminHomeSection;
+  /** Where a new section goes (an edited one keeps its own page). */
+  page: HomeSectionPage;
   onSubmit: (input: HomeSectionInput) => Promise<void>;
   onCancel: () => void;
 }
@@ -51,7 +55,7 @@ const TEXT_LABEL: Partial<Record<HomeSectionKind, string>> = {
   ARTICLES: 'Short excerpt',
 };
 
-export function SectionForm({ initial, onSubmit, onCancel }: Props) {
+export function SectionForm({ initial, page, onSubmit, onCancel }: Props) {
   const [draft, setDraft] = useState<Draft | undefined>(initial && draftOf(initial));
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
@@ -79,11 +83,11 @@ export function SectionForm({ initial, onSubmit, onCancel }: Props) {
   if (!draft) {
     return (
       <Form as="div" aria-label="New section">
-        <FormTitle id="section-form-title">Add a section</FormTitle>
+        <FormTitle id="section-form-title">Add a section to {page === 'HOME' ? 'the home page' : homeSectionPageLabel(page).toLowerCase()}</FormTitle>
         <FormIntro>Choose what to add. You can switch it off or move it later.</FormIntro>
         <KindGrid>
           {HOME_SECTION_KINDS.map((k) => (
-            <KindButton key={k} type="button" onClick={() => setDraft(newDraft(k))}>
+            <KindButton key={k} type="button" onClick={() => setDraft(newDraft(k, page))}>
               <strong>{HOME_SECTION_SPECS[k].label}</strong>
               <span>{HOME_SECTION_SPECS[k].description}</span>
             </KindButton>

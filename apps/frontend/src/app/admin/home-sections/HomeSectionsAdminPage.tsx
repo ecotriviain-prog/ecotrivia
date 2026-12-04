@@ -1,16 +1,21 @@
 import {
   AdminHomeSection,
   HOME_PRODUCT_SOURCE_LABEL,
+  HOME_SECTION_PAGES,
   HOME_SECTION_SPECS,
   HOME_SECTION_TONE_LABEL,
   HomeSectionInput,
+  HomeSectionPage,
+  homeSectionPageLabel,
+  PRODUCT_TYPE_SPECS,
 } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Badge, Button, FormError, Heading, IconButton, Loader, Modal, StatusMessage, Switch, Text } from '@/components';
 import { PATHS } from '@/router/paths';
 import { adminHomeSectionsApi } from '@/services';
 import { Cell, Muted, OrderButtons, Table, TableWrap, Td, Th, Tr } from '../shared/AdminTable.style';
-import { HeaderActions, PageHeader, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
+import { HeaderActions, PageHeader, SegmentButton, Segmented, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
 import { SectionForm } from './components/section-form';
 import { Fixed, Name, Thumbs } from './HomeSectionsAdminPage.style';
 
@@ -27,21 +32,25 @@ function summary(s: AdminHomeSection): string {
   return `${n} ${(spec.itemLabel ?? 'item').toLowerCase()}${n === 1 ? '' : 's'}`;
 }
 
-/** /admin/home-sections: build the home page below the hero from ordered sections. */
+/** /admin/home-sections: ordered sections for the home page (below the hero) and for each product type's pages. */
 export function HomeSectionsAdminPage() {
-  const [items, setItems] = useState<AdminHomeSection[]>();
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('page') as HomeSectionPage | null;
+  const page: HomeSectionPage = asked && HOME_SECTION_PAGES.includes(asked) ? asked : 'HOME';
+  const [all, setAll] = useState<AdminHomeSection[]>();
+  const items = all?.filter((s) => s.page === page);
   const [loadError, setLoadError] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [editing, setEditing] = useState<Editing>(null);
   const [busyId, setBusyId] = useState<string>();
 
   useEffect(() => {
-    document.title = 'Home page | Admin';
+    document.title = 'Page sections | Admin';
   }, []);
 
   const load = useCallback(async () => {
     try {
-      setItems(await adminHomeSectionsApi.list());
+      setAll(await adminHomeSectionsApi.list());
       setLoadError(undefined);
     } catch (err) {
       setLoadError((err as Error).message);
@@ -76,7 +85,7 @@ export function HomeSectionsAdminPage() {
     if (!items) return;
     const ids = items.map((s) => s.id);
     [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
-    run(items[index].id, () => adminHomeSectionsApi.reorder(ids));
+    run(items[index].id, () => adminHomeSectionsApi.reorder(page, ids));
   };
 
   const remove = (s: AdminHomeSection) => {
@@ -92,22 +101,43 @@ export function HomeSectionsAdminPage() {
     <Wrapper>
       <PageHeader>
         <div>
-          <Heading level={1} variant="headlineLg">Home page</Heading>
+          <Heading level={1} variant="headlineLg">Page sections</Heading>
           <Text tone="secondary">
-            Build the home page below the banners: product rows, offers, picture cards, reviews and more, in the order
-            shown here. Only sections switched on appear, and only with what you enter.
+            Build the home page below the banners, and the extra sections each kind of product page shows: product rows,
+            picture cards, comparison tables, tips and more, in the order shown here. Only sections switched on appear,
+            and only with what you enter.
           </Text>
         </div>
         <HeaderActions>
-          <Button variant="outlined" startIcon="external" onClick={() => window.open(PATHS.home, '_blank')}>View store</Button>
+          {page === 'HOME' && <Button variant="outlined" startIcon="external" onClick={() => window.open(PATHS.home, '_blank')}>View store</Button>}
           <Button startIcon="plus" onClick={() => setEditing({ mode: 'new' })}>Add section</Button>
         </HeaderActions>
       </PageHeader>
 
-      <Fixed>
-        <strong>Always at the top:</strong> hero banners, then the promise strip (from Store settings), then the category
-        circles. <strong>Always at the bottom:</strong> the newsletter and footer.
-      </Fixed>
+      <Segmented role="group" aria-label="Which page">
+        {HOME_SECTION_PAGES.map((p) => {
+          const n = all?.filter((s) => s.page === p).length ?? 0;
+          return (
+            <SegmentButton key={p} type="button" aria-pressed={p === page}
+              onClick={() => setParams(p === 'HOME' ? {} : { page: p }, { replace: true })}>
+              {homeSectionPageLabel(p)}{n > 0 && ` (${n})`}
+            </SegmentButton>
+          );
+        })}
+      </Segmented>
+
+      {page === 'HOME' ? (
+        <Fixed>
+          <strong>Always at the top:</strong> hero banners, then the promise strip (from Store settings), then the category
+          circles. <strong>Always at the bottom:</strong> the newsletter and footer.
+        </Fixed>
+      ) : (
+        <Fixed>
+          Shown on every <strong>{PRODUCT_TYPE_SPECS[page].label.toLowerCase()}</strong> product page, below the product’s own
+          details and above “You may also like”. Use it for what is the same on every {PRODUCT_TYPE_SPECS[page].label.toLowerCase()}:
+          a care tip, how you pack, a comparison table. A product’s type comes from its category.
+        </Fixed>
+      )}
 
       {items && items.length > 0 && (
         <Toolbar>
@@ -123,7 +153,9 @@ export function HomeSectionsAdminPage() {
       {!items && !loadError && <Loader />}
       {items?.length === 0 && (
         <StatusMessage icon="list" title="No sections yet">
-          Add a product row, banners or picture cards to fill the home page.
+          {page === 'HOME'
+            ? 'Add a product row, banners or picture cards to fill the home page.'
+            : `Nothing extra shows on ${homeSectionPageLabel(page).toLowerCase()} yet. Add a tip, a photo with text or a comparison table.`}
         </StatusMessage>
       )}
 
@@ -185,6 +217,7 @@ export function HomeSectionsAdminPage() {
           <SectionForm
             key={editing.mode === 'edit' ? editing.section.id : 'new'}
             initial={editing.mode === 'edit' ? editing.section : undefined}
+            page={page}
             onSubmit={handleSubmit}
             onCancel={() => setEditing(null)}
           />

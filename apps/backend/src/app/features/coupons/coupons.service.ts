@@ -8,6 +8,9 @@ import {
   couponProblem,
   CouponRule,
   normalizeCouponCode,
+  STORE_OFFERS_MAX,
+  StoreOffer,
+  todayInIndia,
 } from '@ecotrivia/shared-utility';
 import { Prisma, type Coupon } from '../../../generated/prisma/client';
 import { isUuid, toNumber } from '../../database/db-utils';
@@ -40,6 +43,23 @@ export class CouponsService {
     const problem = couponProblem({ ...rule, isActive: c.isActive }, subtotal);
     if (problem) throw new BadRequestException(problem);
     return { id: c.id, code: c.code, label: couponLabel(rule), discount: couponDiscount(rule, subtotal) };
+  }
+
+  /** Codes the admin chose to show, valid today: newest first. */
+  async offers(): Promise<StoreOffer[]> {
+    const rows = await this.prisma.coupon.findMany({
+      where: {
+        isActive: true,
+        showOnStore: true,
+        OR: [{ expiresOn: null }, { expiresOn: { gte: new Date(`${todayInIndia()}T00:00:00Z`) } }],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: STORE_OFFERS_MAX,
+    });
+    return rows.map((c) => {
+      const rule = toRule(c);
+      return { code: c.code, label: couponLabel(rule), ...(rule.minOrder && { minOrder: rule.minOrder }), ...(rule.expiresOn && { expiresOn: rule.expiresOn }) };
+    });
   }
 
   // ── Admin ────────────────────────────────────────────────────────────────
@@ -112,6 +132,7 @@ export class CouponsService {
       code: c.code,
       ...toRule(c),
       isActive: c.isActive,
+      showOnStore: c.showOnStore,
       note: c.note ?? undefined,
       uses,
       createdAt: c.createdAt.toISOString(),
@@ -126,5 +147,6 @@ const data = (dto: CouponDto) => ({
   minOrder: dto.minOrder,
   expiresOn: dto.expiresOn ? new Date(`${dto.expiresOn}T00:00:00Z`) : null,
   isActive: dto.isActive,
+  showOnStore: dto.showOnStore,
   note: dto.note,
 });

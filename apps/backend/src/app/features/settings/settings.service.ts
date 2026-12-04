@@ -5,6 +5,7 @@ import {
   DEFAULT_DELIVERY_PLAN,
   DeliveryCharges,
   DeliveryPlan,
+  cleanSupport,
   settingsProblems,
   StoreSettings,
 } from '@ecotrivia/shared-utility';
@@ -45,6 +46,7 @@ export class SettingsService {
       ...(s.estimateOn && { estimate: s.plan }),
       ...(s.returnsDays !== null && { returnsDays: s.returnsDays }),
       ...(s.guaranteeDays !== null && { guaranteeDays: s.guaranteeDays }),
+      ...((s.support.whatsapp || s.support.phone || s.support.email) && { support: s.support }),
     };
   }
 
@@ -53,7 +55,7 @@ export class SettingsService {
   }
 
   async update(dto: StoreSettingsDto, actor: string): Promise<AdminStoreSettings> {
-    const input = { ...dto, plan: tidyPlan(dto.plan) };
+    const input = { ...dto, plan: tidyPlan(dto.plan), support: cleanSupport(dto.support) };
     const problems = settingsProblems(input);
     if (problems.length) throw new BadRequestException(problems);
     const data = {
@@ -64,6 +66,10 @@ export class SettingsService {
       deliveryPlan: input.plan as unknown as Prisma.InputJsonObject,
       returnsDays: input.returnsDays,
       guaranteeDays: input.guaranteeDays,
+      supportWhatsapp: input.support.whatsapp ?? null,
+      supportPhone: input.support.phone ?? null,
+      supportEmail: input.support.email ?? null,
+      supportHours: input.support.hours ?? null,
       updatedBy: actor,
     };
     await this.prisma.storeSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
@@ -74,7 +80,7 @@ export class SettingsService {
   private async load(): Promise<AdminStoreSettings> {
     const row = await this.prisma.storeSettings.findUnique({ where: { id: 1 } });
     if (!row) {
-      return { giftNotes: false, delivery: DEFAULT_DELIVERY_CHARGES, estimateOn: false, plan: DEFAULT_DELIVERY_PLAN, returnsDays: null, guaranteeDays: null };
+      return { giftNotes: false, delivery: DEFAULT_DELIVERY_CHARGES, estimateOn: false, plan: DEFAULT_DELIVERY_PLAN, returnsDays: null, guaranteeDays: null, support: {} };
     }
     const freeOver = toNumber(row.freeDeliveryOver);
     return {
@@ -84,6 +90,12 @@ export class SettingsService {
       plan: { ...DEFAULT_DELIVERY_PLAN, ...(row.deliveryPlan as unknown as Partial<DeliveryPlan>) },
       returnsDays: row.returnsDays,
       guaranteeDays: row.guaranteeDays,
+      support: {
+        ...(row.supportWhatsapp && { whatsapp: row.supportWhatsapp }),
+        ...(row.supportPhone && { phone: row.supportPhone }),
+        ...(row.supportEmail && { email: row.supportEmail }),
+        ...(row.supportHours && { hours: row.supportHours }),
+      },
       updatedAt: row.updatedAt.toISOString(),
       updatedBy: row.updatedBy ?? undefined,
     };

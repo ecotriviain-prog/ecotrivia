@@ -33,6 +33,8 @@ export interface AdminCoupon extends CouponRule {
   id: string;
   code: string;
   isActive: boolean;
+  /** Listed under "Offers for you" on product pages; other codes stay private. */
+  showOnStore: boolean;
   /** For the team, e.g. "Instagram giveaway". */
   note?: string;
   /** Orders that used it (cancelled ones not counted). */
@@ -47,8 +49,21 @@ export interface CouponInput {
   minOrder: number | null;
   expiresOn: string | null;
   isActive: boolean;
+  showOnStore: boolean;
   note: string | null;
 }
+
+/** A code the admin chose to show shoppers (valid today). */
+export interface StoreOffer {
+  code: string;
+  /** "10% off", "₹100 off". */
+  label: string;
+  minOrder?: number;
+  expiresOn?: string;
+}
+
+/** Most offers listed on a product page. */
+export const STORE_OFFERS_MAX = 3;
 
 /** A code accepted for a cart. */
 export interface AppliedCoupon {

@@ -137,7 +137,11 @@ export interface ProductQuery {
   sort?: ProductSort;
   page?: number;
   pageSize?: number;
+  /** Only these products (e.g. recently viewed), at most PRODUCT_SLUGS_MAX. */
+  slugs?: string[];
 }
+
+export const PRODUCT_SLUGS_MAX = 12;
 
 // ───────────────────────────── admin ─────────────────────────────
 

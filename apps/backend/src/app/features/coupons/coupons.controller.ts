@@ -17,6 +17,12 @@ export class CouponsController {
     private readonly cart: CartService,
   ) {}
 
+  /** Codes the admin chose to list on product pages. */
+  @Get('offers')
+  offers() {
+    return this.coupons.offers();
+  }
+
   @Post('apply')
   @HttpCode(200)
   async apply(@Body() dto: ApplyCouponDto, @Ip() ip: string) {

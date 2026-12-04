@@ -33,6 +33,15 @@ export interface DeliveryCharges {
   freeOver?: number;
 }
 
+/** How shoppers reach the team. Phones are 10 digits without +91; every field is optional. */
+export interface SupportContact {
+  whatsapp?: string;
+  phone?: string;
+  email?: string;
+  /** When the team answers, e.g. "Mon–Sat, 9:30 am – 6:30 pm". */
+  hours?: string;
+}
+
 /** What shoppers may see. Optional promises are absent while off. */
 export interface StoreSettings {
   /** Shoppers can add a gift message at checkout; the team packs it with the order. */
@@ -44,6 +53,8 @@ export interface StoreSettings {
   returnsDays?: number;
   /** Plants that arrive damaged are replaced if reported within this many days (absent while off). */
   guaranteeDays?: number;
+  /** Absent while no WhatsApp, phone or email is set. */
+  support?: SupportContact;
 }
 
 /** Admin view: every value, including plans kept while switched off. */
@@ -54,6 +65,7 @@ export interface AdminStoreSettings {
   plan: DeliveryPlan;
   returnsDays: number | null;
   guaranteeDays: number | null;
+  support: SupportContact;
   updatedAt?: string;
   /** Admin email of the last change. */
   updatedBy?: string;
@@ -87,9 +99,40 @@ export const SETTINGS_LIMITS = {
   prefixesMax: 60,
   returnsDaysMax: 60,
   guaranteeDaysMax: 15,
+  supportEmailMax: 120,
+  supportHoursMax: 60,
 } as const;
 
 export const GIFT_NOTE_MAX = 250;
+
+/** Indian mobile (WhatsApp) and any 10-digit number with its area code (phone). */
+export const MOBILE_PATTERN = /^[6-9][0-9]{9}$/;
+export const PHONE_PATTERN = /^[1-9][0-9]{9}$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** "+91 98765 43210", "098765-43210" → "9876543210" (other input is returned as digits, for the check to refuse). */
+export const cleanPhone = (text: string) => {
+  const d = text.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+  return d;
+};
+
+/** "9876543210" → "+91 98765 43210". */
+export const formatPhone = (digits: string) => `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+
+/** Trims each field and drops empty ones; phones become 10 digits. */
+export const cleanSupport = (s: SupportContact): SupportContact => {
+  const t = (v?: string) => v?.trim() || undefined;
+  const whatsapp = t(s.whatsapp);
+  const phone = t(s.phone);
+  return {
+    ...(whatsapp && { whatsapp: cleanPhone(whatsapp) }),
+    ...(phone && { phone: cleanPhone(phone) }),
+    ...(t(s.email) && { email: t(s.email)!.toLowerCase() }),
+    ...(t(s.hours) && { hours: t(s.hours)!.replace(/\s+/g, ' ') }),
+  };
+};
 
 export const PIN_PATTERN = /^[1-9][0-9]{5}$/;
 export const PIN_PREFIX_PATTERN = /^[1-9][0-9]{1,5}$/;

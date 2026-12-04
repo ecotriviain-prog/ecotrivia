@@ -20,6 +20,8 @@ export class CouponDto implements CouponInput {
 
   @IsBoolean() isActive: boolean;
 
+  @IsBoolean() showOnStore: boolean;
+
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
   @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(L.noteMax)
   note: string | null;

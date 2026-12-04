@@ -1,49 +1,71 @@
 import styled from 'styled-components';
-import { textStyle } from '@/theme';
+import { media, textStyle } from '@/theme';
 
-export const Root = styled.fieldset`
+export const Root = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space.sm};
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
 `;
 
-export const Legend = styled.legend`
-  ${textStyle('labelLg')}
-  margin-bottom: ${({ theme }) => theme.space.sm};
-  padding: 0;
-  color: ${({ theme }) => theme.colors.textSecondary};
+/** The option's heading, with an optional link (size guide) on the right. */
+export const Head = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 ${({ theme }) => theme.space.md};
+  min-height: 44px;
+`;
 
-  strong { color: ${({ theme }) => theme.colors.text}; }
+export const Legend = styled.span`
+  ${textStyle('titleMd')}
+  color: ${({ theme }) => theme.colors.text};
+
+  strong { font-weight: 400; color: ${({ theme }) => theme.colors.textSecondary}; }
 `;
 
 export const Choices = styled.div`
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: ${({ theme }) => theme.space.xs};
+
+  ${media.sm} { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 `;
 
+/** A tile: name, then its price when prices differ; the chosen one is filled. */
 export const Choice = styled.label<{ $checked: boolean; $soldOut: boolean }>`
-  ${textStyle('labelLg')}
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 44px;
-  padding: 0 ${({ theme }) => theme.space.md};
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: ${({ theme }) => theme.space.sm};
   border: 1.5px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outline)};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme, $checked }) => ($checked ? theme.colors.primaryContainer : theme.colors.surface)};
-  color: ${({ theme, $soldOut }) => ($soldOut ? theme.colors.textMuted : theme.colors.text)};
-  text-decoration: ${({ $soldOut }) => ($soldOut ? 'line-through' : 'none')};
+  border-radius: ${({ theme }) => theme.radius.sm};
+  background: ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.surface)};
+  color: ${({ theme, $checked, $soldOut }) => ($checked ? theme.colors.onPrimary : $soldOut ? theme.colors.textMuted : theme.colors.text)};
+  text-align: center;
   cursor: pointer;
   transition: border-color ${({ theme }) => theme.transition.fast}, background ${({ theme }) => theme.transition.fast};
 
+  span {
+    ${textStyle('labelLg')}
+    overflow-wrap: anywhere;
+    text-decoration: ${({ $soldOut }) => ($soldOut ? 'line-through' : 'none')};
+  }
+  small { ${textStyle('bodySm')} font-weight: 600; }
+  em { ${textStyle('labelSm')} font-style: normal; }
   input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  small { ${textStyle('bodySm')} text-decoration: none; }
   &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
   &:focus-within { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+`;
+
+export const Swatches = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.xs};
 `;
 
 /** A colour circle; a diagonal line marks one that can't be bought with the other choices. */

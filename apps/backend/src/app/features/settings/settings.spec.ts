@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { DEFAULT_DELIVERY_PLAN, DeliveryPlan, deliveryFee, estimateDelivery, settingsProblems, StoreSettingsInput } from '@ecotrivia/shared-utility';
+import { cleanSupport, DEFAULT_DELIVERY_PLAN, DeliveryPlan, deliveryFee, estimateDelivery, settingsProblems, StoreSettingsInput } from '@ecotrivia/shared-utility';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SettingsService } from './settings.service';
@@ -13,7 +13,7 @@ const plan: DeliveryPlan = {
   rest: { minDays: 4, maxDays: 8 },
 };
 const input = (over: Partial<StoreSettingsInput> = {}): StoreSettingsInput => ({
-  giftNotes: false, delivery: { fee: 79, freeOver: 999 }, estimateOn: false, plan, returnsDays: null, guaranteeDays: null, ...over,
+  giftNotes: false, delivery: { fee: 79, freeOver: 999 }, estimateOn: false, plan, returnsDays: null, guaranteeDays: null, support: {}, ...over,
 });
 
 describe('delivery estimate', () => {
@@ -66,10 +66,23 @@ describe('settings rules', () => {
   });
 });
 
+describe('support contact', () => {
+  it('tidies typed numbers and checks each field', () => {
+    expect(cleanSupport({ whatsapp: ' +91 98765-43210 ', phone: '080 1234 5678', email: ' Help@EcoTrivia.in ', hours: ' Mon–Sat,   9 to 6 ' }))
+      .toEqual({ whatsapp: '9876543210', phone: '8012345678', email: 'help@ecotrivia.in', hours: 'Mon–Sat, 9 to 6' });
+    expect(cleanSupport({ whatsapp: '  ', email: '' })).toEqual({});
+    expect(settingsProblems(input({ support: { whatsapp: '9876543210', phone: '8012345678', email: 'a@b.in' } }))).toEqual([]);
+    expect(settingsProblems(input({ support: { whatsapp: '1234567890', phone: '123', email: 'nope', hours: 'x' } }))).toEqual([
+      expect.stringContaining('WhatsApp'), expect.stringContaining('Phone'), expect.stringContaining('email'),
+    ]);
+    expect(settingsProblems(input({ support: { hours: '9 to 6' } }))).toEqual([expect.stringContaining('add a WhatsApp')]);
+  });
+});
+
 describe('SettingsService', () => {
   const row = (over: Record<string, unknown> = {}) => ({
     id: 1, giftNotes: false, deliveryFee: new Prisma.Decimal(79), freeDeliveryOver: new Prisma.Decimal(999), estimateOn: false,
-    deliveryPlan: plan, returnsDays: null, guaranteeDays: null, updatedAt: new Date(), updatedBy: null, ...over,
+    deliveryPlan: plan, returnsDays: null, guaranteeDays: null, supportWhatsapp: null, supportPhone: null, supportEmail: null, supportHours: null, updatedAt: new Date(), updatedBy: null, ...over,
   });
   const make = (r: unknown) => {
     const prisma = { storeSettings: { findUnique: jest.fn().mockResolvedValue(r), upsert: jest.fn() } };
@@ -80,14 +93,16 @@ describe('SettingsService', () => {
     expect(await make(row()).service.forStore()).toEqual({ giftNotes: false, delivery: { fee: 79, freeOver: 999 } });
     const on = await make(row({ estimateOn: true, returnsDays: 7, guaranteeDays: 3, freeDeliveryOver: null })).service.forStore();
     expect(on).toEqual({ giftNotes: false, delivery: { fee: 79 }, estimate: plan, returnsDays: 7, guaranteeDays: 3 });
+    const help = await make(row({ supportWhatsapp: '9876543210', supportHours: '9 to 6' })).service.forStore();
+    expect(help.support).toEqual({ whatsapp: '9876543210', hours: '9 to 6' });
   });
 
   it('refuses bad settings without saving, and saves good ones', async () => {
     const { prisma, service } = make(row());
     await expect(service.update(input({ guaranteeDays: 40 }) as never, 'a@b.c')).rejects.toThrow(BadRequestException);
     expect(prisma.storeSettings.upsert).not.toHaveBeenCalled();
-    await service.update(input({ returnsDays: 7, delivery: { fee: 49 } }) as never, 'a@b.c');
+    await service.update(input({ returnsDays: 7, delivery: { fee: 49 }, support: { whatsapp: '+91 98765 43210', email: ' ' } }) as never, 'a@b.c');
     const data = prisma.storeSettings.upsert.mock.calls[0][0].update;
-    expect(data).toMatchObject({ deliveryFee: 49, freeDeliveryOver: null, returnsDays: 7, updatedBy: 'a@b.c' });
+    expect(data).toMatchObject({ deliveryFee: 49, freeDeliveryOver: null, returnsDays: 7, updatedBy: 'a@b.c', supportWhatsapp: '9876543210', supportEmail: null });
   });
 });

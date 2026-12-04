@@ -1,4 +1,4 @@
-import type { HomeSection, HomeSectionKind } from '@ecotrivia/shared-utility';
+import type { HomeSection, HomeSectionKind, HomeSectionPage } from '@ecotrivia/shared-utility';
 import { ComponentType } from 'react';
 import { useAsync } from '@/hooks/useAsync';
 import { homeSectionsApi } from '@/services';
@@ -26,9 +26,12 @@ const BY_KIND: Record<HomeSectionKind, ComponentType<{ section: HomeSection }>> 
   HELP: HelpBlock,
 };
 
-/** The sections built in /admin/home-sections, in their order. Nothing shows until the admin adds some. */
-export function HomeSections() {
-  const { data: sections } = useAsync(homeSectionsApi.list, []);
+/**
+ * The sections built in /admin/home-sections for one page, in their order: the home page, or a
+ * product type's pages. Nothing shows until the admin adds some.
+ */
+export function HomeSections({ page = 'HOME' }: { page?: HomeSectionPage }) {
+  const { data: sections } = useAsync(() => homeSectionsApi.list(page), [page]);
   return (
     <>
       {sections?.map((s) => {

@@ -16,6 +16,7 @@ const toInput = (c: AdminCoupon): CouponInput => ({
   minOrder: c.minOrder ?? null,
   expiresOn: c.expiresOn ?? null,
   isActive: c.isActive,
+  showOnStore: c.showOnStore,
   note: c.note ?? null,
 });
 
@@ -115,6 +116,7 @@ export function CouponsAdminPage() {
                 <Th $width="150px">Last valid day</Th>
                 <Th $align="center" $width="90px">Used</Th>
                 <Th $width="110px">Works</Th>
+                <Th $width="130px" title="Listed under “Offers for you” on product pages">On product pages</Th>
                 <Th $align="right" $width="110px">Actions</Th>
               </tr>
             </thead>
@@ -145,6 +147,16 @@ export function CouponsAdminPage() {
                         aria-label={c.isActive ? `Switch off ${c.code}` : `Switch on ${c.code}`}
                         disabled={busyId === c.id}
                         onChange={(isActive) => run(c.id, () => adminCouponsApi.update(c.id, { ...toInput(c), isActive }))}
+                      />
+                    </Cell>
+                  </Td>
+                  <Td data-label="On product pages" data-keep>
+                    <Cell $nowrap>
+                      <Switch
+                        checked={c.showOnStore}
+                        aria-label={c.showOnStore ? `Hide ${c.code} from product pages` : `Show ${c.code} on product pages`}
+                        disabled={busyId === c.id}
+                        onChange={(showOnStore) => run(c.id, () => adminCouponsApi.update(c.id, { ...toInput(c), showOnStore }))}
                       />
                     </Cell>
                   </Td>
