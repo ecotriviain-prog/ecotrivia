@@ -7,7 +7,7 @@ export interface MediaVariant {
 }
 
 /** What an uploaded image is for; decides its shape and sizes. */
-export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product' | 'promo' | 'tile' | 'logo';
+export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product' | 'promo' | 'tile' | 'logo' | 'review';
 
 export interface MediaAsset {
   id: string;
@@ -99,7 +99,21 @@ export const MEDIA_SPECS: Record<MediaKind, MediaSpec> = {
     minHeight: 100,
     widths: [500, 250],
   },
+  // Customers' photos on their reviews (uploaded from the store, not the admin).
+  review: {
+    label: 'Review photo',
+    ratio: 1,
+    ratioLabel: '1 : 1',
+    idealWidth: 1000,
+    idealHeight: 1000,
+    minWidth: 300,
+    minHeight: 300,
+    widths: [1000, 400],
+  },
 };
+
+/** Kinds the admin uploads (review photos come from customers). */
+export const ADMIN_MEDIA_KINDS = (Object.keys(MEDIA_SPECS) as MediaKind[]).filter((k) => k !== 'review');
 
 export const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 export const MEDIA_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];

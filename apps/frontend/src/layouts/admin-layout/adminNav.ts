@@ -32,6 +32,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminSizeGuides,
   },
   {
+    label: 'Reviews',
+    description: 'Customer reviews: hide or delete',
+    icon: 'star',
+    to: PATHS.adminReviews,
+  },
+  {
     label: 'Coupons',
     description: 'Discount codes for checkout',
     icon: 'tag',

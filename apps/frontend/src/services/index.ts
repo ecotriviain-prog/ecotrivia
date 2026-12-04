@@ -13,3 +13,4 @@ export * from './coupons.api';
 export * from './settings.api';
 export * from './size-guides.api';
 export * from './home-sections.api';
+export * from './reviews.api';

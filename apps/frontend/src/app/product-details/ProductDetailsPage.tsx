@@ -4,7 +4,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductImage, QuantityInput, StatusMessage,
+  Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
 } from '@/components';
 import { useCart } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
@@ -22,6 +22,7 @@ import { OffersBox } from './components/offers-box';
 import { ProductShelf } from './components/product-shelf';
 import { ReasonsBand } from './components/reasons-band';
 import { RecentlyViewed } from './components/recently-viewed';
+import { ReviewsSection } from './components/reviews';
 import { FactsStrip } from './components/facts-strip';
 import { StoryBlock } from './components/story-block';
 import { SizeGuideLink } from './components/size-guide';
@@ -30,7 +31,7 @@ import { STICKY_BAR_SPACE, StickyBuyBar } from './components/sticky-buy-bar';
 import { SupportBanner } from './components/support-banner';
 import { VariantPicker } from './components/variant-picker';
 import {
-  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, PriceRow, Saving, Section, Sections, Stock,
+  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock,
   StockMeter, Tagline,
 } from './ProductDetailsPage.style';
 
@@ -167,6 +168,11 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
             <div>
               <Heading level={1} variant="displaySm">{product.name}</Heading>
               {product.tagline && <Tagline>{product.tagline}</Tagline>}
+              {product.rating && (
+                <RatingLink href="#reviews">
+                  <Rating value={product.rating.average} count={product.rating.count} />
+                </RatingLink>
+              )}
             </div>
             {product.details.note && <PhotoNote><Icon name="info" size={18} /> {product.details.note}</PhotoNote>}
             {product.badge && (
@@ -304,6 +310,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
 
       <Container>
         <ProductShelf title="You may also like" products={related} />
+        <ReviewsSection product={product} />
         <FaqBlock faqs={product.faqs} photo={product.photos[2] ?? product.photos[0]} />
         <RecentlyViewed slug={product.slug} />
         <StoryBlock name={product.name} blocks={product.story ?? []} />

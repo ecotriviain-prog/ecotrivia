@@ -258,3 +258,12 @@ export const Points = styled.ul`
   svg { flex-shrink: 0; margin-top: 2px; color: ${({ theme }) => theme.colors.primary}; }
 `;
 
+
+/** Stars under the name, jumping to the reviews. */
+export const RatingLink = styled.a`
+  display: inline-flex;
+  margin-top: ${({ theme }) => theme.space.xs};
+  text-decoration: none;
+
+  &:hover span { color: ${({ theme }) => theme.colors.primary}; text-decoration: underline; }
+`;

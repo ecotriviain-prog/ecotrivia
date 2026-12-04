@@ -7,6 +7,7 @@ import { Badge } from '../badge';
 import { IconButton } from '../icon-button';
 import { PriceTag } from '../price-tag';
 import { ProductImage } from '../product-image';
+import { Rating } from '../rating';
 import { BadgeSlot, Body, Card, Category, Footer, HoverPhoto, MainPhoto, Media, Name, Problem } from './ProductCard.style';
 
 /** Grid columns: 2 on phones, 3 on tablets, 4 on computers (see ProductGrid). */
@@ -52,6 +53,7 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
       <Body>
         <Category>{product.categoryName}</Category>
         <Name to={href}>{product.name}</Name>
+        {product.rating && <Rating value={product.rating.average} count={product.rating.count} />}
         <Footer>
           <PriceTag price={product.price} compareAtPrice={product.compareAtPrice} from={hasRange} />
           <IconButton

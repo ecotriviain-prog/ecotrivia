@@ -20,6 +20,7 @@ import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
+import { ReviewsService } from '../reviews/reviews.service';
 import { SizeGuidesService } from '../size-guides/size-guides.service';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { StoredPhoto, StoredVariant, toPhoto, toProduct, toVariant } from './product-mappers';
@@ -45,6 +46,7 @@ export class ProductsService {
     private readonly categories: CategoriesService,
     private readonly media: MediaService,
     private readonly sizeGuides: SizeGuidesService,
+    private readonly reviews: ReviewsService,
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
@@ -79,7 +81,7 @@ export class ProductsService {
       }),
       this.prisma.productCatalog.count({ where }),
     ]);
-    return { items: rows.map(this.card), total, page, pageSize };
+    return { items: await this.rated(rows.map(this.card)), total, page, pageSize };
   }
 
   async findFeatured(): Promise<Product[]> {
@@ -88,23 +90,25 @@ export class ProductsService {
       orderBy: [{ inStock: 'desc' }, { createdAt: 'desc' }],
       take: FEATURED_COUNT,
     });
-    return rows.map(this.card);
+    return this.rated(rows.map(this.card));
   }
 
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
-    const [details, breadcrumbs, bundle, sizeGuide, companions] = await Promise.all([
+    const [details, breadcrumbs, bundle, sizeGuide, companions, ratingSummary] = await Promise.all([
       this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
       this.categories.trail(row.categoryId),
       this.bundleItems(row.id),
       this.sizeGuides.forProduct(row.id),
       this.companions(row.id),
+      this.reviews.summary(row.id),
     ]);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     const images = details.images as unknown as StoredPhoto[];
     const photoIds = images.map((p) => p.mediaId);
     return {
       ...this.card(row),
+      ...(ratingSummary && { rating: { average: ratingSummary.average, count: ratingSummary.count }, ratingSummary }),
       type: details.type,
       tagline: details.tagline ?? undefined,
       description: details.description,
@@ -170,7 +174,7 @@ export class ProductsService {
     if (rows.length < RELATED_COUNT && trail.length > 1) {
       rows = [...rows, ...(await pick(trail[trail.length - 2].slug, [product.id, ...rows.map((r) => r.id)]))];
     }
-    return rows.slice(0, RELATED_COUNT).map(this.card);
+    return this.rated(rows.slice(0, RELATED_COUNT).map(this.card));
   }
 
   /** A bundle's contents: items on the store link to their page; the total only counts when all are. */
@@ -210,6 +214,12 @@ export class ProductsService {
   /** On the store: active, has something to buy, and its category is shown. */
   private onStore(categoryIds: string[]): Prisma.ProductCatalogWhereInput {
     return { status: 'ACTIVE', variantCount: { gt: 0 }, categoryId: { in: categoryIds } };
+  }
+
+  /** Adds each product's star rating (one query for the lot). */
+  private async rated(products: Product[]): Promise<Product[]> {
+    const ratings = await this.reviews.ratingsFor(products.map((p) => p.id));
+    return products.map((p) => (ratings.has(p.id) ? { ...p, rating: ratings.get(p.id) } : p));
   }
 
   private card = (row: Parameters<typeof toProduct>[0]) => toProduct(row, (v) => this.media.urlsFor(v));

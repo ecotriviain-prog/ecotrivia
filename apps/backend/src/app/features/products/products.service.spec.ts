@@ -55,6 +55,7 @@ describe('ProductsService', () => {
       categories as unknown as CategoriesService,
       media as unknown as MediaService,
       { forProduct: jest.fn() } as never,
+      { ratingsFor: jest.fn().mockResolvedValue(new Map()), summary: jest.fn() } as never,
     );
   });
 

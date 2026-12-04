@@ -1,12 +1,12 @@
 import { ORDER_STATUS_LABEL, type OrderStatus } from '@ecotrivia/shared-utility';
 import { formatPrice } from '@ecotrivia/shared-utility';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge, BadgeTone, Button, Container, Heading, Loader, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
 import { ordersApi } from '@/services';
-import { Avatar, Meta, OrderId, OrderList, OrderRow, Profile, Total, Wrapper } from './AccountPage.style';
+import { Avatar, Meta, OrderId, OrderList, OrderRow, Profile, ReviewLinks, Total, Wrapper } from './AccountPage.style';
 
 const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
   PENDING: 'tertiary',
@@ -59,6 +59,14 @@ export function AccountPage() {
                 <Meta>{o.items.reduce((n, i) => n + i.quantity, 0)} items</Meta>
                 <Total>{formatPrice(o.total)}</Total>
                 <Badge $tone={STATUS_TONE[o.status]}>{o.status === 'PENDING' ? 'Placed' : ORDER_STATUS_LABEL[o.status]}</Badge>
+                {o.status === 'DELIVERED' && (
+                  <ReviewLinks aria-label={`Review the items in order ${o.id}`}>
+                    <span>How was it?</span>
+                    {[...new Map(o.items.map((i) => [i.slug, i])).values()].map((i) => (
+                      <Link key={i.slug} to={`${PATHS.product(i.slug)}?review=1#reviews`}>Review {i.name}</Link>
+                    ))}
+                  </ReviewLinks>
+                )}
               </OrderRow>
             ))}
           </OrderList>

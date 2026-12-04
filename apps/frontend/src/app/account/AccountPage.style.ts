@@ -62,3 +62,18 @@ export const Meta = styled.span`
 export const Total = styled.strong`
   ${textStyle('titleMd')}
 `;
+
+/** Delivered orders: a link to review each product. */
+export const ReviewLinks = styled.p`
+  ${textStyle('bodySm')}
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md};
+  margin: 0;
+  padding-top: ${({ theme }) => theme.space.sm};
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  a { color: ${({ theme }) => theme.colors.primary}; font-weight: 600; overflow-wrap: anywhere; }
+`;

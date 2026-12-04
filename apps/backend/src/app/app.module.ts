@@ -17,6 +17,7 @@ import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
 import { OrdersModule } from './features/orders/orders.module';
 import { ProductsModule } from './features/products/products.module';
+import { ReviewsModule } from './features/reviews/reviews.module';
 import { UsersModule } from './features/users/users.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
@@ -34,6 +35,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     ProductsModule,
     CartModule,
     OrdersModule,
+    ReviewsModule,
     CouponsModule,
     SettingsModule,
     SizeGuidesModule,

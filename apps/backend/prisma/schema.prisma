@@ -48,6 +48,14 @@ enum ProductStatus {
   @@schema("ingestdb")
 }
 
+/// PUBLISHED = on the product page; HIDDEN = taken down by an admin (kept, the customer still sees it as hidden).
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+
+  @@schema("ingestdb")
+}
+
 /// Decides which details a product has and how its page shows them (see PRODUCT_TYPE_SPECS in shared-utility).
 enum ProductType {
   PLANT
@@ -93,8 +101,10 @@ model User {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  carts  Cart[]
-  orders Order[]
+  carts   Cart[]
+  orders  Order[]
+  reviews Review[]
+  uploads MediaAsset[] @relation("MediaUploader")
 
   @@index([phone])
   @@map("users")
@@ -170,6 +180,7 @@ model Product {
   /// "Frequently bought together": up to 3 other products offered beside this one.
   companions  ProductCompanion[] @relation("CompanionsOf")
   companionOf ProductCompanion[] @relation("CompanionProduct")
+  reviews     Review[]
 
   @@index([categoryId])
   @@index([sizeGuideId])
@@ -374,7 +385,12 @@ model MediaAsset {
   /// [{ width, height, key, bytes }], smallest first. `key` is the B2 object name (never a full URL).
   variants     Json
   originalName String?  @map("original_name")
+  /// Set for customer uploads (review photos): only they may attach or discard it.
+  uploadedById String?  @map("uploaded_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  uploadedBy   User?         @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  reviewPhotos ReviewPhoto[]
 
   heroDesktop      HeroSlide[]       @relation("HeroDesktopImage")
   heroMobile       HeroSlide[]       @relation("HeroMobileImage")
@@ -383,6 +399,7 @@ model MediaAsset {
   homeImages       HomeSectionItem[] @relation("HomeItemImage")
   homeMobileImages HomeSectionItem[] @relation("HomeItemMobileImage")
 
+  @@index([uploadedById])
   @@map("media_assets")
   @@schema("ingestdb")
 }
@@ -851,5 +868,63 @@ view LiveHomeSectionItem {
   mobileImageVariants Json?   @map("mobile_image_variants")
 
   @@map("live_home_section_items")
+  @@schema("semantic")
+}
+
+/// A customer's review of a product they received (one per customer per product).
+model Review {
+  id         String       @id @default(uuid()) @db.Uuid
+  productId  String       @map("product_id") @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  /// 1–5 stars.
+  rating     Int          @db.SmallInt
+  title      String?
+  body       String
+  /// Name shown on the store, e.g. "Asha K." (set from the account name when written).
+  authorName String       @map("author_name")
+  status     ReviewStatus @default(PUBLISHED)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos  ReviewPhoto[]
+
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+  @@index([userId])
+  @@map("reviews")
+  @@schema("ingestdb")
+}
+
+/// Up to 3 photos on a review, in order.
+model ReviewPhoto {
+  reviewId String @map("review_id") @db.Uuid
+  mediaId  String @map("media_id") @db.Uuid
+  position Int    @db.SmallInt
+
+  review Review     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  media  MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([reviewId, position])
+  @@unique([mediaId])
+  @@map("review_photos")
+  @@schema("ingestdb")
+}
+
+/// Star summary of a product's published reviews (only products that have some).
+view ProductRating {
+  productId   String @unique @map("product_id") @db.Uuid
+  reviewCount Int    @map("review_count")
+  /// Rounded to 1 decimal.
+  average     Float
+  stars5      Int    @map("stars_5")
+  stars4      Int    @map("stars_4")
+  stars3      Int    @map("stars_3")
+  stars2      Int    @map("stars_2")
+  stars1      Int    @map("stars_1")
+  photoCount  Int    @map("photo_count")
+
+  @@map("product_ratings")
   @@schema("semantic")
 }

@@ -30,6 +30,7 @@ const FOLDER: Record<MediaKind, string> = {
   promo: 'home/promo',
   tile: 'home/tile',
   logo: 'home/logo',
+  review: 'reviews',
 };
 
 /** Keys we serve: our own folders, lowercase, WebP only. Anything else is refused. */
@@ -54,7 +55,8 @@ export class MediaService {
     private readonly storage: StorageService,
   ) {}
 
-  async upload(file: UploadedImage | undefined, kind: MediaKind): Promise<MediaAsset> {
+  /** `uploadedById`: the customer who uploaded it (review photos), else an admin upload. */
+  async upload(file: UploadedImage | undefined, kind: MediaKind, uploadedById?: string): Promise<MediaAsset> {
     if (!file?.buffer?.length) throw new BadRequestException('Choose an image to upload');
     if (file.size > MEDIA_MAX_BYTES) throw new BadRequestException('The image is larger than 10 MB');
     const spec = MEDIA_SPECS[kind];
@@ -123,6 +125,7 @@ export class MediaService {
         height: largest.height,
         variants: variants as unknown as object,
         originalName: file.originalname?.slice(0, 200) || null,
+        uploadedById: uploadedById ?? null,
       },
     });
     return this.toAsset(row);
@@ -133,9 +136,9 @@ export class MediaService {
     if (!isUuid(id)) return false;
     const row = await this.prisma.mediaAsset.findUnique({
       where: { id },
-      include: { _count: { select: { heroDesktop: true, heroMobile: true, productImages: true, homeImages: true, homeMobileImages: true } } },
+      include: { _count: { select: { heroDesktop: true, heroMobile: true, productImages: true, homeImages: true, homeMobileImages: true, reviewPhotos: true } } },
     });
-    if (!row || row._count.heroDesktop + row._count.heroMobile + row._count.productImages + row._count.homeImages + row._count.homeMobileImages > 0) return false;
+    if (!row || Object.values(row._count).some((n) => n > 0)) return false;
     await this.prisma.mediaAsset.delete({ where: { id } });
     await this.storage.remove(storedVariants(row).map((v) => v.key));
     return true;

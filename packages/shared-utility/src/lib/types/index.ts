@@ -14,3 +14,4 @@ export * from './coupon';
 export * from './settings';
 export * from './size-guide';
 export * from './home-section';
+export * from './review';

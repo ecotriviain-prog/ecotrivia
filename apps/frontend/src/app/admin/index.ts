@@ -9,3 +9,4 @@ export * from './coupons';
 export * from './settings';
 export * from './size-guides';
 export * from './home-sections';
+export * from './reviews';

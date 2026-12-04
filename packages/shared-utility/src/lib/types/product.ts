@@ -1,3 +1,4 @@
+import type { RatingSummary } from './review';
 import type { MediaAsset, MediaVariant } from './media';
 import type { ProductOption } from './product-options';
 import type { SizeGuide } from './size-guide';
@@ -77,6 +78,8 @@ export interface Product {
   photos: ProductPhoto[];
   isFeatured: boolean;
   createdAt: string;
+  /** Star average and count of published reviews (absent with none). */
+  rating?: { average: number; count: number };
 }
 
 export interface ProductVariant {
@@ -142,6 +145,8 @@ export interface ProductDetail extends Product {
   faqs: ProductFaq[];
   /** "More about" article below the page. */
   story: ProductStoryBlock[];
+  /** Published reviews' summary (absent with none). */
+  ratingSummary?: RatingSummary;
   /** Bundles only: the products inside, in order. */
   bundleItems: BundleItem[];
   /** Bundles only: what the items cost bought separately, when every item is on the store. */

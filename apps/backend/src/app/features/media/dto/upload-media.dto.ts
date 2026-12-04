@@ -1,7 +1,7 @@
 import { IsIn } from 'class-validator';
-import { MEDIA_SPECS, MediaKind } from '@ecotrivia/shared-utility';
+import { ADMIN_MEDIA_KINDS, MediaKind } from '@ecotrivia/shared-utility';
 
 export class UploadMediaDto {
-  @IsIn(Object.keys(MEDIA_SPECS), { message: `kind must be one of: ${Object.keys(MEDIA_SPECS).join(', ')}` })
+  @IsIn(ADMIN_MEDIA_KINDS, { message: `kind must be one of: ${ADMIN_MEDIA_KINDS.join(', ')}` })
   kind: MediaKind;
 }
