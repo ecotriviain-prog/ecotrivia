@@ -1,6 +1,14 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AccountPage } from '@/app/account';
-import { AdminLoginPage, AnnouncementsAdminPage, CategoriesAdminPage, HeroSlidesAdminPage, MenuAdminPage } from '@/app/admin';
+import {
+  AdminLoginPage,
+  AnnouncementsAdminPage,
+  CategoriesAdminPage,
+  HeroSlidesAdminPage,
+  MenuAdminPage,
+  ProductEditPage,
+  ProductsAdminPage,
+} from '@/app/admin';
 import { AuthEntry, SsoCallbackPage } from '@/app/auth';
 import { CartPage } from '@/app/cart';
 import { CheckoutPage, OrderSuccessPage } from '@/app/checkout';
@@ -53,6 +61,9 @@ export const router = createBrowserRouter([
       { path: 'menu', element: <MenuAdminPage /> },
       { path: 'categories', element: <CategoriesAdminPage /> },
       { path: 'hero-slides', element: <HeroSlidesAdminPage /> },
+      { path: 'products', element: <ProductsAdminPage /> },
+      { path: 'products/new', element: <ProductEditPage /> },
+      { path: 'products/:id', element: <ProductEditPage /> },
     ],
   },
 ]);

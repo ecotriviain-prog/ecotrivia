@@ -1,26 +1,32 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DEFAULT_PAGE_SIZE, Paginated, Product, ProductSort, slugify } from '@ecotrivia/shared-utility';
-import type { Prisma, ProductCatalog } from '../../../generated/prisma/client';
-import { isUuid, toNumber } from '../../database/db-utils';
+import { DEFAULT_PAGE_SIZE, Paginated, Product, ProductDetail, ProductHighlight, ProductSort } from '@ecotrivia/shared-utility';
+import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
-import { CreateProductDto } from './dto/create-product.dto';
+import { MediaService } from '../media/media.service';
 import { QueryProductsDto } from './dto/query-products.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
+import { StoredPhoto, StoredVariant, toPhoto, toProduct, toVariant } from './product-mappers';
 
 const ORDER_BY: Record<ProductSort, Prisma.ProductCatalogOrderByWithRelationInput> = {
   newest: { createdAt: 'desc' },
   'price-asc': { price: 'asc' },
   'price-desc': { price: 'desc' },
-  rating: { rating: 'desc' },
 };
 
-/** Reads from the `semantic.product_catalog` view; writes to `ingestdb.products`. */
+const RELATED_COUNT = 8;
+const FEATURED_COUNT = 12;
+
+/**
+ * The store's product reads. Only ACTIVE products in visible categories are shown.
+ * Lists read `semantic.product_catalog`; the product page adds `semantic.product_details`.
+ * Admin writes live in AdminProductsService.
+ */
 @Injectable()
 export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly categories: CategoriesService,
+    private readonly media: MediaService,
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
@@ -29,15 +35,16 @@ export class ProductsService {
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
     // A parent category also lists its subcategories' products (404 for an unknown category).
-    const categoryIds = category ? await this.categories.idsForShop(category) : undefined;
+    const categoryIds = category ? await this.categories.idsForShop(category) : await this.categories.visibleIds();
 
     const term = search?.trim();
     const where: Prisma.ProductCatalogWhereInput = {
-      ...(categoryIds && { categoryId: { in: categoryIds } }),
+      ...this.onStore(categoryIds),
       ...(sale && { discountPercent: { gt: 0 } }),
       ...(term && {
         OR: [
           { name: { contains: term, mode: 'insensitive' } },
+          { categoryName: { contains: term, mode: 'insensitive' } },
           { tags: { has: term.toLowerCase() } },
         ],
       }),
@@ -53,76 +60,65 @@ export class ProductsService {
       }),
       this.prisma.productCatalog.count({ where }),
     ]);
-    return { items: rows.map(toProduct), total, page, pageSize };
+    return { items: rows.map(this.card), total, page, pageSize };
   }
 
   async findFeatured(): Promise<Product[]> {
     const rows = await this.prisma.productCatalog.findMany({
-      where: { isFeatured: true },
-      orderBy: { createdAt: 'desc' },
+      where: { ...this.onStore(await this.categories.visibleIds()), isFeatured: true },
+      orderBy: [{ inStock: 'desc' }, { createdAt: 'desc' }],
+      take: FEATURED_COUNT,
     });
-    return rows.map(toProduct);
+    return rows.map(this.card);
   }
 
-  async findBySlug(slug: string): Promise<Product> {
-    const row = await this.prisma.productCatalog.findUnique({ where: { slug } });
+  async findBySlug(slug: string): Promise<ProductDetail> {
+    const row = await this.findOnStore(slug);
+    const [details, breadcrumbs] = await Promise.all([
+      this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
+      this.categories.trail(row.categoryId),
+    ]);
+    const urlsFor = (v: unknown) => this.media.urlsFor(v);
+    return {
+      ...this.card(row),
+      description: details.description,
+      optionLabel: details.optionLabel ?? undefined,
+      variants: (details.variants as unknown as StoredVariant[]).map(toVariant),
+      photos: (details.images as unknown as StoredPhoto[]).map((p) => toPhoto(p, urlsFor)),
+      highlights: details.highlights as unknown as ProductHighlight[],
+      breadcrumbs,
+    };
+  }
+
+  /** Other products from the same category, topped up from its parent's when there are few. */
+  async findRelated(slug: string): Promise<Product[]> {
+    const product = await this.findOnStore(slug);
+    const trail = await this.categories.trail(product.categoryId);
+    const pick = async (categorySlug: string, exclude: string[]) =>
+      this.prisma.productCatalog.findMany({
+        where: { ...this.onStore(await this.categories.idsForShop(categorySlug)), id: { notIn: exclude } },
+        orderBy: [{ inStock: 'desc' }, { isFeatured: 'desc' }, { createdAt: 'desc' }],
+        take: RELATED_COUNT - exclude.length + 1,
+      });
+    let rows = await pick(product.categorySlug, [product.id]);
+    if (rows.length < RELATED_COUNT && trail.length > 1) {
+      rows = [...rows, ...(await pick(trail[trail.length - 2].slug, [product.id, ...rows.map((r) => r.id)]))];
+    }
+    return rows.slice(0, RELATED_COUNT).map(this.card);
+  }
+
+  private async findOnStore(slug: string) {
+    const row = await this.prisma.productCatalog.findFirst({
+      where: { slug, ...this.onStore(await this.categories.visibleIds()) },
+    });
     if (!row) throw new NotFoundException(`Product "${slug}" not found`);
-    return toProduct(row);
+    return row;
   }
 
-  async findById(id: string): Promise<Product> {
-    const row = isUuid(id) ? await this.prisma.productCatalog.findUnique({ where: { id } }) : null;
-    if (!row) throw new NotFoundException(`Product "${id}" not found`);
-    return toProduct(row);
+  /** On the store: active, has something to buy, and its category is shown. */
+  private onStore(categoryIds: string[]): Prisma.ProductCatalogWhereInput {
+    return { status: 'ACTIVE', variantCount: { gt: 0 }, categoryId: { in: categoryIds } };
   }
 
-  async create(dto: CreateProductDto): Promise<Product> {
-    const { imageUrl, ...data } = dto;
-    const { id } = await this.prisma.product.create({
-      data: {
-        ...data,
-        slug: slugify(dto.name),
-        ...(imageUrl && { images: { create: { url: imageUrl, alt: dto.name } } }),
-      },
-    });
-    return this.findById(id);
-  }
-
-  async update(id: string, dto: UpdateProductDto): Promise<Product> {
-    await this.findById(id);
-    const { imageUrl, ...data } = dto;
-    await this.prisma.product.update({
-      where: { id },
-      data: {
-        ...data,
-        // imageUrl replaces the primary image; null/"" removes it.
-        ...(imageUrl !== undefined && {
-          images: { deleteMany: { position: 0 }, ...(imageUrl && { create: { url: imageUrl, position: 0 } }) },
-        }),
-      },
-    });
-    return this.findById(id);
-  }
-
-  async remove(id: string): Promise<void> {
-    await this.findById(id);
-    await this.prisma.product.delete({ where: { id } });
-  }
+  private card = (row: Parameters<typeof toProduct>[0]) => toProduct(row, (v) => this.media.urlsFor(v));
 }
-
-export const toProduct = (row: ProductCatalog): Product => ({
-  id: row.id,
-  slug: row.slug,
-  name: row.name,
-  description: row.description,
-  price: row.price.toNumber(),
-  compareAtPrice: toNumber(row.compareAtPrice),
-  categoryId: row.categoryId,
-  imageUrl: row.imageUrl ?? undefined,
-  stock: row.stock,
-  rating: row.rating.toNumber(),
-  reviewCount: row.reviewCount,
-  tags: row.tags,
-  isFeatured: row.isFeatured,
-  createdAt: row.createdAt.toISOString(),
-});

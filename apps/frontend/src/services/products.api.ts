@@ -1,8 +1,30 @@
-import type { Paginated, Product, ProductQuery } from '@ecotrivia/shared-utility';
+import type {
+  AdminProduct,
+  AdminProductQuery,
+  AdminProductRow,
+  Paginated,
+  Product,
+  ProductDetail,
+  ProductInput,
+  ProductQuery,
+  ProductStatus,
+} from '@ecotrivia/shared-utility';
 import { http, toQueryString } from './http';
 
+/** Storefront: products on the store (active, in a visible category). */
 export const productsApi = {
   list: (query: ProductQuery = {}) => http<Paginated<Product>>(`/products${toQueryString(query)}`),
   featured: () => http<Product[]>('/products/featured'),
-  bySlug: (slug: string) => http<Product>(`/products/${slug}`),
+  bySlug: (slug: string) => http<ProductDetail>(`/products/${encodeURIComponent(slug)}`),
+  related: (slug: string) => http<Product[]>(`/products/${encodeURIComponent(slug)}/related`),
+};
+
+/** Admin: every product, every status. */
+export const adminProductsApi = {
+  list: (query: AdminProductQuery = {}) => http<Paginated<AdminProductRow>>(`/admin/products${toQueryString(query)}`),
+  get: (id: string) => http<AdminProduct>(`/admin/products/${id}`),
+  create: (input: ProductInput) => http<AdminProduct>('/admin/products', 'POST', input),
+  update: (id: string, input: ProductInput) => http<AdminProduct>(`/admin/products/${id}`, 'PUT', input),
+  setStatus: (id: string, status: ProductStatus) => http<AdminProduct>(`/admin/products/${id}/status`, 'PATCH', { status }),
+  remove: (id: string) => http<void>(`/admin/products/${id}`, 'DELETE'),
 };

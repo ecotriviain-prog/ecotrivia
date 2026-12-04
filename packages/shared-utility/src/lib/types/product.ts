@@ -1,31 +1,197 @@
-export type ProductSort = 'newest' | 'price-asc' | 'price-desc' | 'rating';
+import type { MediaAsset, MediaVariant } from './media';
 
+/** newest = recently added first; price sorts use each product's lowest variant price. */
+export type ProductSort = 'newest' | 'price-asc' | 'price-desc';
+
+/** DRAFT = admin only, ACTIVE = on the store, ARCHIVED = withdrawn but kept for order history. */
+export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
+export type ProductBadge = 'BESTSELLER' | 'NEW';
+
+export const PRODUCT_BADGE_LABEL: Record<ProductBadge, string> = {
+  BESTSELLER: 'Bestseller',
+  NEW: 'New',
+};
+
+export const PRODUCT_LIMITS = {
+  nameMax: 120,
+  descriptionMax: 5000,
+  optionLabelMax: 40,
+  variantNameMax: 60,
+  maxVariants: 20,
+  maxImages: 8,
+  altMin: 3,
+  altMax: 160,
+  maxHighlights: 12,
+  highlightLabelMax: 40,
+  highlightValueMax: 200,
+  maxTags: 20,
+  /** A variant with this many or fewer left counts as low stock. */
+  lowStock: 5,
+} as const;
+
+/** Name given to the only variant of a product that has no options. */
+export const DEFAULT_VARIANT_NAME = 'Default';
+
+/** A square product photo as the store shows it. */
+export interface ProductPhoto {
+  alt: string;
+  width: number;
+  height: number;
+  /** Smallest first. */
+  variants: MediaVariant[];
+}
+
+/** A product as the store lists it (cards, rows, search). */
 export interface Product {
   id: string;
   slug: string;
   name: string;
-  description: string;
-  price: number;
-  /** Original price, shown struck-through when the product is on sale. */
-  compareAtPrice?: number;
+  badge?: ProductBadge;
   categoryId: string;
-  imageUrl?: string;
-  stock: number;
-  rating: number;
-  reviewCount: number;
-  tags: string[];
+  categorySlug: string;
+  categoryName: string;
+  /** Lowest variant price ("from ₹…" when `maxPrice` is higher). */
+  price: number;
+  /** The cheapest variant's original price, when it is on sale. */
+  compareAtPrice?: number;
+  maxPrice: number;
+  /** Biggest saving across variants (0 = not on sale). */
+  discountPercent: number;
+  variantCount: number;
+  /** Variant added by "Add to cart" on a card (only offered when variantCount is 1). */
+  defaultVariantId?: string;
+  inStock: boolean;
+  /** Main photo, then the one shown on hover. */
+  photos: ProductPhoto[];
   isFeatured: boolean;
   createdAt: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  name: string;
+  sku?: string;
+  price: number;
+  compareAtPrice?: number;
+  stock: number;
+}
+
+export interface ProductHighlight {
+  label: string;
+  value: string;
+}
+
+/** Everything the product page shows. */
+export interface ProductDetail extends Product {
+  description: string;
+  /** What the variants differ by, e.g. "Pot size". */
+  optionLabel?: string;
+  variants: ProductVariant[];
+  /** All photos, main first. */
+  photos: ProductPhoto[];
+  highlights: ProductHighlight[];
+  /** Root category first, ending with the product's own category. */
+  breadcrumbs: { slug: string; name: string }[];
 }
 
 export interface ProductQuery {
   category?: string;
   search?: string;
-  /** Only discounted products (price below the compare-at price). */
+  /** Only discounted products (some variant below its compare-at price). */
   sale?: boolean;
   minPrice?: number;
   maxPrice?: number;
   sort?: ProductSort;
   page?: number;
   pageSize?: number;
+}
+
+// ───────────────────────────── admin ─────────────────────────────
+
+/** A row in /admin/products. */
+export interface AdminProductRow {
+  id: string;
+  slug: string;
+  name: string;
+  status: ProductStatus;
+  badge?: ProductBadge;
+  categoryId: string;
+  categoryName: string;
+  /** Main photo, smallest sizes first; undefined when there is none yet. */
+  thumbnail?: MediaVariant[];
+  imageCount: number;
+  /** Lowest / highest variant price; undefined with no variants. */
+  price?: number;
+  maxPrice?: number;
+  variantCount: number;
+  stock: number;
+  /** Variants with 1–5 left. */
+  lowStockCount: number;
+  isFeatured: boolean;
+  updatedAt: string;
+}
+
+export interface AdminProductQuery {
+  search?: string;
+  categoryId?: string;
+  status?: ProductStatus;
+  /** Only products with a variant that is low or out of stock. */
+  lowStock?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminProductPhoto {
+  /** The uploaded image (MediaAsset). */
+  image: MediaAsset;
+  alt: string;
+}
+
+export interface AdminProduct {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  status: ProductStatus;
+  badge?: ProductBadge;
+  categoryId: string;
+  optionLabel?: string;
+  variants: ProductVariant[];
+  photos: AdminProductPhoto[];
+  highlights: ProductHighlight[];
+  tags: string[];
+  isFeatured: boolean;
+  /** Ordered at least once: can be archived but not deleted. */
+  hasOrders: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductVariantInput {
+  /** Set to keep (and update) an existing variant; leave out to add one. */
+  id?: string;
+  name: string;
+  sku?: string | null;
+  price: number;
+  compareAtPrice?: number | null;
+  stock: number;
+}
+
+/** Full save from the admin form: variants, photos and highlights are replaced by these lists. */
+export interface ProductInput {
+  name: string;
+  /** Leave out to make one from the name. */
+  slug?: string;
+  description: string;
+  status: ProductStatus;
+  badge: ProductBadge | null;
+  categoryId: string;
+  optionLabel: string | null;
+  variants: ProductVariantInput[];
+  /** In display order; the first is the main photo. */
+  photos: { imageId: string; alt: string }[];
+  highlights: ProductHighlight[];
+  tags: string[];
+  isFeatured: boolean;
 }

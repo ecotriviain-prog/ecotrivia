@@ -46,6 +46,16 @@ export const UnitPrice = styled.span`
   color: ${({ theme }) => theme.colors.textMuted};
 `;
 
+export const Option = styled.span`
+  ${textStyle('labelMd')}
+  color: ${({ theme }) => theme.colors.textSecondary};
+`;
+
+export const Short = styled.span`
+  ${textStyle('bodySm')}
+  color: ${({ theme }) => theme.colors.error};
+`;
+
 export const LineTotal = styled.strong`
   ${textStyle('titleMd')}
   min-width: 90px;

@@ -39,6 +39,23 @@ enum OrderStatus {
   @@schema("ingestdb")
 }
 
+/// DRAFT = being prepared (admin only), ACTIVE = on the store, ARCHIVED = withdrawn but kept for order history.
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+
+  @@schema("ingestdb")
+}
+
+/// Ribbon on the product photo.
+enum ProductBadge {
+  BESTSELLER
+  NEW
+
+  @@schema("ingestdb")
+}
+
 enum PaymentMethod {
   COD
   CARD
@@ -99,47 +116,87 @@ model Category {
 }
 
 model Product {
-  id             String   @id @default(uuid()) @db.Uuid
-  slug           String   @unique
-  name           String
-  description    String
-  price          Decimal  @db.Decimal(10, 2)
-  /// Original price, shown struck-through when the product is on sale.
-  compareAtPrice Decimal? @map("compare_at_price") @db.Decimal(10, 2)
-  categoryId     String   @map("category_id") @db.Uuid
-  stock          Int      @default(0)
-  rating         Decimal  @default(0) @db.Decimal(2, 1)
-  reviewCount    Int      @default(0) @map("review_count")
-  tags           String[] @default([])
-  isFeatured     Boolean  @default(false) @map("is_featured")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          String         @id @default(uuid()) @db.Uuid
+  slug        String         @unique
+  name        String
+  description String         @default("")
+  categoryId  String         @map("category_id") @db.Uuid
+  status      ProductStatus  @default(DRAFT)
+  badge       ProductBadge?
+  /// What the variants differ by, e.g. "Pot size". Shown above the variant picker.
+  optionLabel String?        @map("option_label")
+  tags        String[]       @default([])
+  isFeatured  Boolean        @default(false) @map("is_featured")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category   Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variants   ProductVariant[]
   images     ProductImage[]
-  cartItems  CartItem[]
+  highlights ProductHighlight[]
   orderItems OrderItem[]
 
   @@index([categoryId])
-  @@index([isFeatured])
+  @@index([status, isFeatured])
   @@map("products")
   @@schema("ingestdb")
 }
 
+/// A buyable option of a product (e.g. Small / Medium / Large). Every product has at least one.
+model ProductVariant {
+  id             String   @id @default(uuid()) @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  /// e.g. "Small", "6 inch". The only variant of a simple product is called "Default".
+  name           String
+  sku            String?  @unique
+  price          Decimal  @db.Decimal(10, 2)
+  /// Original price, shown struck-through when the variant is on sale.
+  compareAtPrice Decimal? @map("compare_at_price") @db.Decimal(10, 2)
+  stock          Int      @default(0)
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([productId, sortOrder])
+  @@map("product_variants")
+  @@schema("ingestdb")
+}
+
+/// Square product photo, stored through MediaAsset (B2). position 0 = main photo.
 model ProductImage {
   id        String   @id @default(uuid()) @db.Uuid
   productId String   @map("product_id") @db.Uuid
-  /// Full URL for now; becomes a B2 object key in Phase 3 (images).
-  url       String
-  alt       String?
-  /// 0 = primary image.
+  mediaId   String   @map("media_id") @db.Uuid
+  alt       String
   position  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media   MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([productId, mediaId])
+  @@index([productId, position])
+  @@index([mediaId])
+  @@map("product_images")
+  @@schema("ingestdb")
+}
+
+/// "Light: Bright indirect" style lines shown on the product page.
+model ProductHighlight {
+  id        String @id @default(uuid()) @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  label     String
+  value     String
+  position  Int    @default(0)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, position])
-  @@map("product_images")
+  @@map("product_highlights")
   @@schema("ingestdb")
 }
 
@@ -160,16 +217,16 @@ model Cart {
 
 model CartItem {
   cartId    String   @map("cart_id") @db.Uuid
-  productId String   @map("product_id") @db.Uuid
+  variantId String   @map("variant_id") @db.Uuid
   quantity  Int
   addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
-  @@id([cartId, productId])
-  @@index([productId])
+  @@id([cartId, variantId])
+  @@index([variantId])
   @@map("cart_items")
   @@schema("ingestdb")
 }
@@ -203,17 +260,24 @@ model OrderItem {
   orderId     String  @map("order_id")
   lineNo      Int     @map("line_no")
   productId   String? @map("product_id") @db.Uuid
+  variantId   String? @map("variant_id") @db.Uuid
   productSlug String  @map("product_slug")
   productName String  @map("product_name")
+  /// Variant name at checkout; null for a product with a single "Default" variant.
+  variantName String? @map("variant_name")
+  sku         String?
   unitPrice   Decimal @map("unit_price") @db.Decimal(10, 2)
   quantity    Int
-  imageUrl    String? @map("image_url")
+  /// B2 key of the small product photo at checkout (served via MEDIA_PUBLIC_BASE_URL).
+  imageKey    String? @map("image_key")
 
-  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@id([orderId, lineNo])
   @@index([productId])
+  @@index([variantId])
   @@map("order_items")
   @@schema("ingestdb")
 }
@@ -252,8 +316,9 @@ model MediaAsset {
   originalName String?  @map("original_name")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  heroDesktop HeroSlide[] @relation("HeroDesktopImage")
-  heroMobile  HeroSlide[] @relation("HeroMobileImage")
+  heroDesktop   HeroSlide[]    @relation("HeroDesktopImage")
+  heroMobile    HeroSlide[]    @relation("HeroMobileImage")
+  productImages ProductImage[]
 
   @@map("media_assets")
   @@schema("ingestdb")
@@ -285,29 +350,57 @@ model HeroSlide {
 // ───────────────────────── semantic views ─────────────────────────
 // Read-only. SQL lives in the semantic migrations.
 
-/// Storefront product row: product + category + primary image + derived flags.
+/// One row per product (every status): lowest price, stock, first two photos, category.
+/// The store filters status = ACTIVE.
 view ProductCatalog {
-  id              String   @unique @db.Uuid
-  slug            String   @unique
-  name            String
-  description     String
-  price           Decimal  @db.Decimal(10, 2)
-  compareAtPrice  Decimal? @map("compare_at_price") @db.Decimal(10, 2)
-  discountPercent Int?     @map("discount_percent")
-  categoryId      String   @map("category_id") @db.Uuid
-  categorySlug    String   @map("category_slug")
-  categoryName    String   @map("category_name")
-  imageUrl        String?  @map("image_url")
-  stock           Int
-  inStock         Boolean  @map("in_stock")
-  rating          Decimal  @db.Decimal(2, 1)
-  reviewCount     Int      @map("review_count")
-  tags            String[]
-  isFeatured      Boolean  @map("is_featured")
-  createdAt       DateTime @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime @map("updated_at") @db.Timestamptz(3)
+  id               String        @unique @db.Uuid
+  slug             String        @unique
+  name             String
+  status           ProductStatus
+  badge            ProductBadge?
+  categoryId       String        @map("category_id") @db.Uuid
+  categorySlug     String        @map("category_slug")
+  categoryName     String        @map("category_name")
+  /// Lowest variant price, and that variant's compare-at price.
+  price            Decimal?      @db.Decimal(10, 2)
+  compareAtPrice   Decimal?      @map("compare_at_price") @db.Decimal(10, 2)
+  maxPrice         Decimal?      @map("max_price") @db.Decimal(10, 2)
+  /// Biggest saving across variants, 0 when nothing is on sale.
+  discountPercent  Int           @map("discount_percent")
+  variantCount     Int           @map("variant_count")
+  /// Cheapest variant in stock (else the first), for "Add to cart" from a card.
+  defaultVariantId String?       @map("default_variant_id") @db.Uuid
+  stock            Int
+  inStock          Boolean       @map("in_stock")
+  /// Variants with 1–5 left.
+  lowStockCount    Int           @map("low_stock_count")
+  imageCount       Int           @map("image_count")
+  /// [{ alt, width, height, variants: [{ width, height, key }] }], at most two (main + hover).
+  cardImages       Json          @map("card_images")
+  tags             String[]
+  isFeatured       Boolean       @map("is_featured")
+  createdAt        DateTime      @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @map("updated_at") @db.Timestamptz(3)
 
   @@map("product_catalog")
+  @@schema("semantic")
+}
+
+/// Everything the product page needs, as one row: catalog fields + variants, photos, highlights.
+view ProductDetail {
+  id          String        @unique @db.Uuid
+  slug        String        @unique
+  status      ProductStatus
+  description String
+  optionLabel String?       @map("option_label")
+  /// [{ id, name, sku, price, compareAtPrice, stock }] in display order.
+  variants    Json
+  /// [{ id, mediaId, alt, width, height, variants: [{ width, height, key }] }], main photo first.
+  images      Json
+  /// [{ label, value }]
+  highlights  Json
+
+  @@map("product_details")
   @@schema("semantic")
 }
 
@@ -330,20 +423,26 @@ view CategorySummary {
   @@schema("semantic")
 }
 
-/// Cart line priced at the product's current price.
+/// Cart line priced at the variant's current price. Lines of products that left the store are not shown.
 view CartLine {
-  cartId    String   @map("cart_id") @db.Uuid
-  productId String   @map("product_id") @db.Uuid
-  slug      String
-  name      String
-  unitPrice Decimal  @map("unit_price") @db.Decimal(10, 2)
-  imageUrl  String?  @map("image_url")
-  quantity  Int
-  stock     Int
-  lineTotal Decimal  @map("line_total") @db.Decimal(12, 2)
-  addedAt   DateTime @map("added_at") @db.Timestamptz(3)
+  cartId         String   @map("cart_id") @db.Uuid
+  variantId      String   @map("variant_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  slug           String
+  name           String
+  variantName    String   @map("variant_name")
+  variantCount   Int      @map("variant_count")
+  sku            String?
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(10, 2)
+  compareAtPrice Decimal? @map("compare_at_price") @db.Decimal(10, 2)
+  /// [{ width, height, key }] of the main photo, or null.
+  imageVariants  Json?    @map("image_variants")
+  quantity       Int
+  stock          Int
+  lineTotal      Decimal  @map("line_total") @db.Decimal(12, 2)
+  addedAt        DateTime @map("added_at") @db.Timestamptz(3)
 
-  @@unique([cartId, productId])
+  @@unique([cartId, variantId])
   @@map("cart_lines")
   @@schema("semantic")
 }

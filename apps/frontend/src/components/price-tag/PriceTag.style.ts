@@ -22,3 +22,9 @@ export const Discount = styled.span`
   ${textStyle('labelMd')}
   color: ${({ theme }) => theme.colors.tertiaryStrong};
 `;
+
+export const From = styled.span`
+  ${textStyle('bodySm')}
+  font-weight: 400;
+  color: ${({ theme }) => theme.colors.textSecondary};
+`;

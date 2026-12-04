@@ -26,6 +26,7 @@ interface StoredVariant {
 const FOLDER: Record<MediaKind, string> = {
   'hero-desktop': 'hero/desktop',
   'hero-mobile': 'hero/mobile',
+  product: 'products',
 };
 
 /** Keys we serve: our own folders, lowercase, WebP only. Anything else is refused. */
@@ -129,9 +130,9 @@ export class MediaService {
     if (!isUuid(id)) return false;
     const row = await this.prisma.mediaAsset.findUnique({
       where: { id },
-      include: { _count: { select: { heroDesktop: true, heroMobile: true } } },
+      include: { _count: { select: { heroDesktop: true, heroMobile: true, productImages: true } } },
     });
-    if (!row || row._count.heroDesktop + row._count.heroMobile > 0) return false;
+    if (!row || row._count.heroDesktop + row._count.heroMobile + row._count.productImages > 0) return false;
     await this.prisma.mediaAsset.delete({ where: { id } });
     await this.storage.remove(storedVariants(row).map((v) => v.key));
     return true;

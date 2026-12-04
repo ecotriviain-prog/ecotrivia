@@ -7,7 +7,7 @@ export interface MediaVariant {
 }
 
 /** What an uploaded image is for; decides its shape and sizes. */
-export type MediaKind = 'hero-desktop' | 'hero-mobile';
+export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product';
 
 export interface MediaAsset {
   id: string;
@@ -57,6 +57,16 @@ export const MEDIA_SPECS: Record<MediaKind, MediaSpec> = {
     minWidth: 720,
     minHeight: 900,
     widths: [1080, 720, 480],
+  },
+  product: {
+    label: 'Product photo',
+    ratio: 1,
+    ratioLabel: '1 : 1',
+    idealWidth: 1200,
+    idealHeight: 1200,
+    minWidth: 600,
+    minHeight: 600,
+    widths: [1200, 800, 400],
   },
 };
 

@@ -45,6 +45,9 @@ export const ICONS = {
   upload: ['M12 15V4', 'M7.5 8.5 12 4l4.5 4.5', 'M4 15v4.5h16V15'],
   pause: ['M9 6v12', 'M15 6v12'],
   play: ['M8 5.5v13l10.5-6.5z'],
+  grip: ['M9 6h.01', 'M15 6h.01', 'M9 12h.01', 'M15 12h.01', 'M9 18h.01', 'M15 18h.01'],
+  archive: ['M3.5 4.5h17v4h-17z', 'M5 8.5V19.5h14V8.5', 'M10 12.5h4'],
+  box: ['M12 3 20 7.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5', 'M12 12v9'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

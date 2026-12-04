@@ -22,6 +22,7 @@ export * from './status-message';
 export * from './price-tag';
 export * from './rating';
 export * from './quantity-input';
+export * from './product-image';
 export * from './product-card';
 export * from './product-grid';
 // Chrome

@@ -1,6 +1,7 @@
 /**
- * The store's starting catalog: category tree, sample products, announcements and header menu.
+ * The store's starting catalog: category tree, announcements and header menu.
  * Used by seed.ts (fresh databases). After that, admins edit everything in /admin.
+ * There are no sample products: products are added in /admin/products with real photos and prices.
  *
  * The structure follows the ugaoo.com storefront layout (Plants, Seeds, Pots, Plant Care, …)
  * with our own names where theirs are brand names.
@@ -75,44 +76,11 @@ export const CATEGORY_TREE: SeedCategory[] = [
   cat('corporate-gifts', 'Corporate Gifts', '💼', 'Green gifts for teams and clients.'),
 ];
 
-export interface SeedProduct {
-  n: number;
-  name: string;
-  slug: string;
-  category: string;
-  price: number;
-  compareAtPrice?: number;
-  stock?: number;
-  rating?: number;
-  reviewCount?: number;
-  tags?: string[];
-  isFeatured?: boolean;
-}
-
-export const PRODUCTS: SeedProduct[] = [
-  { n: 1, name: 'Terracotta Classic Pot (8")', slug: 'terracotta-classic-pot-8', category: 'ceramic-pots', price: 349, isFeatured: true, rating: 4.7, reviewCount: 132, tags: ['terracotta', 'indoor', 'outdoor'] },
-  { n: 2, name: 'Self-Watering Ceramic Planter', slug: 'self-watering-ceramic-planter', category: 'ceramic-pots', price: 899, compareAtPrice: 1199, isFeatured: true, rating: 4.6, tags: ['ceramic', 'indoor'] },
-  { n: 3, name: 'Hanging Macramé Planter Set', slug: 'hanging-macrame-planter-set', category: 'hanging-planters', price: 549, tags: ['hanging', 'decor'] },
-  { n: 4, name: 'Stainless Steel Hand Trowel', slug: 'stainless-steel-hand-trowel', category: 'garden-tools', price: 299, isFeatured: true, rating: 4.8, reviewCount: 210, tags: ['hand-tool'] },
-  { n: 5, name: 'Bypass Pruning Shears', slug: 'bypass-pruning-shears', category: 'garden-tools', price: 649, compareAtPrice: 799, rating: 4.7, tags: ['pruning'] },
-  { n: 6, name: '5-Piece Garden Tool Kit', slug: '5-piece-garden-tool-kit', category: 'garden-tools', price: 1299, isFeatured: true, tags: ['kit', 'gift'] },
-  { n: 7, name: 'Herb Garden Seed Pack (10 varieties)', slug: 'herb-garden-seed-pack', category: 'herb-seeds', price: 249, rating: 4.4, tags: ['herbs', 'organic'] },
-  { n: 8, name: 'Heirloom Tomato Seeds', slug: 'heirloom-tomato-seeds', category: 'vegetable-seeds', price: 129, tags: ['vegetable'] },
-  { n: 9, name: 'Galvanised Watering Can (5L)', slug: 'galvanised-watering-can-5l', category: 'watering-tools', price: 749, isFeatured: true, rating: 4.6, tags: ['metal'] },
-  { n: 10, name: 'Drip Irrigation Starter Kit', slug: 'drip-irrigation-starter-kit', category: 'watering-tools', price: 1499, compareAtPrice: 1899, tags: ['irrigation'] },
-  { n: 11, name: 'Wooden Bird Feeder', slug: 'wooden-bird-feeder', category: 'garden-decor', price: 599, tags: ['birds', 'wood'] },
-  { n: 12, name: 'Bamboo Wind Chime', slug: 'bamboo-wind-chime', category: 'garden-decor', price: 399, tags: ['decor'] },
-  { n: 13, name: 'Solar Pathway Lights (Pack of 6)', slug: 'solar-pathway-lights-6', category: 'garden-decor', price: 1199, isFeatured: true, rating: 4.3, tags: ['solar'] },
-  { n: 14, name: 'Warm White Fairy String Lights', slug: 'warm-white-fairy-string-lights', category: 'garden-decor', price: 449, tags: ['string-lights'] },
-  { n: 15, name: 'Organic Potting Mix (10kg)', slug: 'organic-potting-mix-10kg', category: 'potting-mix-fertilizers', price: 399, rating: 4.5, tags: ['organic'] },
-  { n: 16, name: 'Vermicompost (5kg)', slug: 'vermicompost-5kg', category: 'potting-mix-fertilizers', price: 249, stock: 0, tags: ['organic', 'compost'] },
-];
-
 export const ANNOUNCEMENTS = [
   { emoji: '🚚', message: 'Free shipping on orders above ₹999', linkUrl: '/shop' },
   { emoji: '🪴', message: 'Self-watering planters — now up to 25% off', linkUrl: '/shop?category=pots' },
   { emoji: '🌱', message: 'New-season seeds & bulbs have landed', linkUrl: '/shop?category=seeds' },
-  { emoji: '💡', message: 'Light up your garden with solar pathway lights', linkUrl: '/shop?category=garden-decor' },
+  { emoji: '🏡', message: 'Garden decor, lights and accessories', linkUrl: '/shop?category=garden-decor' },
 ];
 
 export interface SeedMenu {

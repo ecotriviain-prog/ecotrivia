@@ -2,7 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { ProductQuery, ProductSort } from '@ecotrivia/shared-utility';
 
-const SORTS: ProductSort[] = ['newest', 'price-asc', 'price-desc', 'rating'];
+const SORTS: ProductSort[] = ['newest', 'price-asc', 'price-desc'];
 
 export class QueryProductsDto implements ProductQuery {
   @IsOptional() @IsString() category?: string;

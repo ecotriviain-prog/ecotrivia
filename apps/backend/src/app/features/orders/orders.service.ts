@@ -6,6 +6,7 @@ import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { MailService } from '../../mail/mail.service';
+import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
@@ -18,6 +19,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly cart: CartService,
     private readonly mail: MailService,
+    private readonly storage: StorageService,
   ) {}
 
   /**
@@ -28,13 +30,22 @@ export class OrdersService {
     const cart = await this.cart.get(dto.cartId);
     if (cart.items.length === 0) throw new BadRequestException('Your cart is empty');
 
+    // B2 key of each line's smallest photo, kept with the order (URLs are built when read).
+    const lines = await this.prisma.cartLine.findMany({ where: { cartId: dto.cartId }, select: { variantId: true, imageVariants: true } });
+    const imageKey = new Map(
+      lines.map((l) => [l.variantId, (l.imageVariants as { key: string }[] | null)?.[0]?.key ?? null]),
+    );
+
     const row = await this.prisma.$transaction(async (tx) => {
       for (const item of cart.items) {
-        const { count } = await tx.product.updateMany({
-          where: { id: item.productId, stock: { gte: item.quantity } },
+        const { count } = await tx.productVariant.updateMany({
+          where: { id: item.variantId, stock: { gte: item.quantity }, product: { status: 'ACTIVE' } },
           data: { stock: { decrement: item.quantity } },
         });
-        if (count === 0) throw new BadRequestException(`Not enough stock left for "${item.name}"`);
+        if (count === 0) {
+          const label = item.variantName ? `${item.name} (${item.variantName})` : item.name;
+          throw new BadRequestException(`Not enough stock left for "${label}"`);
+        }
       }
 
       const order = await tx.order.create({
@@ -53,11 +64,14 @@ export class OrdersService {
             create: cart.items.map((i, index) => ({
               lineNo: index + 1,
               productId: i.productId,
+              variantId: i.variantId,
               productSlug: i.slug,
               productName: i.name,
+              variantName: i.variantName ?? null,
+              sku: i.sku ?? null,
               unitPrice: i.unitPrice,
               quantity: i.quantity,
-              imageUrl: i.imageUrl,
+              imageKey: imageKey.get(i.variantId) ?? null,
             })),
           },
         },
@@ -68,19 +82,19 @@ export class OrdersService {
       return order;
     });
 
-    const order = toOrder(row);
+    const order = this.toOrder(row);
     await this.mail.sendOrderConfirmation(order);
     return order;
   }
 
   async findMine(userId: string): Promise<Order[]> {
     const rows = await this.prisma.order.findMany({ where: { userId }, include: WITH_ITEMS, orderBy: { createdAt: 'desc' } });
-    return rows.map(toOrder);
+    return rows.map((r) => this.toOrder(r));
   }
 
   async findAll(): Promise<Order[]> {
     const rows = await this.prisma.order.findMany({ include: WITH_ITEMS, orderBy: { createdAt: 'desc' } });
-    return rows.map(toOrder);
+    return rows.map((r) => this.toOrder(r));
   }
 
   async findOne(id: string, user?: AuthUser): Promise<Order> {
@@ -89,21 +103,23 @@ export class OrdersService {
     if (row.userId && row.userId !== user?.sub && user?.role !== 'ADMIN') {
       throw new ForbiddenException();
     }
-    return toOrder(row);
+    return this.toOrder(row);
   }
-}
 
-const toOrder = (row: OrderRow): Order => ({
+  private toOrder = (row: OrderRow): Order => ({
   id: row.id,
   userId: row.userId ?? undefined,
   email: row.email,
   items: row.items.map((i) => ({
+    variantId: i.variantId ?? '',
     productId: i.productId ?? '',
     slug: i.productSlug,
     name: i.productName,
+    variantName: i.variantName ?? undefined,
+    sku: i.sku ?? undefined,
     unitPrice: i.unitPrice.toNumber(),
     quantity: i.quantity,
-    imageUrl: i.imageUrl ?? undefined,
+    imageUrl: i.imageKey ? this.storage.publicUrl(i.imageKey) : undefined,
   })),
   shippingAddress: row.shippingAddress as unknown as ShippingAddress,
   paymentMethod: row.paymentMethod,
@@ -112,4 +128,5 @@ const toOrder = (row: OrderRow): Order => ({
   total: toNumber(row.total) ?? 0,
   status: row.status,
   createdAt: row.createdAt.toISOString(),
-});
+  });
+}

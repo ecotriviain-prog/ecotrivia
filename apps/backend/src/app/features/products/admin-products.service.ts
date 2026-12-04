@@ -1,0 +1,299 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  AdminProduct,
+  AdminProductRow,
+  DEFAULT_PAGE_SIZE,
+  Paginated,
+  ProductBadge,
+  ProductStatus,
+  slugify,
+} from '@ecotrivia/shared-utility';
+import { Prisma } from '../../../generated/prisma/client';
+import { isUuid, toNumber } from '../../database/db-utils';
+import { PrismaService } from '../../database/prisma.service';
+import { MediaService } from '../media/media.service';
+import { AdminProductQueryDto, SaveProductDto } from './dto/product.dto';
+import { StoredPhoto } from './product-mappers';
+
+const FULL = {
+  variants: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+  images: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], include: { media: true } },
+  highlights: { orderBy: { position: 'asc' } },
+  _count: { select: { orderItems: true } },
+} satisfies Prisma.ProductInclude;
+type FullRow = Prisma.ProductGetPayload<{ include: typeof FULL }>;
+
+/**
+ * Admin product management: writes `ingestdb.products` with its variants, photos and highlights.
+ * Rules: an ACTIVE product needs a photo and a price; an ordered product can be archived but never deleted.
+ */
+@Injectable()
+export class AdminProductsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaService,
+  ) {}
+
+  async list(query: AdminProductQueryDto): Promise<Paginated<AdminProductRow>> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const term = query.search?.trim();
+    const where: Prisma.ProductCatalogWhereInput = {
+      ...(query.categoryId && { categoryId: { in: await this.withDescendants(query.categoryId) } }),
+      ...(query.status && { status: query.status }),
+      ...(query.lowStock && { OR: [{ lowStockCount: { gt: 0 } }, { stock: 0 }] }),
+      ...(term && {
+        AND: [
+          {
+            OR: [
+              { name: { contains: term, mode: 'insensitive' } },
+              { slug: { contains: term.toLowerCase() } },
+              { id: { in: await this.idsWithSku(term) } },
+            ],
+          },
+        ],
+      }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.productCatalog.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.productCatalog.count({ where }),
+    ]);
+    const items = rows.map((r): AdminProductRow => {
+      const main = (r.cardImages as unknown as StoredPhoto[])[0];
+      return {
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        status: r.status,
+        badge: (r.badge ?? undefined) as ProductBadge | undefined,
+        categoryId: r.categoryId,
+        categoryName: r.categoryName,
+        thumbnail: main ? this.media.urlsFor(main.variants) : undefined,
+        imageCount: r.imageCount,
+        price: toNumber(r.price),
+        maxPrice: toNumber(r.maxPrice),
+        variantCount: r.variantCount,
+        stock: r.stock,
+        lowStockCount: r.lowStockCount,
+        isFeatured: r.isFeatured,
+        updatedAt: r.updatedAt.toISOString(),
+      };
+    });
+    return { items, total, page, pageSize };
+  }
+
+  async get(id: string): Promise<AdminProduct> {
+    return this.toAdmin(await this.findRow(id));
+  }
+
+  async create(dto: SaveProductDto): Promise<AdminProduct> {
+    if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
+    await this.check(dto);
+    const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
+    const { id } = await this.write(() =>
+      this.prisma.product.create({
+        data: {
+          ...scalars(dto),
+          slug,
+          variants: { create: dto.variants.map((v, i) => variantData(v, i)) },
+          images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
+          highlights: { create: dto.highlights.map((h, position) => ({ ...h, position })) },
+        },
+      }),
+    );
+    return this.get(id);
+  }
+
+  async update(id: string, dto: SaveProductDto): Promise<AdminProduct> {
+    const current = await this.findRow(id);
+    const own = new Set(current.variants.map((v) => v.id));
+    const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
+    if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
+    await this.check(dto);
+    const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
+
+    const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
+    await this.write(() =>
+      this.prisma.$transaction(async (tx) => {
+        await tx.product.update({ where: { id }, data: { ...scalars(dto), slug } });
+        // Removed options (cart lines using them go too; past orders keep their snapshot).
+        await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: [...keep] } } });
+        // Clear kept SKUs first so two options can swap SKUs in one save.
+        await tx.productVariant.updateMany({ where: { productId: id }, data: { sku: null } });
+        for (const [i, v] of dto.variants.entries()) {
+          if (v.id) await tx.productVariant.update({ where: { id: v.id }, data: variantData(v, i) });
+          else await tx.productVariant.create({ data: { ...variantData(v, i), productId: id } });
+        }
+        await tx.productImage.deleteMany({ where: { productId: id } });
+        await tx.productImage.createMany({
+          data: dto.photos.map((p, position) => ({ productId: id, mediaId: p.imageId, alt: p.alt, position })),
+        });
+        await tx.productHighlight.deleteMany({ where: { productId: id } });
+        await tx.productHighlight.createMany({
+          data: dto.highlights.map((h, position) => ({ productId: id, ...h, position })),
+        });
+      }),
+    );
+
+    // Photos taken off the product: delete their files unless something else uses them.
+    const kept = new Set(dto.photos.map((p) => p.imageId));
+    for (const img of current.images) if (!kept.has(img.mediaId)) await this.media.removeIfUnused(img.mediaId);
+    return this.get(id);
+  }
+
+  async setStatus(id: string, status: ProductStatus): Promise<AdminProduct> {
+    const row = await this.findRow(id);
+    if (status === 'ACTIVE') assertSellable(row.images.length, row.variants.length);
+    await this.prisma.product.update({ where: { id }, data: { status } });
+    return this.get(id);
+  }
+
+  async remove(id: string): Promise<void> {
+    const row = await this.findRow(id);
+    if (row._count.orderItems > 0) {
+      throw new ConflictException('This product has been ordered, so it is kept for order history. Archive it instead.');
+    }
+    await this.prisma.product.delete({ where: { id } });
+    for (const img of row.images) await this.media.removeIfUnused(img.mediaId);
+  }
+
+  // ── helpers ──
+
+  private async findRow(id: string): Promise<FullRow> {
+    const row = isUuid(id) ? await this.prisma.product.findUnique({ where: { id }, include: FULL }) : null;
+    if (!row) throw new NotFoundException('Product not found');
+    return row;
+  }
+
+  /** Checks that need the database or look across fields. */
+  private async check(dto: SaveProductDto) {
+    if (dto.status === 'ACTIVE') assertSellable(dto.photos.length, dto.variants.length);
+
+    const names = dto.variants.map((v) => v.name.toLowerCase());
+    if (new Set(names).size !== names.length) throw new BadRequestException('Two options have the same name');
+    const skus = dto.variants.flatMap((v) => (v.sku ? [v.sku.toLowerCase()] : []));
+    if (new Set(skus).size !== skus.length) throw new BadRequestException('Two options have the same SKU');
+    for (const v of dto.variants) {
+      if (v.compareAtPrice != null && v.compareAtPrice <= v.price) {
+        throw new BadRequestException(`"${v.name}": the original price must be higher than the selling price`);
+      }
+    }
+
+    const category = await this.prisma.category.count({ where: { id: dto.categoryId } });
+    if (!category) throw new BadRequestException('Choose a category');
+
+    const ids = dto.photos.map((p) => p.imageId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('The same photo is added twice');
+    if (ids.length) {
+      const found = await this.prisma.mediaAsset.count({ where: { id: { in: ids }, kind: 'product' } });
+      if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
+    }
+  }
+
+  /** Runs a write, turning a duplicate SKU / slug into a clear message. */
+  private async write<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        const target = JSON.stringify(err.meta ?? {});
+        if (target.includes('sku')) throw new ConflictException('That SKU is already used by another product');
+        throw new ConflictException('That web address (slug) is already used by another product');
+      }
+      throw err;
+    }
+  }
+
+  private async assertSlugFree(slug: string): Promise<string> {
+    if (await this.prisma.product.count({ where: { slug } })) {
+      throw new ConflictException(`The web address "${slug}" is already used by another product`);
+    }
+    return slug;
+  }
+
+  /** name-slug, then name-slug-2, -3 … */
+  private async freeSlug(base: string): Promise<string> {
+    const root = base || 'product';
+    const taken = new Set(
+      (await this.prisma.product.findMany({ where: { slug: { startsWith: root } }, select: { slug: true } })).map((p) => p.slug),
+    );
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? root : `${root}-${n}`;
+      if (!taken.has(slug)) return slug;
+    }
+  }
+
+  private async withDescendants(id: string): Promise<string[]> {
+    const all = await this.prisma.category.findMany({ select: { id: true, parentId: true } });
+    const ids = [id];
+    for (let i = 0; i < ids.length; i++) for (const c of all) if (c.parentId === ids[i]) ids.push(c.id);
+    return ids;
+  }
+
+  private async idsWithSku(term: string): Promise<string[]> {
+    const rows = await this.prisma.productVariant.findMany({
+      where: { sku: { contains: term, mode: 'insensitive' } },
+      select: { productId: true },
+      take: 200,
+    });
+    return [...new Set(rows.map((r) => r.productId))];
+  }
+
+  private toAdmin(row: FullRow): AdminProduct {
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      status: row.status,
+      badge: row.badge ?? undefined,
+      categoryId: row.categoryId,
+      optionLabel: row.optionLabel ?? undefined,
+      variants: row.variants.map((v) => ({
+        id: v.id,
+        name: v.name,
+        sku: v.sku ?? undefined,
+        price: v.price.toNumber(),
+        compareAtPrice: toNumber(v.compareAtPrice),
+        stock: v.stock,
+      })),
+      photos: row.images.map((i) => ({ image: this.media.toAsset(i.media), alt: i.alt })),
+      highlights: row.highlights.map((h) => ({ label: h.label, value: h.value })),
+      tags: row.tags,
+      isFeatured: row.isFeatured,
+      hasOrders: row._count.orderItems > 0,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+}
+
+const assertSellable = (photos: number, variants: number) => {
+  if (!photos) throw new BadRequestException('Add at least one photo before putting the product on the store');
+  if (!variants) throw new BadRequestException('Add a price before putting the product on the store');
+};
+
+const scalars = (dto: SaveProductDto) => ({
+  name: dto.name,
+  description: dto.description,
+  status: dto.status,
+  badge: dto.badge,
+  categoryId: dto.categoryId,
+  optionLabel: dto.optionLabel,
+  tags: dto.tags,
+  isFeatured: dto.isFeatured,
+});
+
+const variantData = (v: SaveProductDto['variants'][number], sortOrder: number) => ({
+  name: v.name,
+  sku: v.sku || null,
+  price: v.price,
+  compareAtPrice: v.compareAtPrice ?? null,
+  stock: v.stock,
+  sortOrder,
+});

@@ -19,20 +19,20 @@ export class CartController {
 
   @Post(':cartId/items')
   addItem(@Param('cartId') cartId: string, @Body() dto: AddCartItemDto) {
-    return this.cart.addItem(cartId, dto.productId, dto.quantity);
+    return this.cart.addItem(cartId, dto.variantId, dto.quantity);
   }
 
-  @Patch(':cartId/items/:productId')
+  @Patch(':cartId/items/:variantId')
   updateItem(
     @Param('cartId') cartId: string,
-    @Param('productId') productId: string,
+    @Param('variantId') variantId: string,
     @Body() dto: UpdateCartItemDto,
   ) {
-    return this.cart.updateItem(cartId, productId, dto.quantity);
+    return this.cart.updateItem(cartId, variantId, dto.quantity);
   }
 
-  @Delete(':cartId/items/:productId')
-  removeItem(@Param('cartId') cartId: string, @Param('productId') productId: string) {
-    return this.cart.removeItem(cartId, productId);
+  @Delete(':cartId/items/:variantId')
+  removeItem(@Param('cartId') cartId: string, @Param('variantId') variantId: string) {
+    return this.cart.removeItem(cartId, variantId);
   }
 }

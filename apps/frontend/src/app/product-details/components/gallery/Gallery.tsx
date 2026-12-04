@@ -1,0 +1,77 @@
+import type { ProductPhoto } from '@ecotrivia/shared-utility';
+import { useEffect, useRef, useState } from 'react';
+import { ProductImage } from '@/components';
+import { Dot, Dots, Root, Slide, Thumb, Thumbs, Track } from './Gallery.style';
+
+interface Props {
+  photos: ProductPhoto[];
+  /** Product name, for labels. */
+  name: string;
+}
+
+/** Big square photo. Swipe on phones (with dots); thumbnails below on larger screens. */
+export function Gallery({ photos, name }: Props) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+
+  // Follow the swipe: whichever slide is mostly in view is the current one.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || photos.length < 2) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(Number((e.target as HTMLElement).dataset.index))),
+      { root: track, threshold: 0.6 },
+    );
+    track.querySelectorAll('[data-index]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [photos]);
+
+  const show = (i: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+    setCurrent(i);
+  };
+
+  if (!photos.length) {
+    return (
+      <Root>
+        <Track><Slide><ProductImage sizes="(max-width: 900px) 100vw, 600px" /></Slide></Track>
+      </Root>
+    );
+  }
+
+  return (
+    <Root aria-roledescription="carousel" aria-label={`Photos of ${name}`}>
+      <Track ref={trackRef} tabIndex={photos.length > 1 ? 0 : -1} aria-label={photos.length > 1 ? 'Swipe or scroll for more photos' : undefined}>
+        {photos.map((p, i) => (
+          <Slide
+            key={i}
+            data-index={i}
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${photos.length}`}
+            {...(i !== current && { inert: true })}
+          >
+            <ProductImage photo={p} sizes="(max-width: 900px) 100vw, 600px" eager={i === 0} />
+          </Slide>
+        ))}
+      </Track>
+
+      {photos.length > 1 && (
+        <>
+          <Dots aria-hidden>
+            {photos.map((_, i) => <Dot key={i} $on={i === current} />)}
+          </Dots>
+          <Thumbs role="group" aria-label="Choose a photo">
+            {photos.map((p, i) => (
+              <Thumb key={i} type="button" aria-label={`Show photo ${i + 1}: ${p.alt}`} aria-current={i === current} onClick={() => show(i)}>
+                <ProductImage photo={p} sizes="96px" alt="" />
+              </Thumb>
+            ))}
+          </Thumbs>
+        </>
+      )}
+    </Root>
+  );
+}

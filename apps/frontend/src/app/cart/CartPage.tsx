@@ -37,10 +37,10 @@ export function CartPage() {
           <Lines>
             {cart.items.map((item) => (
               <CartLine
-                key={item.productId}
+                key={item.variantId}
                 item={item}
-                onQuantityChange={(q) => run(updateItem(item.productId, q))}
-                onRemove={() => run(removeItem(item.productId))}
+                onQuantityChange={(q) => run(updateItem(item.variantId, q))}
+                onRemove={() => run(removeItem(item.variantId))}
               />
             ))}
           </Lines>

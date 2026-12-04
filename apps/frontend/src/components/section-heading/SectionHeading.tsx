@@ -9,14 +9,16 @@ interface Props {
   /** Right-aligned slot, e.g. a "View all" button. */
   action?: ReactNode;
   align?: 'left' | 'center';
+  /** id for the heading, to label a section with aria-labelledby. */
+  titleId?: string;
 }
 
-export function SectionHeading({ title, eyebrow, subtitle, action, align = 'left' }: Props) {
+export function SectionHeading({ title, eyebrow, subtitle, action, align = 'left', titleId }: Props) {
   return (
     <Wrapper $align={align}>
       <Copy>
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <Heading level={2} variant="headlineLg">{title}</Heading>
+        <Heading level={2} variant="headlineLg" id={titleId}>{title}</Heading>
         {subtitle && <Text variant="bodyLg" tone="secondary">{subtitle}</Text>}
       </Copy>
       {action}

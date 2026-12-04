@@ -1,15 +1,16 @@
 /**
- * Seeds the catalog from ./catalog.ts (category tree, sample products, announcements, header menu) into `ingestdb`.
+ * Seeds the catalog from ./catalog.ts (category tree, announcements, header menu) into `ingestdb`.
+ * Products are not seeded: add them in /admin/products.
  * Admins are not seeded: they sign in at /admin/login with a one-time email code (ADMIN_EMAILS).
  * Insert-only: existing rows (matched by slug / email) are left untouched, so re-running
- * never overwrites live stock, prices or passwords.
+ * never overwrites admin edits.
  *
  *   yarn workspace @ecotrivia/backend db:seed
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { ANNOUNCEMENTS, CATEGORY_TREE, MENU, PRODUCTS, SeedCategory, SeedMenu } from './catalog';
+import { ANNOUNCEMENTS, CATEGORY_TREE, MENU, SeedCategory, SeedMenu } from './catalog';
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set (apps/backend/.env)');
@@ -31,25 +32,6 @@ async function main() {
     categoryIds.set(slug, row.id);
   }
 
-  for (const { n, category, ...p } of PRODUCTS) {
-    const data = {
-      ...p,
-      categoryId: categoryIds.get(category)!,
-      description: `${p.name} — built for everyday gardening and made to last season after season.`,
-      stock: p.stock ?? 50,
-      rating: p.rating ?? 4.5,
-      reviewCount: p.reviewCount ?? 24,
-      tags: p.tags ?? [],
-      isFeatured: p.isFeatured ?? false,
-    };
-    await prisma.product.upsert({
-      where: { slug: p.slug },
-      create: { ...data, createdAt: new Date(Date.UTC(2026, 0, n)) },
-      update: {},
-    });
-  }
-
-
   // Announcements: only when there are none, so admin edits are never overwritten.
   if ((await prisma.announcement.count()) === 0) {
     await prisma.announcement.createMany({
@@ -60,7 +42,7 @@ async function main() {
   // Header menu: only when empty, so admin edits are never overwritten.
   if ((await prisma.menuItem.count()) === 0) await seedMenu();
 
-  console.log(`🌱 Seeded ${categories.length} categories, ${PRODUCTS.length} products, announcements, menu`);
+  console.log(`🌱 Seeded ${categories.length} categories, announcements, menu`);
 }
 
 async function seedMenu(items: SeedMenu[] = MENU) {

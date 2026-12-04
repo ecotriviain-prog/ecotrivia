@@ -6,9 +6,9 @@ const CART_STORAGE_KEY = 'ecotrivia.cartId';
 
 interface CartContextValue {
   cart: Cart | null;
-  addItem: (productId: string, quantity?: number) => Promise<void>;
-  updateItem: (productId: string, quantity: number) => Promise<void>;
-  removeItem: (productId: string) => Promise<void>;
+  addItem: (variantId: string, quantity?: number) => Promise<void>;
+  updateItem: (variantId: string, quantity: number) => Promise<void>;
+  removeItem: (variantId: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -38,23 +38,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const addItem = useCallback(
-    async (productId: string, quantity = 1) => {
+    async (variantId: string, quantity = 1) => {
       const current = cart ?? (await ensureCart());
-      setCart(await cartApi.addItem(current.id, productId, quantity));
+      setCart(await cartApi.addItem(current.id, variantId, quantity));
     },
     [cart, ensureCart],
   );
 
   const updateItem = useCallback(
-    async (productId: string, quantity: number) => {
-      if (cart) setCart(await cartApi.updateItem(cart.id, productId, quantity));
+    async (variantId: string, quantity: number) => {
+      if (cart) setCart(await cartApi.updateItem(cart.id, variantId, quantity));
     },
     [cart],
   );
 
   const removeItem = useCallback(
-    async (productId: string) => {
-      if (cart) setCart(await cartApi.removeItem(cart.id, productId));
+    async (variantId: string) => {
+      if (cart) setCart(await cartApi.removeItem(cart.id, variantId));
     },
     [cart],
   );

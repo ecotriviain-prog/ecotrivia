@@ -1,0 +1,131 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  AdminProductQuery,
+  PRODUCT_LIMITS as L,
+  ProductBadge,
+  ProductHighlight,
+  ProductInput,
+  ProductStatus,
+  ProductVariantInput,
+} from '@ecotrivia/shared-utility';
+
+const STATUSES: ProductStatus[] = ['DRAFT', 'ACTIVE', 'ARCHIVED'];
+const BADGES: ProductBadge[] = ['BESTSELLER', 'NEW'];
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const emptyToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || null : value;
+
+export class ProductVariantDto implements ProductVariantInput {
+  @IsOptional() @IsUUID('4') id?: string;
+
+  @Transform(trim) @IsString() @MinLength(1, { message: 'Give every option a name' }) @MaxLength(L.variantNameMax)
+  name: string;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @ValidateIf((_, v) => v !== null)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/, { message: 'SKU: letters, numbers, dot, dash or underscore (max 48)' })
+  sku?: string | null;
+
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(1, { message: 'Price must be at least ₹1' }) @Max(10_000_000)
+  price: number;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsNumber({ maxDecimalPlaces: 2 }) @Max(10_000_000)
+  compareAtPrice?: number | null;
+
+  @IsInt() @Min(0) @Max(1_000_000)
+  stock: number;
+}
+
+export class ProductPhotoDto {
+  @IsUUID('4') imageId: string;
+
+  @Transform(trim) @IsString()
+  @MinLength(L.altMin, { message: 'Describe each photo in a few words (at least 3 characters)' })
+  @MaxLength(L.altMax)
+  alt: string;
+}
+
+export class ProductHighlightDto implements ProductHighlight {
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(L.highlightLabelMax) label: string;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(L.highlightValueMax) value: string;
+}
+
+export class SaveProductDto implements ProductInput {
+  @Transform(trim) @IsString() @MinLength(2) @MaxLength(L.nameMax)
+  name: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: 'Slug: lowercase letters, numbers and single dashes' })
+  @MaxLength(140)
+  slug?: string;
+
+  @Transform(trim) @IsString() @MaxLength(L.descriptionMax)
+  description: string;
+
+  @IsIn(STATUSES) status: ProductStatus;
+
+  @ValidateIf((_, v) => v !== null) @IsIn(BADGES)
+  badge: ProductBadge | null;
+
+  @IsUUID('4') categoryId: string;
+
+  @Transform(emptyToNull) @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(L.optionLabelMax)
+  optionLabel: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Add at least one price' })
+  @ArrayMaxSize(L.maxVariants)
+  @ValidateNested({ each: true })
+  @Type(() => ProductVariantDto)
+  variants: ProductVariantDto[];
+
+  @IsArray() @ArrayMaxSize(L.maxImages) @ValidateNested({ each: true }) @Type(() => ProductPhotoDto)
+  photos: ProductPhotoDto[];
+
+  @IsArray() @ArrayMaxSize(L.maxHighlights) @ValidateNested({ each: true }) @Type(() => ProductHighlightDto)
+  highlights: ProductHighlightDto[];
+
+  @IsArray() @ArrayMaxSize(L.maxTags)
+  @Transform(({ value }) =>
+    Array.isArray(value) ? [...new Set(value.map((t) => String(t).trim().toLowerCase()).filter(Boolean))] : value,
+  )
+  @IsString({ each: true }) @MaxLength(40, { each: true })
+  tags: string[];
+
+  @IsBoolean() isFeatured: boolean;
+}
+
+export class ProductStatusDto {
+  @IsIn(STATUSES) status: ProductStatus;
+}
+
+export class AdminProductQueryDto implements AdminProductQuery {
+  @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @IsOptional() @IsUUID('4') categoryId?: string;
+  @IsOptional() @IsIn(STATUSES) status?: ProductStatus;
+  @IsOptional() @Transform(({ obj }) => [true, 'true', '1'].includes(obj.lowStock)) @IsBoolean() lowStock?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
+}

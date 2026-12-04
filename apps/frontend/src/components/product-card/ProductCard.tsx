@@ -1,56 +1,69 @@
-import type { Product } from '@ecotrivia/shared-utility';
+import { PRODUCT_BADGE_LABEL, Product } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCart } from '@/context';
 import { PATHS } from '@/router/paths';
 import { Badge } from '../badge';
-import { Icon } from '../icon';
 import { IconButton } from '../icon-button';
 import { PriceTag } from '../price-tag';
-import { Rating } from '../rating';
-import { BadgeSlot, Body, Card, Footer, Media, Name } from './ProductCard.style';
+import { ProductImage } from '../product-image';
+import { BadgeSlot, Body, Card, Category, Footer, HoverPhoto, MainPhoto, Media, Name, Problem } from './ProductCard.style';
 
-export function ProductCard({ product }: { product: Product }) {
+/** Grid columns: 2 on phones, 3 on tablets, 4 on computers (see ProductGrid). */
+const SIZES = '(max-width: 600px) 50vw, (max-width: 900px) 33vw, 300px';
+
+export function ProductCard({ product, eager }: { product: Product; eager?: boolean }) {
   const { addItem } = useCart();
+  const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
-  const outOfStock = product.stock === 0;
-  const onSale = product.compareAtPrice !== undefined && product.compareAtPrice > product.price;
+  const [error, setError] = useState<string>();
+  const href = PATHS.product(product.slug);
+  const [main, hover] = product.photos;
+  const hasRange = product.maxPrice > product.price;
+  // A product with options is chosen on its page; a simple one goes straight into the cart.
+  const quickAdd = product.variantCount === 1 && !!product.defaultVariantId;
 
   const handleAdd = async () => {
+    if (!quickAdd) return navigate(href);
     setAdding(true);
+    setError(undefined);
     try {
-      await addItem(product.id);
+      await addItem(product.defaultVariantId!);
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setAdding(false);
     }
   };
 
   return (
-    <Card>
-      <Media to={PATHS.product(product.slug)} aria-label={product.name}>
-        {product.imageUrl ? (
-          <img src={product.imageUrl} alt={product.name} loading="lazy" />
-        ) : (
-          <Icon name="sprout" size={72} strokeWidth={1.2} />
-        )}
-        {(outOfStock || onSale) && (
-          <BadgeSlot>
-            {outOfStock ? <Badge $tone="neutral">Sold out</Badge> : <Badge $tone="tertiary">Sale</Badge>}
-          </BadgeSlot>
-        )}
+    <Card $soldOut={!product.inStock}>
+      <Media to={href} tabIndex={-1} aria-hidden>
+        <MainPhoto><ProductImage photo={main} sizes={SIZES} alt="" eager={eager} /></MainPhoto>
+        {hover && <HoverPhoto><ProductImage photo={hover} sizes={SIZES} alt="" /></HoverPhoto>}
+        <BadgeSlot>
+          {!product.inStock && <Badge $tone="neutral">Sold out</Badge>}
+          {product.inStock && product.badge && <Badge $tone="primary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>}
+          {product.inStock && product.discountPercent > 0 && (
+            <Badge $tone="tertiary">{hasRange ? 'Up to ' : ''}{product.discountPercent}% off</Badge>
+          )}
+        </BadgeSlot>
       </Media>
       <Body>
-        <Name to={PATHS.product(product.slug)}>{product.name}</Name>
-        <Rating value={product.rating} count={product.reviewCount} />
+        <Category>{product.categoryName}</Category>
+        <Name to={href}>{product.name}</Name>
         <Footer>
-          <PriceTag price={product.price} compareAtPrice={product.compareAtPrice} />
+          <PriceTag price={product.price} compareAtPrice={product.compareAtPrice} from={hasRange} />
           <IconButton
-            icon="cart"
+            icon={quickAdd ? 'cart' : 'arrowRight'}
             variant="primary"
-            aria-label={`Add ${product.name} to cart`}
+            aria-label={quickAdd ? `Add ${product.name} to cart` : `Choose options for ${product.name}`}
+            title={quickAdd ? 'Add to cart' : 'Choose options'}
             onClick={handleAdd}
-            disabled={outOfStock || adding}
+            disabled={!product.inStock || adding}
           />
         </Footer>
+        {error && <Problem role="alert">{error}</Problem>}
       </Body>
     </Card>
   );

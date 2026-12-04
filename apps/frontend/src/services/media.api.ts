@@ -9,6 +9,6 @@ export const adminMediaApi = {
     form.append('file', file);
     return http<MediaAsset>('/admin/media', 'POST', form);
   },
-  /** Drops an upload that was never saved into a slide. */
+  /** Drops an upload that was never saved (banner or product). */
   discard: (id: string) => http<void>(`/admin/media/${id}`, 'DELETE'),
 };

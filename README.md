@@ -14,7 +14,7 @@ E-commerce garden store: plants, seeds, pots, plant care, gifting and garden dec
 yarn install
 cp apps/backend/.env.example apps/backend/.env   # first time only — then fill in DATABASE_URL / DIRECT_URL
 yarn db:migrate     # first time only — applies migrations to your database
-yarn db:seed        # first time only — categories, sample products, announcements, header menu
+yarn db:seed        # first time only — categories, announcements, header menu (no sample products)
 yarn backend:dev    # terminal 1
 yarn ui:dev         # terminal 2
 # or both at once:
@@ -52,8 +52,8 @@ The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/sche
 
 | Schema | Holds | Written by | Used for |
 |---|---|---|---|
-| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
-| `semantic` | **Views** over `ingestdb` — `product_catalog`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales`, `live_hero_slides` | Nobody (read-only) | Storefront reads + reporting |
+| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_variants`, `product_images`, `product_highlights`, `carts`, `cart_items`, `orders`, `order_items`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
+| `semantic` | **Views** over `ingestdb` — `product_catalog`, `product_details`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales`, `live_hero_slides` | Nobody (read-only) | Storefront reads + reporting |
 
 Rules:
 
@@ -87,14 +87,14 @@ apps/
         auth/                    # Clerk token → our user (me, sync, admin prepare)
         users/                   # profile, admin user list
         categories/              # category catalogue + seed
-        products/                # listing w/ filter/sort/pagination, admin CRUD + seed
+        products/                # store listing/detail/related + admin CRUD (variants, photos, status)
         cart/                    # guest cart keyed by id stored in localStorage
         orders/                  # checkout from cart, my orders, admin list
   frontend/src/
     main.tsx
     app/
       app.tsx                    # providers + router
-      home/                      # hero, categories, bestsellers, why-us, newsletter
+      home/                      # hero, categories, featured products, why-us, newsletter
       shop/                      # listing page + filters sidebar
       product-details/
       cart/                      # cart page + OrderSummary
@@ -144,6 +144,14 @@ packages/
 | Admin UI | `src/app/admin/<section>` + one line in `layouts/admin-layout/adminNav.ts` + a route | Full edit access |
 
 Sections done:
+- **Products** (`/admin/products`, desktop only): everything the store sells.
+  - List with photo, price, stock and status; filter by status, category (incl. subcategories) and low/out of stock; search by name, slug or SKU.
+  - Full-page add/edit form: name, description, up to 8 square photos (drag to reorder, first = main, second = hover photo on cards, alt text each), price and stock, highlights (e.g. Light: Bright indirect), category, badge (Bestseller / New), "feature on the home page", search words, web address.
+  - Options: a product can come in options (Small / Medium / Large, pack sizes…), each with its own price, original price, stock and SKU. A simple product has one hidden "Default" option.
+  - Status: Draft (admins only), On the store, Archived. A product needs a photo and a price before it can go on the store. An ordered product can be archived but never deleted.
+  - Photos use the same B2 pipeline as banners (1 : 1, best 1200 × 1200, stored at 1200/800/400 px). Removed or unsaved photos are deleted from B2.
+  - Store: cards show "from ₹" for options at different prices, badges, sale %, sold out, and the second photo on hover. Cards add simple products straight to the cart; products with options open their page. The product page has a swipeable gallery (thumbnails on larger screens), breadcrumbs, option picker, highlights, description and related products. Star ratings are not shown until real reviews exist.
+  - Carts hold product options (`variant_id`). Orders keep a snapshot of name, option, SKU, price and photo, and take stock from the chosen option.
 - **Announcements**: the scrolling bar above the header. Add, edit, schedule, switch off, reorder.
 - **Header menu** (`/admin/menu`): the menu bar under the search box.
   - On desktop, each item can open a dropdown; on phones and tablets the same menu sits in a ☰ drawer.
@@ -181,12 +189,14 @@ Sections done:
 | PATCH, DELETE | `/api/admin/menu/:id` | admin |
 | PUT | `/api/admin/menu/order` (body `{ parentId, ids }`) | admin |
 | GET | `/api/products?category=&search=&sale=1&minPrice=&maxPrice=&sort=&page=&pageSize=` | — |
-| GET | `/api/products/featured`, `/api/products/:slug` | — |
-| POST/PATCH/DELETE | `/api/products[/:id]` | admin |
+| GET | `/api/products/featured`, `/api/products/:slug`, `/api/products/:slug/related` (on-store products only) | — |
+| GET, POST | `/api/admin/products?search=&categoryId=&status=&lowStock=1&page=` | admin |
+| GET, PUT, DELETE | `/api/admin/products/:id` (PUT = full save; DELETE refused once ordered) | admin |
+| PATCH | `/api/admin/products/:id/status` | admin |
 | POST | `/api/cart` | — |
 | GET | `/api/cart/:cartId` | — |
 | POST | `/api/cart/:cartId/items` | — |
-| PATCH/DELETE | `/api/cart/:cartId/items/:productId` | — |
+| PATCH/DELETE | `/api/cart/:cartId/items/:variantId` (body of POST: `{ variantId, quantity }`) | — |
 | POST | `/api/orders` | optional |
 | GET | `/api/orders/me` | user |
 | GET | `/api/orders/:id` | optional |
@@ -209,12 +219,11 @@ Sections done:
 | `yarn typecheck` | Type-check all workspaces |
 | `yarn test` | Backend unit tests (Jest) |
 | `yarn db:migrate` | Create/apply Prisma migrations (dev) |
-| `yarn db:seed` | Insert sample data + admin (insert-only, safe to re-run) |
+| `yarn db:seed` | Insert categories, announcements and menu (insert-only, safe to re-run) |
 | `yarn db:studio` | Browse the database in Prisma Studio |
 
 ## Next steps
 
 - Payment gateway (Razorpay / Stripe) — orders are created as `PENDING`
-- Product images (S3/Cloudinary) — cards show a 🪴 placeholder when `imageUrl` is empty
-- Admin dashboard UI for products and orders
-- Reviews and wishlist features
+- Admin orders page
+- Reviews (stars return on cards once real reviews exist) and wishlist

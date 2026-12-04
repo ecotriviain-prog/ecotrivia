@@ -17,4 +17,7 @@ export const PATHS = {
   adminMenu: '/admin/menu',
   adminCategories: '/admin/categories',
   adminHeroSlides: '/admin/hero-slides',
+  adminProducts: '/admin/products',
+  adminProductNew: '/admin/products/new',
+  adminProduct: (id: string) => `/admin/products/${id}`,
 } as const;

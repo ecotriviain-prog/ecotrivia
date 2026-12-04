@@ -38,6 +38,23 @@ export class CategoriesService {
     return ids;
   }
 
+  /** Every category the store shows (switched on, with all of its parents on). */
+  async visibleIds(): Promise<string[]> {
+    const rows = await this.prisma.categorySummary.findMany({ select: { id: true } });
+    return rows.map((r) => r.id);
+  }
+
+  /** Root first, ending with the category itself; [] when it (or a parent) is hidden. */
+  async trail(id: string): Promise<{ slug: string; name: string }[]> {
+    const all = await this.prisma.categorySummary.findMany({ select: { id: true, slug: true, name: true, parentId: true } });
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const out: { slug: string; name: string }[] = [];
+    for (let c = byId.get(id); c && out.length < CATEGORY_MAX_DEPTH; c = c.parentId ? byId.get(c.parentId) : undefined) {
+      out.unshift({ slug: c.slug, name: c.name });
+    }
+    return out;
+  }
+
   // ── Admin ────────────────────────────────────────────────────────────────
 
   async listAll(): Promise<AdminCategory[]> {
