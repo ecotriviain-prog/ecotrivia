@@ -1,0 +1,42 @@
+import type { HomeSectionTone } from '@ecotrivia/shared-utility';
+import { ReactNode, useId } from 'react';
+import { Container } from '@/components';
+import { SmartLink } from './SmartLink';
+import { Band, Head, More, Subtitle, Title } from './SectionShell.style';
+
+interface Props {
+  tone: HomeSectionTone;
+  title?: string;
+  subtitle?: string;
+  /** "View all" style link under the section. */
+  more?: { to: string; label: string };
+  children: ReactNode;
+  /** Full-bleed content (wide banners) skips the page-width container. */
+  bleed?: boolean;
+}
+
+/** The band every home section sits in: background tone, centred heading, optional "View all". */
+export function SectionShell({ tone, title, subtitle, more, children, bleed }: Props) {
+  const id = useId();
+  const body = (
+    <>
+      {title && (
+        <Head>
+          <Title id={id}>{title}</Title>
+          {subtitle && <Subtitle>{subtitle}</Subtitle>}
+        </Head>
+      )}
+      {children}
+      {more && (
+        <More>
+          <SmartLink to={more.to}>{more.label}</SmartLink>
+        </More>
+      )}
+    </>
+  );
+  return (
+    <Band $tone={tone} $bleed={!!bleed} aria-labelledby={title ? id : undefined}>
+      {bleed ? body : <Container>{body}</Container>}
+    </Band>
+  );
+}

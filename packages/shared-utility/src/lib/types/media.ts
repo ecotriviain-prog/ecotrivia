@@ -7,7 +7,7 @@ export interface MediaVariant {
 }
 
 /** What an uploaded image is for; decides its shape and sizes. */
-export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product';
+export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product' | 'promo' | 'tile' | 'logo';
 
 export interface MediaAsset {
   id: string;
@@ -67,6 +67,37 @@ export const MEDIA_SPECS: Record<MediaKind, MediaSpec> = {
     minWidth: 600,
     minHeight: 600,
     widths: [1200, 800, 400],
+  },
+  // Home-page sections (/admin/home-sections).
+  promo: {
+    label: 'Picture (4 : 3)',
+    ratio: 4 / 3,
+    ratioLabel: '4 : 3',
+    idealWidth: 1200,
+    idealHeight: 900,
+    minWidth: 800,
+    minHeight: 600,
+    widths: [1200, 800, 400],
+  },
+  tile: {
+    label: 'Square picture',
+    ratio: 1,
+    ratioLabel: '1 : 1',
+    idealWidth: 1000,
+    idealHeight: 1000,
+    minWidth: 600,
+    minHeight: 600,
+    widths: [1000, 600, 400],
+  },
+  logo: {
+    label: 'Logo (5 : 2)',
+    ratio: 5 / 2,
+    ratioLabel: '5 : 2',
+    idealWidth: 500,
+    idealHeight: 200,
+    minWidth: 250,
+    minHeight: 100,
+    widths: [500, 250],
   },
 };
 

@@ -1,0 +1,1 @@
+export { CategoryBand } from './CategoryBand';

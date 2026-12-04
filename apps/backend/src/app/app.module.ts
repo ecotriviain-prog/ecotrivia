@@ -11,6 +11,7 @@ import { CategoriesModule } from './features/categories/categories.module';
 import { CouponsModule } from './features/coupons/coupons.module';
 import { SettingsModule } from './features/settings/settings.module';
 import { SizeGuidesModule } from './features/size-guides/size-guides.module';
+import { HomeSectionsModule } from './features/home-sections/home-sections.module';
 import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
 import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
@@ -36,6 +37,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     CouponsModule,
     SettingsModule,
     SizeGuidesModule,
+    HomeSectionsModule,
     AnnouncementsModule,
     MenuModule,
     MediaModule,

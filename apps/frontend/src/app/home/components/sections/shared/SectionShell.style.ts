@@ -1,0 +1,83 @@
+import type { HomeSectionTone } from '@ecotrivia/shared-utility';
+import styled, { css, DefaultTheme } from 'styled-components';
+import { media, textStyle } from '@/theme';
+
+/** Background and text colour of each band tone. */
+export const toneColors = (theme: DefaultTheme, tone: HomeSectionTone) =>
+  ({
+    PLAIN: { bg: 'transparent', fg: theme.colors.text, soft: theme.colors.textSecondary },
+    SOFT: { bg: theme.colors.surfaceContainer, fg: theme.colors.text, soft: theme.colors.textSecondary },
+    BRAND: { bg: theme.colors.primaryStrong, fg: theme.colors.onPrimary, soft: theme.colors.textOnDark },
+    ACCENT: { bg: theme.colors.tertiaryContainer, fg: theme.colors.onTertiaryContainer, soft: theme.colors.onTertiaryContainer },
+  })[tone];
+
+export const Band = styled.section<{ $tone: HomeSectionTone; $bleed: boolean }>`
+  ${({ theme, $tone }) => {
+    const c = toneColors(theme, $tone);
+    return css`
+      background: ${c.bg};
+      color: ${c.fg};
+      --section-fg: ${c.fg};
+      --section-soft: ${c.soft};
+    `;
+  }}
+  padding: ${({ theme, $bleed }) => ($bleed ? `${theme.space.lg} 0` : `${theme.space.xxl} 0`)};
+
+  ${media.sm} {
+    padding: ${({ theme, $bleed }) => ($bleed ? `${theme.space.md} 0` : `${theme.space.xl} 0`)};
+  }
+`;
+
+export const Head = styled.div`
+  text-align: center;
+  margin: 0 auto ${({ theme }) => theme.space.lg};
+  max-width: 760px;
+  display: grid;
+  gap: ${({ theme }) => theme.space.xs};
+  padding: 0 ${({ theme }) => theme.space.md};
+`;
+
+export const Title = styled.h2`
+  ${textStyle('displaySm')}
+  font-weight: 600;
+  margin: 0;
+  color: var(--section-fg);
+`;
+
+export const Subtitle = styled.p`
+  ${textStyle('bodyLg')}
+  margin: 0;
+  color: var(--section-soft);
+`;
+
+export const More = styled.div`
+  text-align: center;
+  margin-top: ${({ theme }) => theme.space.md};
+
+  a {
+    ${textStyle('titleMd')}
+    color: var(--section-fg);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+`;
+
+/** Pill button used across sections (dark on light bands, light on dark ones). */
+export const pillButton = css`
+  ${textStyle('labelLg')}
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.space.xs};
+  min-height: 44px;
+  padding: 0 ${({ theme }) => theme.space.lg};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.primaryStrong};
+  color: ${({ theme }) => theme.colors.onPrimary};
+  text-decoration: none;
+  transition: background ${({ theme }) => theme.transition.fast};
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.primaryHover};
+  }
+`;

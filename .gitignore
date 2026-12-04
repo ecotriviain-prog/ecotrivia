@@ -9,3 +9,6 @@ coverage/
 
 # Prisma generated client
 apps/backend/src/generated/
+
+# Ugaoo reference screenshots (their photos, local only)
+ugao/

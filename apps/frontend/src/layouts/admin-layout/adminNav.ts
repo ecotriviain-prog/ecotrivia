@@ -50,6 +50,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminHeroSlides,
   },
   {
+    label: 'Home page',
+    description: 'Sections below the banners',
+    icon: 'home',
+    to: PATHS.adminHomeSections,
+  },
+  {
     label: 'Header menu',
     description: 'Menu bar, dropdowns and links',
     icon: 'list',

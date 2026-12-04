@@ -1,13 +1,16 @@
 import { HeroCarousel, HeroCarouselPlaceholder } from '@/components';
 import { useAsync } from '@/hooks/useAsync';
 import { heroSlidesApi } from '@/services';
-import { FeaturedProducts } from './components/featured-products';
+import { CategoryBand } from './components/category-band';
 import { Hero } from './components/hero';
+import { HomeSections } from './components/sections';
 import { Newsletter } from './components/newsletter';
-import { ShopByCategory } from './components/shop-by-category';
-import { WhyUs } from './components/why-us';
+import { TrustStrip } from './components/trust-strip';
 import { Page } from './HomePage.style';
 
+/**
+ * Hero → promise strip → category band → the sections built in /admin/home-sections → newsletter.
+ */
 export function HomePage() {
   // Banners from /admin/hero-slides; the built-in hero shows when none are live (or the call fails).
   const { data: slides, loading } = useAsync(heroSlidesApi.list, []);
@@ -21,9 +24,9 @@ export function HomePage() {
       ) : (
         <Hero />
       )}
-      <ShopByCategory />
-      <FeaturedProducts />
-      <WhyUs />
+      <TrustStrip />
+      <CategoryBand />
+      <HomeSections />
       <Newsletter />
     </Page>
   );
