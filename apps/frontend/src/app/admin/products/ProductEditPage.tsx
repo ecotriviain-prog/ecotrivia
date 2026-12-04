@@ -3,9 +3,9 @@ import {
   AdminProduct,
   cleanAttributes,
   COMMON_FIELDS,
-  DEFAULT_VARIANT_NAME,
   effectiveProductType,
   fieldsFor,
+  optionProblems,
   MediaAsset,
   PRODUCT_BADGE_LABEL,
   PRODUCT_LIMITS,
@@ -28,7 +28,14 @@ import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDraft
 import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from './components/faq-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
 import { PhotoDraft, PhotoManager } from './components/photo-manager';
-import { newVariantDraft, VariantDraft, VariantEditor, variantProblems } from './components/variant-editor';
+import {
+  emptyPricing,
+  PricingDraft,
+  toPricingDraft,
+  toPricingInput,
+  VariantEditor,
+  variantProblems,
+} from './components/variant-editor';
 import {
   Bar,
   BarActions,
@@ -63,9 +70,8 @@ interface Draft {
   status: ProductStatus;
   badge: ProductBadge | '';
   categoryId: string;
-  hasOptions: boolean;
-  optionLabel: string;
-  variants: VariantDraft[];
+  /** Options (Size × Colour …) and one price row per combination. */
+  pricing: PricingDraft;
   photos: PhotoDraft[];
   highlights: HighlightDraft[];
   tags: string;
@@ -83,9 +89,7 @@ const emptyDraft = (): Draft => ({
   status: 'DRAFT',
   badge: '',
   categoryId: '',
-  hasOptions: false,
-  optionLabel: '',
-  variants: [newVariantDraft(DEFAULT_VARIANT_NAME)],
+  pricing: emptyPricing(),
   photos: [],
   highlights: [],
   tags: '',
@@ -93,7 +97,6 @@ const emptyDraft = (): Draft => ({
 });
 
 const toDraft = (p: AdminProduct): Draft => {
-  const hasOptions = p.variants.length > 1 || (p.variants[0] && p.variants[0].name !== DEFAULT_VARIANT_NAME);
   return {
     name: p.name,
     type: p.type,
@@ -105,17 +108,7 @@ const toDraft = (p: AdminProduct): Draft => {
     status: p.status,
     badge: p.badge ?? '',
     categoryId: p.categoryId,
-    hasOptions,
-    optionLabel: p.optionLabel ?? '',
-    variants: p.variants.map((v) => ({
-      key: v.id,
-      id: v.id,
-      name: v.name,
-      sku: v.sku ?? '',
-      price: String(v.price),
-      compareAtPrice: v.compareAtPrice != null ? String(v.compareAtPrice) : '',
-      stock: String(v.stock),
-    })),
+    pricing: toPricingDraft(p.options, p.variants),
     photos: p.photos.map((ph) => ({ image: ph.image, alt: ph.alt })),
     highlights: p.highlights.map((h) => newHighlightDraft(h.label, h.value)),
     tags: p.tags.join(', '),
@@ -140,15 +133,7 @@ const toInput = (d: Draft): ProductInput => ({
   status: d.status,
   badge: d.badge || null,
   categoryId: d.categoryId,
-  optionLabel: d.hasOptions ? d.optionLabel.trim() || null : null,
-  variants: d.variants.map((v) => ({
-    id: v.id,
-    name: d.hasOptions ? v.name.trim() : DEFAULT_VARIANT_NAME,
-    sku: v.sku.trim() || null,
-    price: Number(v.price),
-    compareAtPrice: v.compareAtPrice.trim() ? Number(v.compareAtPrice) : null,
-    stock: Number(v.stock),
-  })),
+  ...toPricingInput(d.pricing, d.photos.map((p) => p.image.id)),
   photos: d.photos.map((p) => ({ imageId: p.image.id, alt: p.alt.trim() })),
   highlights: d.highlights
     .map((h) => ({ label: h.label.trim(), value: h.value.trim() }))
@@ -165,9 +150,11 @@ function problemsOf(d: Draft): string[] {
   else if (!d.type) out.push('Choose what kind of product this is.');
   if (d.type && Object.keys(checkedAttributes(d).errors).length) out.push(`Fix the marked boxes in ${PRODUCT_TYPE_SPECS[d.type].detailsTitle.toLowerCase()}.`);
   if (d.faqs.some((f) => faqProblem(f))) out.push('Each question needs an answer (or remove it).');
-  if (d.variants.some((v) => Object.keys(variantProblems(v, d.hasOptions)).length)) out.push('Fix the marked prices / stock boxes.');
-  const names = d.variants.map((v) => v.name.trim().toLowerCase());
-  if (d.hasOptions && new Set(names).size !== names.length) out.push('Two options have the same name.');
+  const pricing = toPricingInput(d.pricing, []);
+  out.push(...optionProblems(pricing.options, pricing.variants.map((v) => v.options)).map((p) => `${p}.`));
+  if (!d.pricing.variants.length) out.push('Sell at least one variant.');
+  if (d.pricing.variants.length > PRODUCT_LIMITS.maxVariants) out.push(`At most ${PRODUCT_LIMITS.maxVariants} variants.`);
+  if (d.pricing.variants.some((v) => Object.keys(variantProblems(v)).length)) out.push('Fix the marked prices / stock boxes.');
   if (d.photos.some((p) => p.alt.trim().length < PRODUCT_LIMITS.altMin)) out.push('Describe every photo in a few words (at least 3 characters).');
   if (d.highlights.some((h) => !!h.label.trim() !== !!h.value.trim())) out.push('Fill in both sides of each extra spec, or remove it.');
   if (d.status === 'ACTIVE' && !d.photos.length) out.push('Add at least one photo before putting the product on the store.');
@@ -274,7 +261,7 @@ export function ProductEditPage() {
   const spec = draft.type ? PRODUCT_TYPE_SPECS[draft.type] : undefined;
   const problems = problemsOf(draft);
   const hasPhoto = draft.photos.length > 0;
-  const hasPrice = draft.variants.some((v) => Number(v.price) >= 1);
+  const hasPrice = draft.pricing.variants.some((v) => Number(v.price) >= 1);
 
   const leave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm('Leave without saving? Your changes will be lost.')) e.preventDefault();
@@ -431,26 +418,13 @@ export function ProductEditPage() {
 
           <Panel aria-labelledby="p-prices">
             <PanelHead>
-              <h2 id="p-prices">Price and stock</h2>
-              <p>Original price is optional: fill it in to show the product as on sale.</p>
+              <h2 id="p-prices">Options, price and stock</h2>
+              <p>Add options like Size or Colour to sell combinations, each with its own price, stock and photo. Original price is optional: fill it in to show a sale.</p>
             </PanelHead>
             <VariantEditor
-              hasOptions={draft.hasOptions}
-              onHasOptionsChange={(on) => {
-                setDraft((d) => ({
-                  ...d,
-                  hasOptions: on,
-                  // The single default row needs a real name once options are on.
-                  variants: on && d.variants.length === 1 && d.variants[0].name === DEFAULT_VARIANT_NAME
-                    ? [{ ...d.variants[0], name: '' }]
-                    : d.variants,
-                }));
-                setJustSaved(false);
-              }}
-              optionLabel={draft.optionLabel}
-              onOptionLabelChange={(v) => set('optionLabel', v)}
-              variants={draft.variants}
-              onChange={(v) => set('variants', v)}
+              value={draft.pricing}
+              onChange={(v) => set('pricing', v)}
+              photos={draft.photos.map((ph) => ({ id: ph.image.id, alt: ph.alt.trim() }))}
               showErrors={showErrors}
               disabled={saving}
             />

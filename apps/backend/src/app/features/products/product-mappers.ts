@@ -19,6 +19,8 @@ export interface StoredPhoto {
 export interface StoredVariant {
   id: string;
   name: string;
+  options: string[];
+  imageId: string | null;
   sku: string | null;
   price: number;
   compareAtPrice: number | null;
@@ -32,9 +34,12 @@ export const toPhoto = (p: StoredPhoto, urlsFor: UrlsFor): ProductPhoto => ({
   variants: urlsFor(p.variants),
 });
 
-export const toVariant = (v: StoredVariant): ProductVariant => ({
+/** `photoIds` = the product's media ids in display order, to point a variant at its photo. */
+export const toVariant = (v: StoredVariant, photoIds: (string | undefined)[] = []): ProductVariant => ({
   id: v.id,
   name: v.name,
+  options: v.options ?? [],
+  photoIndex: v.imageId && photoIds.includes(v.imageId) ? photoIds.indexOf(v.imageId) : undefined,
   sku: v.sku ?? undefined,
   price: Number(v.price),
   compareAtPrice: v.compareAtPrice == null ? undefined : Number(v.compareAtPrice),

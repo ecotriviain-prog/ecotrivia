@@ -2,7 +2,7 @@ import {
   COMMON_FIELDS, FREE_SHIPPING_THRESHOLD, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
 } from '@ecotrivia/shared-utility';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductCard, ProductGrid, QuantityInput, SectionHeading,
   StatusMessage,
@@ -24,6 +24,8 @@ const RELATED_SHOWN = 4;
 
 /** First option that can be bought, else the first one. */
 const firstChoice = (p: ProductDetail) => (p.variants.find((v) => v.stock > 0) ?? p.variants[0])?.id ?? '';
+/** ?variant=<id> opens that exact choice (shared links, back button). */
+const VARIANT_PARAM = 'variant';
 
 export function ProductDetailsPage() {
   const { slug = '' } = useParams();
@@ -50,7 +52,11 @@ function NotFound() {
 
 function ProductView({ product, related }: { product: ProductDetail; related: Product[] }) {
   const { addItem } = useCart();
-  const [variantId, setVariantId] = useState(() => firstChoice(product));
+  const [params, setParams] = useSearchParams();
+  const linked = params.get(VARIANT_PARAM);
+  const [variantId, setVariantId] = useState(() =>
+    linked && product.variants.some((v) => v.id === linked) ? linked : firstChoice(product),
+  );
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
@@ -64,7 +70,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const stock = variant?.stock ?? 0;
   const outOfStock = stock === 0;
   const max = Math.max(1, Math.min(stock, MAX_CART_ITEM_QUANTITY));
-  const hasOptions = product.variants.length > 1;
+  const hasOptions = product.options.length > 0 && product.variants.length > 1;
   const paragraphs = product.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const { facts, specs } = product.details;
   const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
@@ -73,6 +79,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const choose = (id: string) => {
     setVariantId(id);
     setNotice(undefined);
+    setParams((p) => { p.set(VARIANT_PARAM, id); return p; }, { replace: true, preventScrollReset: true });
     const next = product.variants.find((v) => v.id === id);
     if (next) setQuantity((q) => Math.max(1, Math.min(q, next.stock, MAX_CART_ITEM_QUANTITY)));
   };
@@ -103,7 +110,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
       </Crumbs>
 
       <Grid>
-        <Gallery photos={product.photos} name={product.name} />
+        <Gallery photos={product.photos} name={product.name} jumpTo={variant?.photoIndex} jumpKey={variant?.id} />
 
         <Info>
           <div>
@@ -132,12 +139,12 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           <Divider />
 
           {hasOptions && (
-            <VariantPicker label={product.optionLabel} variants={product.variants} value={variant?.id ?? ''} onChange={choose} />
+            <VariantPicker options={product.options} variants={product.variants} value={variant?.id ?? ''} onChange={choose} />
           )}
 
           <Stock $tone={outOfStock ? 'out' : stock <= 5 ? 'low' : 'ok'} aria-live="polite">
             <Icon name={outOfStock ? 'alert' : 'check'} size={18} />
-            {outOfStock ? (hasOptions ? 'This option is out of stock' : 'Out of stock') : stock <= 5 ? `Only ${stock} left` : 'In stock'}
+            {outOfStock ? (hasOptions ? 'This choice is out of stock' : 'Out of stock') : stock <= 5 ? `Only ${stock} left` : 'In stock'}
           </Stock>
 
           <BuyRow>

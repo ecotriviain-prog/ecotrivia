@@ -45,3 +45,40 @@ export const Choice = styled.label<{ $checked: boolean; $soldOut: boolean }>`
   &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
   &:focus-within { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
 `;
+
+/** A colour circle; a diagonal line marks one that can't be bought with the other choices. */
+export const Swatch = styled.label<{ $color: string; $checked: boolean; $unavailable: boolean }>`
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : 'transparent')};
+  padding: 3px;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: ${({ $color }) => $color};
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+    opacity: ${({ $unavailable }) => ($unavailable ? 0.45 : 1)};
+  }
+  &::after {
+    content: '';
+    display: ${({ $unavailable }) => ($unavailable ? 'block' : 'none')};
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: ${({ theme }) => theme.colors.textMuted};
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  &:hover { border-color: ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outline)}; }
+  &:focus-within { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+`;

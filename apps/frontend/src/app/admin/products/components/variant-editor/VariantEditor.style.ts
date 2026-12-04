@@ -69,3 +69,46 @@ export const LabelField = styled.label`
   width: 280px;
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
+
+/** "Fill in for …" bar above a long list of variants. */
+export const Bulk = styled.div`
+  display: grid;
+  grid-template-columns: 220px repeat(3, minmax(0, 130px)) auto;
+  align-items: end;
+  gap: ${({ theme }) => theme.space.xs};
+  margin: ${({ theme }) => theme.space.sm} 0;
+  padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme }) => theme.colors.surfaceContainer};
+
+  label { ${textStyle('labelMd')} display: grid; gap: 4px; color: ${({ theme }) => theme.colors.textSecondary}; }
+`;
+
+export const VariantName = styled.div`
+  ${textStyle('labelMd')}
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  color: ${({ theme }) => theme.colors.text};
+
+  /* Parts wrap as whole words: "Medium / Ceramic / ● White". */
+  > span { display: block; }
+  i { font-style: normal; margin: 0 4px; color: ${({ theme }) => theme.colors.textMuted}; }
+`;
+
+export const Dot = styled.span<{ $color: string }>`
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: ${({ $color }) => $color};
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+`;
+
+export const Section = styled.h3`
+  ${textStyle('titleSm')}
+  margin: ${({ theme }) => theme.space.md} 0 ${({ theme }) => theme.space.xs};
+  color: ${({ theme }) => theme.colors.text};
+`;

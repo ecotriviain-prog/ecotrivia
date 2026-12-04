@@ -1,210 +1,168 @@
 import { PRODUCT_LIMITS } from '@ecotrivia/shared-utility';
-import { Button, IconButton, Input, Switch } from '@/components';
+import { Fragment, useState } from 'react';
+import { Button, IconButton, Input, Select } from '@/components';
 import { Hint } from '../../../shared/AdminUi.style';
-import { LabelField, Money, RowTools, Rows, Sub, Top } from './VariantEditor.style';
+import { OptionsEditor } from '../options-editor';
+import { comboId, OptionDraft, PricingDraft, syncVariants, VariantDraft, variantLabel, variantProblems } from './pricing';
+import { Bulk, Dot, Money, RowTools, Rows, Section, Sub, VariantName } from './VariantEditor.style';
 
-/** A variant as the form edits it: numbers stay strings until saved, so boxes can be empty. */
-export interface VariantDraft {
-  /** React key; the saved id when there is one. */
-  key: string;
-  id?: string;
-  name: string;
-  sku: string;
-  price: string;
-  compareAtPrice: string;
-  stock: string;
-}
-
-export const newVariantDraft = (name = ''): VariantDraft => ({
-  key: crypto.randomUUID(),
-  name,
-  sku: '',
-  price: '',
-  compareAtPrice: '',
-  stock: '0',
-});
-
-/** Problems with one row, by field; empty when it can be saved. */
-export function variantProblems(v: VariantDraft, hasOptions: boolean): Partial<Record<keyof VariantDraft, string>> {
-  const out: Partial<Record<keyof VariantDraft, string>> = {};
-  const price = Number(v.price);
-  if (hasOptions && !v.name.trim()) out.name = 'Name it';
-  if (!v.price.trim() || !(price >= 1)) out.price = 'At least ₹1';
-  else if (!/^\d+(\.\d{1,2})?$/.test(v.price.trim())) out.price = 'Up to 2 decimals';
-  if (v.compareAtPrice.trim()) {
-    const was = Number(v.compareAtPrice);
-    if (!(was > price)) out.compareAtPrice = 'Must be higher than the price';
-  }
-  if (!/^\d+$/.test(v.stock.trim())) out.stock = 'Whole number';
-  if (v.sku.trim() && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(v.sku.trim())) out.sku = 'Letters, numbers . - _';
-  return out;
-}
+export * from './pricing';
 
 interface Props {
-  hasOptions: boolean;
-  onHasOptionsChange: (on: boolean) => void;
-  optionLabel: string;
-  onOptionLabelChange: (label: string) => void;
-  variants: VariantDraft[];
-  onChange: (variants: VariantDraft[]) => void;
+  value: PricingDraft;
+  onChange: (value: PricingDraft) => void;
+  /** The product's photos in order, for "show this photo" per variant. */
+  photos: { id: string; alt: string }[];
   showErrors?: boolean;
   disabled?: boolean;
 }
 
 /**
- * Prices and stock. A simple product has one row; turning on options (sizes, colours, pack sizes…)
- * gives each option its own name, price, stock and SKU.
+ * Options and prices. Without options there is one price row; with options (Size × Colour …)
+ * there is a row per combination, each with its own price, stock, SKU and photo.
  */
-export function VariantEditor({
-  hasOptions,
-  onHasOptionsChange,
-  optionLabel,
-  onOptionLabelChange,
-  variants,
-  onChange,
-  showErrors,
-  disabled,
-}: Props) {
-  const set = (index: number, patch: Partial<VariantDraft>) =>
-    onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...variants];
-    [next[index], next[index + delta]] = [next[index + delta], next[index]];
-    onChange(next);
+export function VariantEditor({ value, onChange, photos, showErrors, disabled }: Props) {
+  const { options, variants, excluded } = value;
+  const hasOptions = options.length > 0;
+  const [bulk, setBulk] = useState({ scope: '', price: '', compareAtPrice: '', stock: '' });
+
+  const setRow = (key: string, patch: Partial<VariantDraft>) =>
+    onChange({ ...value, variants: variants.map((v) => (v.key === key ? { ...v, ...patch } : v)) });
+
+  /** New options → new rows. Asks first when rows with a price would disappear. */
+  const changeOptions = (next: OptionDraft[]) => {
+    // Drop removed values from the "removed on purpose" list too.
+    const valueKeys = new Set(next.flatMap((o) => o.values.map((v) => v.key)));
+    const keptExcluded = excluded.filter((c) => c.split('|').every((k) => valueKeys.has(k)) && c.split('|').length === next.length);
+    const rows = syncVariants(next, variants, keptExcluded);
+    const kept = new Set(rows.map((r) => r.key));
+    const lost = variants.filter((v) => !kept.has(v.key) && (v.id || v.price.trim()));
+    if (lost.length && !window.confirm(`This removes ${lost.length} priced variant${lost.length === 1 ? '' : 's'} (e.g. “${variantLabel(value, lost[0])}”). Continue?`)) return;
+    onChange({ options: next, variants: rows, excluded: keptExcluded });
   };
 
-  const toggle = (on: boolean) => {
-    if (!on && variants.length > 1) {
-      const keep = variants[0].name || 'the first option';
-      if (!window.confirm(`Turn options off? Only “${keep}” is kept, with its price and stock; the other options are removed when you save.`)) return;
-      onChange([variants[0]]);
-    }
-    onHasOptionsChange(on);
+  const removeRow = (v: VariantDraft) =>
+    onChange({ ...value, variants: variants.filter((x) => x.key !== v.key), excluded: [...excluded, comboId(v.values)] });
+  const restore = () => onChange({ ...value, excluded: [], variants: syncVariants(options, variants, []) });
+
+  const scopes = options.flatMap((o, i) => o.values.map((v) => ({ id: `${i}:${v.key}`, label: `${o.name.trim() || `Option ${i + 1}`}: ${v.name.trim() || '…'}` })));
+  const applyBulk = () => {
+    const [i, key] = bulk.scope ? bulk.scope.split(':') : [];
+    const patch: Partial<VariantDraft> = {};
+    if (bulk.price.trim()) patch.price = bulk.price.trim();
+    if (bulk.compareAtPrice.trim()) patch.compareAtPrice = bulk.compareAtPrice.trim();
+    if (bulk.stock.trim()) patch.stock = bulk.stock.trim();
+    onChange({ ...value, variants: variants.map((v) => (!bulk.scope || v.values[Number(i)] === key ? { ...v, ...patch } : v)) });
   };
+
+  const tooMany = variants.length > PRODUCT_LIMITS.maxVariants;
 
   return (
     <div>
-      <Top>
-        <Switch
-          checked={hasOptions}
-          onChange={toggle}
-          disabled={disabled}
-          label="This product comes in options (sizes, colours, pack sizes…)"
-        />
-        {hasOptions && (
-          <LabelField>
-            <span>Options are <Hint>(shown above the choices)</Hint></span>
-            <Input
-              value={optionLabel}
-              onChange={(e) => onOptionLabelChange(e.target.value)}
-              placeholder="Pot size"
-              maxLength={PRODUCT_LIMITS.optionLabelMax}
-              disabled={disabled}
-            />
-          </LabelField>
-        )}
-      </Top>
+      <OptionsEditor options={options} onChange={changeOptions} showErrors={showErrors} disabled={disabled} />
+
+      {hasOptions && <Section>{variants.length} variant{variants.length === 1 ? '' : 's'}</Section>}
+      {tooMany && <Sub $tone="error">At most {PRODUCT_LIMITS.maxVariants} variants: remove some values or rows.</Sub>}
+
+      {variants.length > 1 && (
+        <Bulk>
+          <label>
+            Fill in for
+            <Select value={bulk.scope} onChange={(e) => setBulk({ ...bulk, scope: e.target.value })} disabled={disabled}>
+              <option value="">All variants</option>
+              {scopes.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </Select>
+          </label>
+          <label>Price<Money><Input inputMode="decimal" value={bulk.price} onChange={(e) => setBulk({ ...bulk, price: e.target.value })} disabled={disabled} /></Money></label>
+          <label>Original<Money><Input inputMode="decimal" value={bulk.compareAtPrice} onChange={(e) => setBulk({ ...bulk, compareAtPrice: e.target.value })} disabled={disabled} /></Money></label>
+          <label>Stock<Input inputMode="numeric" value={bulk.stock} onChange={(e) => setBulk({ ...bulk, stock: e.target.value })} disabled={disabled} /></label>
+          <Button type="button" variant="outlined" onClick={applyBulk} disabled={disabled || !(bulk.price.trim() || bulk.compareAtPrice.trim() || bulk.stock.trim())}>
+            Apply
+          </Button>
+        </Bulk>
+      )}
 
       <Rows>
         <thead>
           <tr>
-            {hasOptions && <th>Option</th>}
-            <th style={{ width: hasOptions ? '15%' : undefined }}>Price</th>
-            <th style={{ width: hasOptions ? '19%' : undefined }}>Original price <Hint>(optional)</Hint></th>
-            <th style={{ width: hasOptions ? '11%' : '15%' }}>Stock</th>
-            <th style={{ width: hasOptions ? '17%' : undefined }}>SKU <Hint>(optional)</Hint></th>
-            {hasOptions && <th aria-label="Order and remove" style={{ width: '104px' }} />}
+            {hasOptions && <th>Variant</th>}
+            <th style={{ width: hasOptions ? '14%' : undefined }}>Price</th>
+            <th style={{ width: hasOptions ? '14%' : undefined }}>{hasOptions ? 'Original' : <>Original price <Hint>(optional)</Hint></>}</th>
+            <th style={{ width: hasOptions ? '10%' : '15%' }}>Stock</th>
+            <th style={{ width: hasOptions ? '14%' : undefined }}>{hasOptions ? 'SKU' : <>SKU <Hint>(optional)</Hint></>}</th>
+            {hasOptions && <th style={{ width: '15%' }}>Photo</th>}
+            {hasOptions && <th aria-label="Remove" style={{ width: '40px' }} />}
           </tr>
         </thead>
         <tbody>
-          {variants.map((v, i) => {
-            const p = showErrors ? variantProblems(v, hasOptions) : {};
+          {variants.map((v) => {
+            const p = showErrors ? variantProblems(v) : {};
             const price = Number(v.price);
             const was = Number(v.compareAtPrice);
             const off = v.compareAtPrice && was > price && price > 0 ? Math.floor(((was - price) * 100) / was) : 0;
             const stock = Number(v.stock);
-            const label = v.name.trim() || `option ${i + 1}`;
+            const label = variantLabel(value, v);
+            const aria = (what: string) => (hasOptions ? `${what} of ${label}` : what);
             return (
               <tr key={v.key}>
                 {hasOptions && (
                   <td>
-                    <Input
-                      value={v.name}
-                      onChange={(e) => set(i, { name: e.target.value })}
-                      placeholder={['Small', 'Medium', 'Large'][i] ?? 'Option name'}
-                      maxLength={PRODUCT_LIMITS.variantNameMax}
-                      aria-label={`Option ${i + 1} name`}
-                      aria-invalid={!!p.name}
-                      disabled={disabled}
-                    />
-                    <Sub $tone="error">{p.name}</Sub>
+                    <VariantName>
+                      <span>
+                        {v.values.map((k, i) => {
+                          const ov = options[i]?.values.find((x) => x.key === k);
+                          return (
+                            <Fragment key={k}>
+                              {i > 0 && <i aria-hidden>/</i>}
+                              {options[i]?.swatches && ov && <Dot $color={ov.color} aria-hidden />}
+                              {ov?.name.trim() || '…'}
+                            </Fragment>
+                          );
+                        })}
+                      </span>
+                    </VariantName>
                   </td>
                 )}
                 <td>
                   <Money>
-                    <Input
-                      inputMode="decimal"
-                      value={v.price}
-                      onChange={(e) => set(i, { price: e.target.value })}
-                      placeholder="499"
-                      aria-label={hasOptions ? `Price of ${label}` : 'Price'}
-                      aria-invalid={!!p.price}
-                      disabled={disabled}
-                    />
+                    <Input inputMode="decimal" value={v.price} onChange={(e) => setRow(v.key, { price: e.target.value })} placeholder="499"
+                      aria-label={aria('Price')} aria-invalid={!!p.price} disabled={disabled} />
                   </Money>
                   <Sub $tone="error">{p.price}</Sub>
                 </td>
                 <td>
                   <Money>
-                    <Input
-                      inputMode="decimal"
-                      value={v.compareAtPrice}
-                      onChange={(e) => set(i, { compareAtPrice: e.target.value })}
-                      placeholder="—"
-                      aria-label={hasOptions ? `Original price of ${label}` : 'Original price'}
-                      aria-invalid={!!p.compareAtPrice}
-                      disabled={disabled}
-                    />
+                    <Input inputMode="decimal" value={v.compareAtPrice} onChange={(e) => setRow(v.key, { compareAtPrice: e.target.value })} placeholder="—"
+                      aria-label={aria('Original price')} aria-invalid={!!p.compareAtPrice} disabled={disabled} />
                   </Money>
                   <Sub $tone={p.compareAtPrice ? 'error' : 'ok'}>{p.compareAtPrice ?? (off ? `Shows “${off}% off”` : '')}</Sub>
                 </td>
                 <td>
-                  <Input
-                    inputMode="numeric"
-                    value={v.stock}
-                    onChange={(e) => set(i, { stock: e.target.value })}
-                    aria-label={hasOptions ? `Stock of ${label}` : 'Stock'}
-                    aria-invalid={!!p.stock}
-                    disabled={disabled}
-                  />
+                  <Input inputMode="numeric" value={v.stock} onChange={(e) => setRow(v.key, { stock: e.target.value })}
+                    aria-label={aria('Stock')} aria-invalid={!!p.stock} disabled={disabled} />
                   <Sub $tone={p.stock ? 'error' : stock === 0 ? 'error' : stock <= PRODUCT_LIMITS.lowStock ? 'warn' : 'ok'}>
                     {p.stock ?? (v.stock.trim() === '' ? '' : stock === 0 ? 'Out of stock' : stock <= PRODUCT_LIMITS.lowStock ? 'Low stock' : '')}
                   </Sub>
                 </td>
                 <td>
-                  <Input
-                    value={v.sku}
-                    onChange={(e) => set(i, { sku: e.target.value })}
-                    placeholder="SNK-PLT-S"
-                    maxLength={48}
-                    aria-label={hasOptions ? `SKU of ${label}` : 'SKU'}
-                    aria-invalid={!!p.sku}
-                    disabled={disabled}
-                  />
+                  <Input value={v.sku} onChange={(e) => setRow(v.key, { sku: e.target.value })} placeholder="SNK-PLT-S" maxLength={48}
+                    aria-label={aria('SKU')} aria-invalid={!!p.sku} disabled={disabled} />
                   <Sub $tone="error">{p.sku}</Sub>
                 </td>
                 {hasOptions && (
                   <td>
+                    <Select value={photos.some((ph) => ph.id === v.imageId) ? v.imageId : ''} onChange={(e) => setRow(v.key, { imageId: e.target.value })}
+                      aria-label={aria('Photo')} disabled={disabled || !photos.length}>
+                      <option value="">{photos.length ? 'Main' : 'No photos'}</option>
+                      {photos.map((ph, n) => <option key={ph.id} value={ph.id} title={ph.alt}>Photo {n + 1}</option>)}
+                    </Select>
+                  </td>
+                )}
+                {hasOptions && (
+                  <td>
                     <RowTools>
-                      <IconButton icon="chevronUp" size="sm" aria-label={`Move ${label} up`} disabled={disabled || i === 0} onClick={() => move(i, -1)} />
-                      <IconButton icon="chevronDown" size="sm" aria-label={`Move ${label} down`} disabled={disabled || i === variants.length - 1} onClick={() => move(i, 1)} />
-                      <IconButton
-                        icon="trash"
-                        size="sm"
-                        aria-label={`Remove ${label}`}
-                        disabled={disabled || variants.length === 1}
-                        onClick={() => onChange(variants.filter((_, j) => j !== i))}
-                      />
+                      <IconButton icon="trash" size="sm" aria-label={`Don't sell ${label}`} title="Not sold in this combination"
+                        disabled={disabled || variants.length === 1} onClick={() => removeRow(v)} />
                     </RowTools>
                   </td>
                 )}
@@ -214,16 +172,9 @@ export function VariantEditor({
         </tbody>
       </Rows>
 
-      {hasOptions && variants.length < PRODUCT_LIMITS.maxVariants && (
-        <Button
-          type="button"
-          variant="outlined"
-          size="sm"
-          startIcon="plus"
-          disabled={disabled}
-          onClick={() => onChange([...variants, newVariantDraft()])}
-        >
-          Add option
+      {excluded.length > 0 && (
+        <Button type="button" variant="ghost" size="sm" startIcon="plus" onClick={restore} disabled={disabled}>
+          Add back {excluded.length} removed combination{excluded.length === 1 ? '' : 's'}
         </Button>
       )}
     </div>

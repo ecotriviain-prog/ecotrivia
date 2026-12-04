@@ -7,6 +7,7 @@ import {
   ProductAttributes,
   ProductDetail,
   ProductFaq,
+  ProductOption,
   ProductHighlight,
   ProductSort,
 } from '@ecotrivia/shared-utility';
@@ -89,14 +90,16 @@ export class ProductsService {
       this.categories.trail(row.categoryId),
     ]);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
+    const images = details.images as unknown as StoredPhoto[];
+    const photoIds = images.map((p) => p.mediaId);
     return {
       ...this.card(row),
       type: details.type,
       tagline: details.tagline ?? undefined,
       description: details.description,
-      optionLabel: details.optionLabel ?? undefined,
-      variants: (details.variants as unknown as StoredVariant[]).map(toVariant),
-      photos: (details.images as unknown as StoredPhoto[]).map((p) => toPhoto(p, urlsFor)),
+      options: details.options as unknown as ProductOption[],
+      variants: (details.variants as unknown as StoredVariant[]).map((v) => toVariant(v, photoIds)),
+      photos: images.map((p) => toPhoto(p, urlsFor)),
       details: presentProduct(
         details.type,
         details.attributes as unknown as ProductAttributes,

@@ -3,6 +3,10 @@ import {
   AdminProduct,
   AdminProductRow,
   cleanAttributes,
+  DEFAULT_VARIANT_NAME,
+  optionProblems,
+  ProductOption,
+  variantNameOf,
   DEFAULT_PAGE_SIZE,
   PRODUCT_TYPE_SPECS,
   ProductAttributes,
@@ -99,14 +103,14 @@ export class AdminProductsService {
 
   async create(dto: SaveProductDto): Promise<AdminProduct> {
     if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
-    const attributes = await this.check(dto);
+    const { attributes, options, variants } = await this.check(dto);
     const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
     const { id } = await this.write(() =>
       this.prisma.product.create({
         data: {
-          ...scalars(dto, attributes),
+          ...scalars(dto, attributes, options),
           slug,
-          variants: { create: dto.variants.map((v, i) => variantData(v, i)) },
+          variants: { create: variants.map((v, i) => variantData(v, i)) },
           images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
           highlights: { create: dto.highlights.map((h, position) => ({ ...h, position })) },
         },
@@ -120,18 +124,19 @@ export class AdminProductsService {
     const own = new Set(current.variants.map((v) => v.id));
     const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
     if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
-    const attributes = await this.check(dto);
+    const { attributes, options, variants } = await this.check(dto);
     const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
 
     const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
     await this.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await tx.product.update({ where: { id }, data: { ...scalars(dto, attributes), slug } });
+        await tx.product.update({ where: { id }, data: { ...scalars(dto, attributes, options), slug } });
         // Removed options (cart lines using them go too; past orders keep their snapshot).
         await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: [...keep] } } });
-        // Clear kept SKUs first so two options can swap SKUs in one save.
+        // Clear kept SKUs and choices first so two variants can swap them in one save.
         await tx.productVariant.updateMany({ where: { productId: id }, data: { sku: null } });
-        for (const [i, v] of dto.variants.entries()) {
+        await tx.$executeRaw`UPDATE "ingestdb"."product_variants" SET "option_values" = ARRAY["id"::text] WHERE "product_id" = ${id}::uuid`;
+        for (const [i, v] of variants.entries()) {
           if (v.id) await tx.productVariant.update({ where: { id: v.id }, data: variantData(v, i) });
           else await tx.productVariant.create({ data: { ...variantData(v, i), productId: id } });
         }
@@ -176,8 +181,8 @@ export class AdminProductsService {
     return row;
   }
 
-  /** Checks that need the database or look across fields; returns the tidied type details. */
-  private async check(dto: SaveProductDto): Promise<ProductAttributes> {
+  /** Checks that need the database or look across fields; returns tidied details, options and variants. */
+  private async check(dto: SaveProductDto) {
     if (dto.status === 'ACTIVE') assertSellable(dto.photos.length, dto.variants.length);
 
     // The category decides the type (when it has one), and the type decides the details.
@@ -191,11 +196,25 @@ export class AdminProductsService {
     const problems = Object.values(errors);
     if (problems.length) throw new BadRequestException(problems.join('. '));
 
-    const names = dto.variants.map((v) => v.name.toLowerCase());
-    if (new Set(names).size !== names.length) throw new BadRequestException('Two options have the same name');
+    // Options: tidy, check, then store each variant's values in the option's own spelling.
+    const options: ProductOption[] = dto.options.map((o) => ({
+      name: o.name.trim(),
+      swatches: o.swatches,
+      values: o.values.map((v) => ({ name: v.name.trim(), ...(o.swatches && v.color && { color: v.color.toLowerCase() }) })),
+    }));
+    if (!options.length && dto.variants.length > 1) throw new BadRequestException('Add an option (e.g. Size) to sell more than one variant');
+    const optionError = optionProblems(options, dto.variants.map((v) => v.options))[0];
+    if (optionError) throw new BadRequestException(optionError);
+    const photoIds = new Set(dto.photos.map((p) => p.imageId));
+    const variants = dto.variants.map((v) => {
+      const values = v.options.map((val, i) => options[i].values.find((ov) => ov.name.toLowerCase() === val.toLowerCase())!.name);
+      if (v.imageId && !photoIds.has(v.imageId)) throw new BadRequestException(`“${variantNameOf(values)}”: its photo must be one of this product's photos`);
+      return { ...v, options: values, name: variantNameOf(values, DEFAULT_VARIANT_NAME) };
+    });
+
     const skus = dto.variants.flatMap((v) => (v.sku ? [v.sku.toLowerCase()] : []));
-    if (new Set(skus).size !== skus.length) throw new BadRequestException('Two options have the same SKU');
-    for (const v of dto.variants) {
+    if (new Set(skus).size !== skus.length) throw new BadRequestException('Two variants have the same SKU');
+    for (const v of variants) {
       if (v.compareAtPrice != null && v.compareAtPrice <= v.price) {
         throw new BadRequestException(`"${v.name}": the original price must be higher than the selling price`);
       }
@@ -210,7 +229,7 @@ export class AdminProductsService {
       const found = await this.prisma.mediaAsset.count({ where: { id: { in: ids }, kind: 'product' } });
       if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
     }
-    return attributes;
+    return { attributes, options, variants };
   }
 
   /** Runs a write, turning a duplicate SKU / slug into a clear message. */
@@ -273,10 +292,12 @@ export class AdminProductsService {
       status: row.status,
       badge: row.badge ?? undefined,
       categoryId: row.categoryId,
-      optionLabel: row.optionLabel ?? undefined,
+      options: row.options as unknown as ProductOption[],
       variants: row.variants.map((v) => ({
         id: v.id,
         name: v.name,
+        options: v.optionValues,
+        imageId: v.imageId ?? undefined,
         sku: v.sku ?? undefined,
         price: v.price.toNumber(),
         compareAtPrice: toNumber(v.compareAtPrice),
@@ -300,7 +321,7 @@ const assertSellable = (photos: number, variants: number) => {
   if (!variants) throw new BadRequestException('Add a price before putting the product on the store');
 };
 
-const scalars = (dto: SaveProductDto, attributes: ProductAttributes) => ({
+const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: ProductOption[]) => ({
   name: dto.name,
   type: dto.type,
   tagline: dto.tagline,
@@ -310,13 +331,15 @@ const scalars = (dto: SaveProductDto, attributes: ProductAttributes) => ({
   status: dto.status,
   badge: dto.badge,
   categoryId: dto.categoryId,
-  optionLabel: dto.optionLabel,
+  options: options as unknown as Prisma.InputJsonValue,
   tags: dto.tags,
   isFeatured: dto.isFeatured,
 });
 
-const variantData = (v: SaveProductDto['variants'][number], sortOrder: number) => ({
+const variantData = (v: SaveProductDto['variants'][number] & { name: string }, sortOrder: number) => ({
   name: v.name,
+  optionValues: v.options,
+  imageId: v.imageId ?? null,
   sku: v.sku || null,
   price: v.price,
   compareAtPrice: v.compareAtPrice ?? null,

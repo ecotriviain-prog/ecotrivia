@@ -18,8 +18,8 @@ const input = (over: Partial<SaveProductDto> = {}): SaveProductDto => ({
   status: 'DRAFT',
   badge: null,
   categoryId: '22222222-2222-4222-8222-222222222222',
-  optionLabel: null,
-  variants: [{ name: 'Default', price: 299, stock: 10 }],
+  options: [],
+  variants: [{ options: [], price: 299, stock: 10 }],
   photos: [],
   highlights: [],
   tags: [],
@@ -50,13 +50,38 @@ describe('AdminProductsService rules', () => {
   });
 
   it('refuses an original price that is not higher than the price', async () => {
-    const dto = input({ variants: [{ name: 'Default', price: 299, compareAtPrice: 299, stock: 1 }] });
+    const dto = input({ variants: [{ options: [], price: 299, compareAtPrice: 299, stock: 1 }] });
     await expect(service.create(dto)).rejects.toThrow(BadRequestException);
   });
 
-  it('refuses two options with the same name', async () => {
-    const dto = input({ variants: [{ name: 'Small', price: 1, stock: 1 }, { name: 'small', price: 2, stock: 1 }] });
-    await expect(service.create(dto)).rejects.toThrow('same name');
+  describe('options', () => {
+    const size = { name: 'Size', swatches: false, values: [{ name: 'Small' }, { name: 'Large' }] };
+    const colour = { name: 'Colour', swatches: true, values: [{ name: 'White', color: '#FFFFFF' }, { name: 'Black', color: '#000000' }] };
+    const v = (...options: string[]) => ({ options, price: 299, stock: 1 });
+
+    it('names variants from their values, in the option spelling, and lower-cases colours', async () => {
+      await service.create(input({ options: [size, colour], variants: [v('small', 'WHITE'), v('Large', 'Black')] })).catch(() => undefined); // the mock returns no row
+      const data = prisma.product.create.mock.calls[0][0].data;
+      expect(data.variants.create.map((x: { name: string; optionValues: string[] }) => [x.name, x.optionValues])).toEqual([
+        ['Small / White', ['Small', 'White']],
+        ['Large / Black', ['Large', 'Black']],
+      ]);
+      expect(data.options[1].values[0].color).toBe('#ffffff');
+    });
+
+    it('refuses repeated choices, unknown values and missing swatch colours', async () => {
+      await expect(service.create(input({ options: [size], variants: [v('Small'), v('small')] }))).rejects.toThrow('same choices');
+      await expect(service.create(input({ options: [size], variants: [v('Medium')] }))).rejects.toThrow('not a value of Size');
+      await expect(service.create(input({ options: [size, colour], variants: [v('Small')] }))).rejects.toThrow('one value for each option');
+      const noColour = { ...colour, values: [{ name: 'White' }] };
+      await expect(service.create(input({ options: [noColour], variants: [v('White')] }))).rejects.toThrow('pick a colour');
+      await expect(service.create(input({ variants: [v(), v()] }))).rejects.toThrow('Add an option');
+    });
+
+    it("refuses a variant photo that is not one of the product's photos", async () => {
+      const dto = input({ options: [size], variants: [{ ...v('Small'), imageId: IMG }] });
+      await expect(service.create(dto)).rejects.toThrow("one of this product's photos");
+    });
   });
 
   it('refuses photos that are not product photos', async () => {

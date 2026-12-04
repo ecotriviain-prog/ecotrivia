@@ -7,10 +7,13 @@ interface Props {
   photos: ProductPhoto[];
   /** Product name, for labels. */
   name: string;
+  /** Show this photo whenever `jumpKey` changes (e.g. the chosen variant's photo). */
+  jumpTo?: number;
+  jumpKey?: string;
 }
 
 /** Big square photo. Swipe on phones (with dots); thumbnails below on larger screens. */
-export function Gallery({ photos, name }: Props) {
+export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
 
@@ -33,6 +36,17 @@ export function Gallery({ photos, name }: Props) {
     track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
     setCurrent(i);
   };
+
+  // A newly chosen variant brings its own photo to the front.
+  const first = useRef(true);
+  useEffect(() => {
+    const track = trackRef.current;
+    if (jumpTo === undefined || !track || jumpTo >= photos.length) return;
+    track.scrollTo({ left: jumpTo * track.clientWidth, behavior: first.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setCurrent(jumpTo);
+    first.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpKey]);
 
   if (!photos.length) {
     return (

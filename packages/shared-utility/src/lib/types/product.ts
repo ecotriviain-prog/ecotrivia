@@ -1,4 +1,5 @@
 import type { MediaAsset, MediaVariant } from './media';
+import type { ProductOption } from './product-options';
 import type { LabelValue, ProductAttributes, ProductFaq, ProductPresentation, ProductType } from './product-type';
 
 /** newest = recently added first; price sorts use each product's lowest variant price. */
@@ -17,9 +18,8 @@ export const PRODUCT_BADGE_LABEL: Record<ProductBadge, string> = {
 export const PRODUCT_LIMITS = {
   nameMax: 120,
   descriptionMax: 5000,
-  optionLabelMax: 40,
-  variantNameMax: 60,
-  maxVariants: 20,
+  /** Size × Planter × Colour can reach 3 × 6 × 3 = 54. */
+  maxVariants: 60,
   maxImages: 8,
   altMin: 3,
   altMax: 160,
@@ -71,7 +71,14 @@ export interface Product {
 
 export interface ProductVariant {
   id: string;
+  /** Chosen values joined: "Small / Ceramic / White" ("Default" without options). */
   name: string;
+  /** One value per product option, in option order ([] without options). */
+  options: string[];
+  /** Store: index into the product's photos to show for this variant. */
+  photoIndex?: number;
+  /** Admin: the photo (media id) shown for this variant. */
+  imageId?: string;
   sku?: string;
   price: number;
   compareAtPrice?: number;
@@ -86,8 +93,8 @@ export interface ProductDetail extends Product {
   /** One line under the name, e.g. "Golden leaves, easy care". */
   tagline?: string;
   description: string;
-  /** What the variants differ by, e.g. "Pot size". */
-  optionLabel?: string;
+  /** What the variants differ by, e.g. Size × Colour ([] = a single variant). */
+  options: ProductOption[];
   variants: ProductVariant[];
   /** All photos, main first. */
   photos: ProductPhoto[];
@@ -161,7 +168,7 @@ export interface AdminProduct {
   status: ProductStatus;
   badge?: ProductBadge;
   categoryId: string;
-  optionLabel?: string;
+  options: ProductOption[];
   variants: ProductVariant[];
   photos: AdminProductPhoto[];
   /** Free extra rows for the specifications table. */
@@ -179,7 +186,10 @@ export interface AdminProduct {
 export interface ProductVariantInput {
   /** Set to keep (and update) an existing variant; leave out to add one. */
   id?: string;
-  name: string;
+  /** One value per product option, in option order. The name is made from these. */
+  options: string[];
+  /** One of the product's photos (media id) to show when this variant is chosen. */
+  imageId?: string | null;
   sku?: string | null;
   price: number;
   compareAtPrice?: number | null;
@@ -198,7 +208,7 @@ export interface ProductInput {
   status: ProductStatus;
   badge: ProductBadge | null;
   categoryId: string;
-  optionLabel: string | null;
+  options: ProductOption[];
   variants: ProductVariantInput[];
   /** In display order; the first is the main photo. */
   photos: { imageId: string; alt: string }[];

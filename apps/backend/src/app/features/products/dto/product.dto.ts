@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  IsHexColor,
   Max,
   MaxLength,
   Min,
@@ -23,6 +24,9 @@ import {
   AdminProductQuery,
   PRODUCT_FAQ_MAX,
   PRODUCT_LIMITS as L,
+  PRODUCT_OPTION_LIMITS as OL,
+  ProductOption,
+  ProductOptionValue,
   PRODUCT_TAGLINE_MAX_LENGTH,
   PRODUCT_TYPES,
   ProductAttributes,
@@ -42,11 +46,28 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
 
+export class ProductOptionValueDto implements ProductOptionValue {
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(OL.valueMax) name: string;
+  @IsOptional() @IsHexColor() color?: string;
+}
+
+export class ProductOptionDto implements ProductOption {
+  @Transform(trim) @IsString() @MinLength(1, { message: 'Give every option a name' }) @MaxLength(OL.nameMax) name: string;
+  @IsBoolean() swatches: boolean;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(OL.maxValues) @ValidateNested({ each: true }) @Type(() => ProductOptionValueDto)
+  values: ProductOptionValueDto[];
+}
+
 export class ProductVariantDto implements ProductVariantInput {
   @IsOptional() @IsUUID('4') id?: string;
 
-  @Transform(trim) @IsString() @MinLength(1, { message: 'Give every option a name' }) @MaxLength(L.variantNameMax)
-  name: string;
+  /** One value per option; checked against the options in the service. */
+  @IsArray() @ArrayMaxSize(OL.maxOptions)
+  @Transform(({ value }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value))
+  @IsString({ each: true }) @MaxLength(OL.valueMax, { each: true })
+  options: string[];
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID('4') imageId?: string | null;
 
   @IsOptional()
   @Transform(emptyToNull)
@@ -114,8 +135,8 @@ export class SaveProductDto implements ProductInput {
 
   @IsUUID('4') categoryId: string;
 
-  @Transform(emptyToNull) @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(L.optionLabelMax)
-  optionLabel: string | null;
+  @IsArray() @ArrayMaxSize(OL.maxOptions) @ValidateNested({ each: true }) @Type(() => ProductOptionDto)
+  options: ProductOptionDto[];
 
   @IsArray()
   @ArrayMinSize(1, { message: 'Add at least one price' })
