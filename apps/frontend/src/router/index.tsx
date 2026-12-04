@@ -6,6 +6,8 @@ import {
   CategoriesAdminPage,
   HeroSlidesAdminPage,
   MenuAdminPage,
+  OrderDetailPage,
+  OrdersAdminPage,
   ProductEditPage,
   ProductsAdminPage,
 } from '@/app/admin';
@@ -56,7 +58,9 @@ export const router = createBrowserRouter([
     ),
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Navigate to="announcements" replace /> },
+      { index: true, element: <Navigate to="orders" replace /> },
+      { path: 'orders', element: <OrdersAdminPage /> },
+      { path: 'orders/:id', element: <OrderDetailPage /> },
       { path: 'announcements', element: <AnnouncementsAdminPage /> },
       { path: 'menu', element: <MenuAdminPage /> },
       { path: 'categories', element: <CategoriesAdminPage /> },

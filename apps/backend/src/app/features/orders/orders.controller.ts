@@ -1,8 +1,6 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard, OptionalAuthGuard } from '../../common/guards/auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrdersService } from './orders.service';
@@ -21,13 +19,6 @@ export class OrdersController {
   @UseGuards(AuthGuard)
   findMine(@CurrentUser() user: AuthUser) {
     return this.orders.findMine(user.sub);
-  }
-
-  @Get()
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  findAll() {
-    return this.orders.findAll();
   }
 
   @Get(':id')

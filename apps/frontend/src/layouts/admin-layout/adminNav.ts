@@ -14,6 +14,12 @@ export interface AdminNavItem {
  */
 export const ADMIN_NAV: AdminNavItem[] = [
   {
+    label: 'Orders',
+    description: 'New orders, shipping and cancellations',
+    icon: 'truck',
+    to: PATHS.adminOrders,
+  },
+  {
     label: 'Products',
     description: 'Photos, prices, options and stock',
     icon: 'box',

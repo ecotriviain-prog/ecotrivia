@@ -10,8 +10,8 @@ import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
-const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
-type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
+export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
+export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
 
 @Injectable()
 export class OrdersService {
@@ -60,6 +60,7 @@ export class OrdersService {
           total: cart.total,
           // TODO: integrate a payment gateway (e.g. Razorpay/Stripe) and set PAID on webhook.
           status: 'PENDING',
+          events: { create: { status: 'PENDING' } },
           items: {
             create: cart.items.map((i, index) => ({
               lineNo: index + 1,
@@ -92,11 +93,6 @@ export class OrdersService {
     return rows.map((r) => this.toOrder(r));
   }
 
-  async findAll(): Promise<Order[]> {
-    const rows = await this.prisma.order.findMany({ include: WITH_ITEMS, orderBy: { createdAt: 'desc' } });
-    return rows.map((r) => this.toOrder(r));
-  }
-
   async findOne(id: string, user?: AuthUser): Promise<Order> {
     const row = await this.prisma.order.findUnique({ where: { id }, include: WITH_ITEMS });
     if (!row) throw new NotFoundException('Order not found');
@@ -106,7 +102,8 @@ export class OrdersService {
     return this.toOrder(row);
   }
 
-  private toOrder = (row: OrderRow): Order => ({
+  /** A stored order as the API returns it (also used by the admin orders service). */
+  toOrder = (row: OrderRow): Order => ({
   id: row.id,
   userId: row.userId ?? undefined,
   email: row.email,
@@ -127,6 +124,8 @@ export class OrdersService {
   shipping: toNumber(row.shipping) ?? 0,
   total: toNumber(row.total) ?? 0,
   status: row.status,
+  courier: row.courier ?? undefined,
+  trackingNumber: row.trackingNumber ?? undefined,
   createdAt: row.createdAt.toISOString(),
   });
 }

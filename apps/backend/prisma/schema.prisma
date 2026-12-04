@@ -278,11 +278,17 @@ model Order {
   subtotal        Decimal       @db.Decimal(10, 2)
   shipping        Decimal       @db.Decimal(10, 2)
   total           Decimal       @db.Decimal(10, 2)
+  /// Set when shipped; shown to the shopper.
+  courier         String?
+  trackingNumber  String?       @map("tracking_number")
+  /// Private note for the team.
+  adminNote       String?       @map("admin_note")
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  items OrderItem[]
+  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items  OrderItem[]
+  events OrderEvent[]
 
   @@index([userId])
   @@index([createdAt])
@@ -504,6 +510,9 @@ view OrderSummary {
   shipCity      String?       @map("ship_city")
   shipState     String?       @map("ship_state")
   createdAt     DateTime      @map("created_at") @db.Timestamptz(3)
+  /// Name and phone on the delivery address (guests have no account name).
+  shipName      String?       @map("ship_name")
+  phone         String?
 
   @@map("order_summary")
   @@schema("semantic")
@@ -621,5 +630,22 @@ model BundleItem {
   @@index([productId])
   @@index([variantId])
   @@map("bundle_items")
+  @@schema("ingestdb")
+}
+
+/// An order's history: placed, paid, shipped… with who did it and an optional note.
+model OrderEvent {
+  id        String      @id @default(uuid()) @db.Uuid
+  orderId   String      @map("order_id")
+  status    OrderStatus
+  note      String?
+  /// Admin email; null when the shopper placed the order.
+  actor     String?
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
   @@schema("ingestdb")
 }

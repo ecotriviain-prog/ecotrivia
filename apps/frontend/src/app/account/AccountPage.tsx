@@ -1,4 +1,4 @@
-import type { OrderStatus } from '@ecotrivia/shared-utility';
+import { ORDER_STATUS_LABEL, type OrderStatus } from '@ecotrivia/shared-utility';
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { useNavigate } from 'react-router-dom';
 import { Badge, BadgeTone, Button, Container, Heading, Loader, StatusMessage, Text } from '@/components';
@@ -54,10 +54,11 @@ export function AccountPage() {
                 <OrderId>
                   <strong>{o.id}</strong>
                   <span>{new Date(o.createdAt).toLocaleDateString()}</span>
+                  {o.trackingNumber && <span>Shipped with {[o.courier, o.trackingNumber].filter(Boolean).join(' · ')}</span>}
                 </OrderId>
                 <Meta>{o.items.reduce((n, i) => n + i.quantity, 0)} items</Meta>
                 <Total>{formatPrice(o.total)}</Total>
-                <Badge $tone={STATUS_TONE[o.status]}>{o.status}</Badge>
+                <Badge $tone={STATUS_TONE[o.status]}>{o.status === 'PENDING' ? 'Placed' : ORDER_STATUS_LABEL[o.status]}</Badge>
               </OrderRow>
             ))}
           </OrderList>

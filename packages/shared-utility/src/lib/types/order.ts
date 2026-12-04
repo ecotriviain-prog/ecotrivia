@@ -26,5 +26,88 @@ export interface Order {
   shipping: number;
   total: number;
   status: OrderStatus;
+  /** Set when the order ships. */
+  courier?: string;
+  trackingNumber?: string;
   createdAt: string;
+}
+
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: 'New',
+  PAID: 'Paid',
+  SHIPPED: 'Shipped',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+};
+
+/**
+ * Where an order can go next. Cash-on-delivery orders can ship before they are paid;
+ * Delivered and Cancelled are final. Cancelling puts the stock back.
+ */
+export const ORDER_NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ['PAID', 'SHIPPED', 'CANCELLED'],
+  PAID: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+export const ORDER_LIMITS = { noteMax: 1000, courierMax: 60, trackingMax: 60 } as const;
+
+// ───────────────────────────── admin ─────────────────────────────
+
+/** A row in /admin/orders. */
+export interface AdminOrderRow {
+  id: string;
+  createdAt: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  customerName: string;
+  email: string;
+  phone: string;
+  city: string;
+  itemCount: number;
+  total: number;
+}
+
+/** The admin list, plus how many orders are in each status (ignoring the status filter). */
+export interface AdminOrderList {
+  items: AdminOrderRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<OrderStatus, number>;
+}
+
+export interface AdminOrderQuery {
+  /** Order id, customer name, email or phone. */
+  search?: string;
+  status?: OrderStatus;
+  page?: number;
+  pageSize?: number;
+}
+
+/** One step in an order's history. */
+export interface OrderEvent {
+  status: OrderStatus;
+  note?: string;
+  /** Admin email; undefined for the shopper placing the order. */
+  by?: string;
+  at: string;
+}
+
+export interface AdminOrder extends Order {
+  /** Private note for the team; never shown to the shopper. */
+  adminNote?: string;
+  events: OrderEvent[];
+  /** Signed-in shopper's account, when there is one. */
+  hasAccount: boolean;
+}
+
+export interface OrderStatusInput {
+  status: OrderStatus;
+  /** Shown in the order history. */
+  note?: string;
+  courier?: string;
+  trackingNumber?: string;
 }
