@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CustomerAuthModal } from '@/app/auth';
-import { AnnouncementBar, Footer, Header } from '@/components';
+import { AnnouncementBar, Footer, Header, WhatsAppButton } from '@/components';
 import { Main, Shell } from './MainLayout.style';
 
 export function MainLayout() {
@@ -18,6 +18,7 @@ export function MainLayout() {
         <Outlet />
       </Main>
       <Footer />
+      <WhatsAppButton />
       <CustomerAuthModal />
     </Shell>
   );

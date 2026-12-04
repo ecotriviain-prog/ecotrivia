@@ -100,7 +100,12 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   // Keep the page's last lines (footer) clear of the bar while it shows.
   useEffect(() => {
     document.body.style.paddingBottom = barShown ? `${STICKY_BAR_SPACE}px` : '';
-    return () => { document.body.style.paddingBottom = ''; };
+    // The floating WhatsApp button reads this to sit above the bar.
+    document.documentElement.style.setProperty('--sticky-bar-space', barShown ? `${STICKY_BAR_SPACE}px` : '0px');
+    return () => {
+      document.body.style.paddingBottom = '';
+      document.documentElement.style.removeProperty('--sticky-bar-space');
+    };
   }, [barShown]);
 
   useEffect(() => {
