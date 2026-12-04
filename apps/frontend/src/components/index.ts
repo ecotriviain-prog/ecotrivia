@@ -25,6 +25,7 @@ export * from './quantity-input';
 export * from './product-image';
 export * from './product-card';
 export * from './product-grid';
+export * from './size-guide-table';
 // Chrome
 export * from './announcement-bar';
 export * from './brand-logo';

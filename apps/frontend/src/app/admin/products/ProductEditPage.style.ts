@@ -123,3 +123,12 @@ export const Problems = styled.div`
 
   ul { margin: 4px 0 0; padding-left: 18px; }
 `;
+
+/** Size guide select with its "Manage" link beside it. */
+export const SizeGuidePick = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 320px) auto;
+  gap: ${({ theme }) => theme.space.sm};
+  align-items: center;
+  justify-content: start;
+`;

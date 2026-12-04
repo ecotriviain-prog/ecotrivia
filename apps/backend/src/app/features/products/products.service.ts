@@ -17,6 +17,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
+import { SizeGuidesService } from '../size-guides/size-guides.service';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { StoredPhoto, StoredVariant, toPhoto, toProduct, toVariant } from './product-mappers';
 
@@ -40,6 +41,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly categories: CategoriesService,
     private readonly media: MediaService,
+    private readonly sizeGuides: SizeGuidesService,
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
@@ -87,10 +89,11 @@ export class ProductsService {
 
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
-    const [details, breadcrumbs, bundle] = await Promise.all([
+    const [details, breadcrumbs, bundle, sizeGuide] = await Promise.all([
       this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
       this.categories.trail(row.categoryId),
       this.bundleItems(row.id),
+      this.sizeGuides.forProduct(row.id),
     ]);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     const images = details.images as unknown as StoredPhoto[];
@@ -112,6 +115,7 @@ export class ProductsService {
       bundleItems: bundle.items,
       bundleWorth: bundle.worth,
       breadcrumbs,
+      ...(sizeGuide && { sizeGuide }),
     };
   }
 

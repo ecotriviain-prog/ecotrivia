@@ -10,6 +10,7 @@ import { CartModule } from './features/cart/cart.module';
 import { CategoriesModule } from './features/categories/categories.module';
 import { CouponsModule } from './features/coupons/coupons.module';
 import { SettingsModule } from './features/settings/settings.module';
+import { SizeGuidesModule } from './features/size-guides/size-guides.module';
 import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
 import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
@@ -34,6 +35,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     OrdersModule,
     CouponsModule,
     SettingsModule,
+    SizeGuidesModule,
     AnnouncementsModule,
     MenuModule,
     MediaModule,

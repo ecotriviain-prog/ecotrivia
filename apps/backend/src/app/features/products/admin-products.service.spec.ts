@@ -42,7 +42,7 @@ describe('AdminProductsService rules', () => {
     };
     media = { removeIfUnused: jest.fn() };
     categories = { productTypeOf: jest.fn().mockResolvedValue('PLANT') };
-    service = new AdminProductsService(prisma as unknown as PrismaService, media as unknown as MediaService, categories as unknown as CategoriesService);
+    service = new AdminProductsService(prisma as unknown as PrismaService, media as unknown as MediaService, categories as unknown as CategoriesService, { assertExists: jest.fn() } as never);
   });
 
   it('refuses to put a product on the store without a photo', async () => {

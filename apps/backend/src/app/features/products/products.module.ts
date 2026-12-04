@@ -1,3 +1,4 @@
+import { SizeGuidesModule } from '../size-guides/size-guides.module';
 import { Module } from '@nestjs/common';
 import { CategoriesModule } from '../categories/categories.module';
 import { MediaModule } from '../media/media.module';
@@ -6,7 +7,7 @@ import { AdminProductsController, ProductsController } from './products.controll
 import { ProductsService } from './products.service';
 
 @Module({
-  imports: [CategoriesModule, MediaModule],
+  imports: [CategoriesModule, MediaModule, SizeGuidesModule],
   controllers: [ProductsController, AdminProductsController],
   providers: [ProductsService, AdminProductsService],
   exports: [ProductsService],

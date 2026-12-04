@@ -12,3 +12,4 @@ export * from './media';
 export * from './hero';
 export * from './coupon';
 export * from './settings';
+export * from './size-guide';

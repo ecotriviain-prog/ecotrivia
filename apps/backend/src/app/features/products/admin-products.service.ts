@@ -21,6 +21,7 @@ import { isUuid, toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
+import { SizeGuidesService } from '../size-guides/size-guides.service';
 import { AdminProductQueryDto, SaveProductDto } from './dto/product.dto';
 import { StoredPhoto } from './product-mappers';
 
@@ -57,6 +58,7 @@ export class AdminProductsService {
     private readonly prisma: PrismaService,
     private readonly media: MediaService,
     private readonly categories: CategoriesService,
+    private readonly sizeGuides: SizeGuidesService,
   ) {}
 
   async list(query: AdminProductQueryDto): Promise<Paginated<AdminProductRow>> {
@@ -245,6 +247,7 @@ export class AdminProductsService {
     }
 
     await this.checkBundle(dto, id);
+    await this.sizeGuides.assertExists(dto.sizeGuideId);
 
     const category = await this.prisma.category.count({ where: { id: dto.categoryId } });
     if (!category) throw new BadRequestException('Choose a category');
@@ -376,6 +379,7 @@ export class AdminProductsService {
       inBundles: [...new Map(row.inBundles.map((b) => [b.bundle.id, { id: b.bundle.id, name: b.bundle.name }])).values()],
       tags: row.tags,
       isFeatured: row.isFeatured,
+      sizeGuideId: row.sizeGuideId ?? undefined,
       hasOrders: row._count.orderItems > 0,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -401,6 +405,7 @@ const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: Pr
   options: options as unknown as Prisma.InputJsonValue,
   tags: dto.tags,
   isFeatured: dto.isFeatured,
+  sizeGuideId: dto.sizeGuideId ?? null,
 });
 
 const variantData = (v: SaveProductDto['variants'][number] & { name: string }, sortOrder: number) => ({

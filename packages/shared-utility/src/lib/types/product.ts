@@ -1,5 +1,6 @@
 import type { MediaAsset, MediaVariant } from './media';
 import type { ProductOption } from './product-options';
+import type { SizeGuide } from './size-guide';
 import type { LabelValue, ProductAttributes, ProductFaq, ProductPresentation, ProductType } from './product-type';
 
 /** newest = recently added first; price sorts use each product's lowest variant price. */
@@ -122,6 +123,8 @@ export interface ProductDetail extends Product {
   bundleWorth?: number;
   /** Root category first, ending with the product's own category. */
   breadcrumbs: { slug: string; name: string }[];
+  /** Chart opened from the "Size guide" link. */
+  sizeGuide?: SizeGuide;
 }
 
 export interface ProductQuery {
@@ -200,6 +203,8 @@ export interface AdminProduct {
   inBundles: { id: string; name: string }[];
   tags: string[];
   isFeatured: boolean;
+  /** Shared size chart picked for this product. */
+  sizeGuideId?: string;
   /** Ordered at least once: can be archived but not deleted. */
   hasOrders: boolean;
   createdAt: string;
@@ -262,4 +267,6 @@ export interface ProductInput {
   bundleItems: BundleItemInput[];
   tags: string[];
   isFeatured: boolean;
+  /** A chart from the Size guides page (null or left out = none). */
+  sizeGuideId?: string | null;
 }

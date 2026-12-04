@@ -169,6 +169,8 @@ export class SaveProductDto implements ProductInput {
   tags: string[];
 
   @IsBoolean() isFeatured: boolean;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID('4') sizeGuideId?: string | null;
 }
 
 export class ProductStatusDto {

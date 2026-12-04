@@ -1,6 +1,7 @@
 import {
   AdminBundleItem,
   AdminCategory,
+  AdminSizeGuide,
   AdminProduct,
   cleanAttributes,
   COMMON_FIELDS,
@@ -23,7 +24,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Field, FormError, FormRow, Heading, Icon, Input, Loader, Select, StatusMessage, Switch, TextArea } from '@/components';
 import { PATHS } from '@/router/paths';
-import { adminCategoriesApi, adminMediaApi, adminProductsApi } from '@/services';
+import { adminCategoriesApi, adminMediaApi, adminProductsApi, adminSizeGuidesApi } from '@/services';
 import { Hint } from '../shared/AdminUi.style';
 import { BundleEditor } from './components/bundle-editor';
 import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDrafts } from './components/attribute-fields';
@@ -52,6 +53,7 @@ import {
   Stack,
   StatusChoice,
   UrlPreview,
+  SizeGuidePick,
 } from './ProductEditPage.style';
 
 const STATUS_CHOICES: { value: ProductStatus; label: string; help: string }[] = [
@@ -80,6 +82,8 @@ interface Draft {
   highlights: HighlightDraft[];
   tags: string;
   isFeatured: boolean;
+  /** '' = none. */
+  sizeGuideId: string;
 }
 
 const emptyDraft = (): Draft => ({
@@ -99,6 +103,7 @@ const emptyDraft = (): Draft => ({
   highlights: [],
   tags: '',
   isFeatured: false,
+  sizeGuideId: '',
 });
 
 const toDraft = (p: AdminProduct): Draft => {
@@ -119,6 +124,7 @@ const toDraft = (p: AdminProduct): Draft => {
     highlights: p.highlights.map((h) => newHighlightDraft(h.label, h.value)),
     tags: p.tags.join(', '),
     isFeatured: p.isFeatured,
+    sizeGuideId: p.sizeGuideId ?? '',
   };
 };
 
@@ -147,6 +153,7 @@ const toInput = (d: Draft): ProductInput => ({
     .filter((h) => h.label || h.value),
   tags: d.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean),
   isFeatured: d.isFeatured,
+  sizeGuideId: d.sizeGuideId || null,
 });
 
 /** Everything that would stop a save, in reading order. */
@@ -182,6 +189,7 @@ export function ProductEditPage() {
   const location = useLocation();
 
   const [categories, setCategories] = useState<AdminCategory[]>();
+  const [sizeGuides, setSizeGuides] = useState<AdminSizeGuide[]>();
   const [product, setProduct] = useState<AdminProduct>();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [baseline, setBaseline] = useState(() => JSON.stringify(toInput(emptyDraft())));
@@ -194,6 +202,10 @@ export function ProductEditPage() {
   // Photos uploaded here but not saved into the product: deleted if the page is left without saving.
   const pending = useRef(new Set<string>());
   useEffect(() => () => pending.current.forEach((m) => adminMediaApi.discard(m).catch(() => undefined)), []);
+
+  useEffect(() => {
+    adminSizeGuidesApi.list().then(setSizeGuides, () => setSizeGuides([]));
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -441,6 +453,18 @@ export function ProductEditPage() {
               showErrors={showErrors}
               disabled={saving}
             />
+            <Field>
+              <span>Size guide <Hint>(optional · a “Size guide” link on the product page opens it)</Hint></span>
+              <SizeGuidePick>
+                <Select value={draft.sizeGuideId} onChange={(e) => set('sizeGuideId', e.target.value)} disabled={saving || !sizeGuides}>
+                  <option value="">None</option>
+                  {sizeGuides?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </Select>
+                <Button type="button" variant="ghost" size="sm" endIcon="external" onClick={() => window.open(PATHS.adminSizeGuides, '_blank')}>
+                  Manage size guides
+                </Button>
+              </SizeGuidePick>
+            </Field>
           </Panel>
 
           {spec ? (

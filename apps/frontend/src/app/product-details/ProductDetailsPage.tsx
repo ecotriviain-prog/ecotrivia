@@ -13,6 +13,7 @@ import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { Gallery } from './components/gallery';
+import { SizeGuideLink } from './components/size-guide';
 import { VariantPicker } from './components/variant-picker';
 import {
   Badges, Bundle, BuyRow, Saving, Crumbs, Divider, Facts, Faq, Grid, Info, Notice, Perks, Points, Related, Section, Sections, Specs, Stock, Tagline,
@@ -73,6 +74,9 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const outOfStock = stock === 0;
   const max = Math.max(1, Math.min(stock, MAX_CART_ITEM_QUANTITY));
   const hasOptions = product.options.length > 0 && product.variants.length > 1;
+  // The chosen value of the Size option (else the first option) highlights its row in the size guide.
+  const sizeIndex = Math.max(0, product.options.findIndex((o) => /size/i.test(o.name)));
+  const chosenSize = variant?.options[sizeIndex];
   const paragraphs = product.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const { facts, specs } = product.details;
   const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
@@ -164,6 +168,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           )}
 
           <Divider />
+
+          {product.sizeGuide && <SizeGuideLink guide={product.sizeGuide} current={chosenSize} />}
 
           {hasOptions && (
             <VariantPicker options={product.options} variants={product.variants} value={variant?.id ?? ''} onChange={choose} />

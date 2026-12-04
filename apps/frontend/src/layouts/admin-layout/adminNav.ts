@@ -26,6 +26,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminProducts,
   },
   {
+    label: 'Size guides',
+    description: 'Size charts shown on products',
+    icon: 'ruler',
+    to: PATHS.adminSizeGuides,
+  },
+  {
     label: 'Coupons',
     description: 'Discount codes for checkout',
     icon: 'tag',

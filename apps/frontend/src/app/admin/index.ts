@@ -7,3 +7,4 @@ export * from './products';
 export * from './orders';
 export * from './coupons';
 export * from './settings';
+export * from './size-guides';

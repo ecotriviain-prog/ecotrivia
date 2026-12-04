@@ -52,7 +52,7 @@ The schema lives in [apps/backend/prisma/schema.prisma](apps/backend/prisma/sche
 
 | Schema | Holds | Written by | Used for |
 |---|---|---|---|
-| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_variants`, `product_images`, `product_highlights`, `carts`, `cart_items`, `orders`, `order_items`, `order_events`, `coupons`, `store_settings`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
+| `ingestdb` | **Tables** — `users`, `categories` (with subcategories), `products`, `product_variants`, `product_images`, `product_highlights`, `carts`, `cart_items`, `orders`, `order_items`, `order_events`, `coupons`, `store_settings`, `size_guides`, `announcements`, `menu_items`, `media_assets`, `hero_slides` | The API (every insert/update/delete) | Source of truth |
 | `semantic` | **Views** over `ingestdb` — `product_catalog`, `product_details`, `category_summary`, `cart_lines`, `order_summary`, `daily_sales`, `product_sales`, `live_hero_slides` | Nobody (read-only) | Storefront reads + reporting |
 
 Rules:
@@ -92,6 +92,7 @@ apps/
         orders/                  # checkout from cart, my orders, admin orders
         coupons/                 # discount codes: apply at checkout + admin CRUD
         settings/                # store settings (offers shoppers see; all off by default)
+        size-guides/             # shared size charts picked on products
   frontend/src/
     main.tsx
     app/
@@ -159,6 +160,7 @@ Sections done:
     - **Delivery estimate**: dispatch within N working days, a cut-off hour (India time), the days you dispatch, and up to two PIN zones (e.g. "Your city" = 560, 561; "Nearby" = 56, 57; the longest matching PIN beginning wins) plus the rest of India, each with fewest–most days after dispatch. When on, checkout shows "Estimated delivery Tue, 8 Dec – Wed, 9 Dec" from the address PIN (windows ending on a Sunday move to Monday) and the home page shows the dispatch time. The admin page has a "Try a PIN code" preview.
     - **Returns** (days of delivery) and **Healthy plant guarantee** (days to report damage; plant pages only): shown on product pages and the home page while on.
     - **Gift notes**: when on, checkout shows "This order is a gift" with a message of up to 250 characters (line breaks kept). The order keeps the message; gift orders get a "Gift" tag in the admin orders list and the message at the top of the order page. While off, the option is hidden and the API refuses a message; messages already on orders stay.
+  - **Size guides** (`/admin/size-guides`): shared charts made once (e.g. "Plant sizes": Size, Plant height, Pot width…, up to 6 columns and 15 rows, plus a how-to-measure note) and picked on each product under "Options, price and stock". The product page shows a "Size guide" link above the options that opens the chart (a bottom sheet on phones; wide charts scroll sideways inside, the first column stays put), with the chosen size's row highlighted when the first column matches the Size option's values. Editing a chart updates every product using it; a chart in use can't be deleted.
   - **Bundles** (products of the Bundle type): "What's included" is picked from real products by searching the shop, each with an optional specific option (e.g. Large) and a quantity. The product page lists them with photo and link (items not on the store show without a link) and, when every item is on the store and the bundle costs less, "Worth ₹X bought separately · you save ₹Y". The bundle keeps its own price and stock. Bundles can't include bundles, and a product can't be deleted while a bundle includes it.
   - **Product types** (fixed in code, `packages/shared-utility/src/lib/types/product-type.ts`): Plant, Seeds, Pot / Planter, Soil & care, Tool, Decor, Bundle. Each category can set a type; subcategories follow their parent unless they set their own, and a category without one (e.g. Gifting) lets each product choose. The admin picks the category first, and the form then asks for that type's details (e.g. light/water/pet friendly for plants; germination, sprouting days and sowing steps for seeds; material, size and drainage for pots), plus a tagline, reasons to buy, label information (net quantity, origin, manufacturer) and an FAQ. The API checks every detail against the type and refuses a type that doesn't match the category; a category's type can't change while products below it would end up with the wrong one.
   - Store: cards show "from ₹" for options at different prices, badges, sale %, sold out, and the second photo on hover. Cards add simple products straight to the cart; products with options open their page. The product page has a swipeable gallery (thumbnails on larger screens), breadcrumbs, a picker per option (pills, or colour circles; combinations that are sold out or not made are marked, and choosing one keeps the other choices where possible), the chosen variant's photo brought to the front, `?variant=` in the address so a link opens that exact choice, quick-fact tiles, then folding sections: About (with reasons to buy), the type's guides (e.g. Sowing, Care guide), Specifications and Questions, followed by related products. Star ratings are not shown until real reviews exist.
@@ -217,6 +219,8 @@ Sections done:
 | POST | `/api/coupons/apply` (body `{ code, cartId }`; 10 tries a minute per IP) | — |
 | GET, POST | `/api/admin/coupons` | admin |
 | GET | `/api/settings` (delivery charges + only the promises that are on) | — |
+| GET, POST | `/api/admin/size-guides` | admin |
+| PUT, DELETE | `/api/admin/size-guides/:id` (DELETE refused while products use it) | admin |
 | GET, PUT | `/api/admin/settings` | admin |
 | PUT, DELETE | `/api/admin/coupons/:id` (DELETE refused once used) | admin |
 | GET | `/api/users`, `/api/users/:id` | admin |

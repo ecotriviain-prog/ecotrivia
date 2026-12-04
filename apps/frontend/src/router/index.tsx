@@ -11,6 +11,7 @@ import {
   OrdersAdminPage,
   ProductEditPage,
   ProductsAdminPage,
+  SizeGuidesAdminPage,
   StoreSettingsPage,
 } from '@/app/admin';
 import { AuthEntry, SsoCallbackPage } from '@/app/auth';
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       { path: 'orders/:id', element: <OrderDetailPage /> },
       { path: 'coupons', element: <CouponsAdminPage /> },
       { path: 'settings', element: <StoreSettingsPage /> },
+      { path: 'size-guides', element: <SizeGuidesAdminPage /> },
       { path: 'announcements', element: <AnnouncementsAdminPage /> },
       { path: 'menu', element: <MenuAdminPage /> },
       { path: 'categories', element: <CategoriesAdminPage /> },

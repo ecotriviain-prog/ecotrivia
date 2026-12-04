@@ -150,10 +150,13 @@ model Product {
   options     Json           @default("[]")
   tags        String[]       @default([])
   isFeatured  Boolean        @default(false) @map("is_featured")
+  /// Shared chart from the Size guides page (can't delete a chart while products use it).
+  sizeGuideId String?        @map("size_guide_id") @db.Uuid
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   category   Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sizeGuide  SizeGuide?         @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict)
   variants   ProductVariant[]
   images     ProductImage[]
   highlights ProductHighlight[]
@@ -164,6 +167,7 @@ model Product {
   inBundles   BundleItem[] @relation("BundledProduct")
 
   @@index([categoryId])
+  @@index([sizeGuideId])
   @@index([status, isFeatured])
   @@map("products")
   @@schema("ingestdb")
@@ -644,6 +648,23 @@ model BundleItem {
 }
 
 /// An order's history: placed, paid, shipped… with who did it and an optional note.
+/// Shared size charts (SizeGuide in shared-utility): columns = headings, rows = cells per column.
+model SizeGuide {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  columns   String[]
+  /// string[][]: one array of cells per row, each as long as columns.
+  rows      Json
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products Product[]
+
+  @@map("size_guides")
+  @@schema("ingestdb")
+}
+
 /// One row (id = 1): what the store offers shoppers. Everything starts OFF.
 model StoreSettings {
   id        Int      @id @default(1) @db.SmallInt

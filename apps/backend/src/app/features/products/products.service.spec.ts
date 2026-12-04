@@ -54,6 +54,7 @@ describe('ProductsService', () => {
       { productCatalog: catalog } as unknown as PrismaService,
       categories as unknown as CategoriesService,
       media as unknown as MediaService,
+      { forProduct: jest.fn() } as never,
     );
   });
 
