@@ -1,4 +1,5 @@
 import {
+  AdminBundleItem,
   AdminCategory,
   AdminProduct,
   cleanAttributes,
@@ -24,6 +25,7 @@ import { Button, Field, FormError, FormRow, Heading, Icon, Input, Loader, Select
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi, adminMediaApi, adminProductsApi } from '@/services';
 import { Hint } from '../shared/AdminUi.style';
+import { BundleEditor } from './components/bundle-editor';
 import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDrafts } from './components/attribute-fields';
 import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from './components/faq-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
@@ -65,6 +67,8 @@ interface Draft {
   tagline: string;
   attrs: AttributeDrafts;
   faqs: FaqDraft[];
+  /** Bundles only. */
+  bundleItems: AdminBundleItem[];
   slug: string;
   description: string;
   status: ProductStatus;
@@ -84,6 +88,7 @@ const emptyDraft = (): Draft => ({
   tagline: '',
   attrs: {},
   faqs: [],
+  bundleItems: [],
   slug: '',
   description: '',
   status: 'DRAFT',
@@ -103,6 +108,7 @@ const toDraft = (p: AdminProduct): Draft => {
     tagline: p.tagline ?? '',
     attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
     faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
+    bundleItems: p.bundleItems,
     slug: p.slug,
     description: p.description,
     status: p.status,
@@ -128,6 +134,7 @@ const toInput = (d: Draft): ProductInput => ({
   faqs: d.faqs
     .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
     .filter((f) => f.question || f.answer),
+  bundleItems: d.type === 'BUNDLE' ? d.bundleItems.map((b) => ({ productId: b.productId, variantId: b.variantId, quantity: b.quantity })) : [],
   slug: d.slug.trim() || undefined,
   description: d.description.trim(),
   status: d.status,
@@ -150,6 +157,12 @@ function problemsOf(d: Draft): string[] {
   else if (!d.type) out.push('Choose what kind of product this is.');
   if (d.type && Object.keys(checkedAttributes(d).errors).length) out.push(`Fix the marked boxes in ${PRODUCT_TYPE_SPECS[d.type].detailsTitle.toLowerCase()}.`);
   if (d.faqs.some((f) => faqProblem(f))) out.push('Each question needs an answer (or remove it).');
+  if (d.type === 'BUNDLE') {
+    if (d.bundleItems.some((b) => !Number.isInteger(b.quantity) || b.quantity < 1 || b.quantity > PRODUCT_LIMITS.maxBundleQuantity)) {
+      out.push(`Each bundle item needs a quantity from 1 to ${PRODUCT_LIMITS.maxBundleQuantity}.`);
+    }
+    if (d.status === 'ACTIVE' && !d.bundleItems.length) out.push('Add the products in this bundle before putting it on the store.');
+  }
   const pricing = toPricingInput(d.pricing, []);
   out.push(...optionProblems(pricing.options, pricing.variants.map((v) => v.options)).map((p) => `${p}.`));
   if (!d.pricing.variants.length) out.push('Sell at least one variant.');
@@ -432,6 +445,16 @@ export function ProductEditPage() {
 
           {spec ? (
             <>
+              {draft.type === 'BUNDLE' && (
+                <Panel aria-labelledby="p-bundle">
+                  <PanelHead>
+                    <h2 id="p-bundle">What's included</h2>
+                    <p>Pick the products in this bundle from your shop. The product page lists them with their photos and links, and shows the saving when the bundle costs less than buying them separately.</p>
+                  </PanelHead>
+                  <BundleEditor items={draft.bundleItems} onChange={(b) => set('bundleItems', b)} selfId={product?.id} showErrors={showErrors} disabled={saving} />
+                </Panel>
+              )}
+
               <Panel aria-labelledby="p-details">
                 <PanelHead>
                   <h2 id="p-details">{spec.detailsTitle}</h2>
@@ -558,12 +581,14 @@ export function ProductEditPage() {
               <PanelHead>
                 <h2 id="p-danger">Remove</h2>
                 <p>
-                  {product.hasOrders
+                  {product.inBundles.length
+                    ? `This product is in the bundle ${product.inBundles.map((b) => `“${b.name}”`).join(', ')}, so it can't be deleted. Take it out of the bundle first, or choose Archived above.`
+                    : product.hasOrders
                     ? 'This product has been ordered, so it is kept for order history. Choose Archived above to take it off the store.'
                     : 'Deletes the product and its photos for good. To hide it for now, choose Draft or Archived instead.'}
                 </p>
               </PanelHead>
-              {!product.hasOrders && (
+              {!product.hasOrders && !product.inBundles.length && (
                 <Button type="button" variant="danger" startIcon="trash" onClick={remove} disabled={saving}>
                   Delete product
                 </Button>

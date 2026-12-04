@@ -14,6 +14,7 @@ const input = (over: Partial<SaveProductDto> = {}): SaveProductDto => ({
   tagline: null,
   attributes: {},
   faqs: [],
+  bundleItems: [],
   description: '',
   status: 'DRAFT',
   badge: null,
@@ -100,14 +101,38 @@ describe('AdminProductsService rules', () => {
     await expect(service.create(input({ attributes: { light: 'Moonlight' } }))).rejects.toThrow('listed options');
   });
 
+  describe('bundles', () => {
+    const PLANT = '22222222-2222-4222-8222-222222222222';
+    const item = (productId = PLANT, variantId: string | null = null, quantity = 1) => ({ productId, variantId, quantity });
+    beforeEach(() => categories.productTypeOf.mockResolvedValue(undefined));
+
+    it('only bundles include products', async () => {
+      await expect(service.create(input({ bundleItems: [item()] }))).rejects.toThrow('Only bundles');
+    });
+
+    it('refuses bundles in bundles, the same line twice, unknown variants, and an empty bundle on the store', async () => {
+      prisma.product.findMany = jest.fn().mockResolvedValue([{ id: PLANT, name: 'Gift Box', type: 'BUNDLE', variants: [] }]);
+      await expect(service.create(input({ type: 'BUNDLE', bundleItems: [item()] }))).rejects.toThrow("bundles can't include bundles");
+      await expect(service.create(input({ type: 'BUNDLE', bundleItems: [item(), item()] }))).rejects.toThrow('twice');
+      prisma.product.findMany = jest.fn().mockResolvedValue([{ id: PLANT, name: 'Snake Plant', type: 'PLANT', variants: [{ id: 'v1' }] }]);
+      await expect(service.create(input({ type: 'BUNDLE', bundleItems: [item(PLANT, '33333333-3333-4333-8333-333333333333')] }))).rejects.toThrow('no longer exists');
+      await expect(service.create(input({ type: 'BUNDLE', status: 'ACTIVE', photos: [{ imageId: IMG, alt: 'Gift set' }] }))).rejects.toThrow('Add the products');
+    });
+  });
+
+  it('will not delete a product that is inside a bundle', async () => {
+    prisma.product.findUnique.mockResolvedValue({ id: ID, images: [], variants: [], highlights: [], inBundles: [{ bundle: { id: 'b', name: 'Starter Kit' } }], _count: { orderItems: 0 } });
+    await expect(service.remove(ID)).rejects.toThrow('Starter Kit');
+  });
+
   it('will not delete an ordered product (archive instead)', async () => {
-    prisma.product.findUnique.mockResolvedValue({ id: ID, images: [], variants: [], highlights: [], _count: { orderItems: 2 } });
+    prisma.product.findUnique.mockResolvedValue({ id: ID, images: [], variants: [], highlights: [], inBundles: [], _count: { orderItems: 2 } });
     await expect(service.remove(ID)).rejects.toThrow(ConflictException);
     expect(prisma.product.delete).not.toHaveBeenCalled();
   });
 
   it('deletes an unordered product and frees its photos', async () => {
-    prisma.product.findUnique.mockResolvedValue({ id: ID, images: [{ mediaId: IMG }], variants: [], highlights: [], _count: { orderItems: 0 } });
+    prisma.product.findUnique.mockResolvedValue({ id: ID, images: [{ mediaId: IMG }], variants: [], highlights: [], inBundles: [], _count: { orderItems: 0 } });
     await service.remove(ID);
     expect(prisma.product.delete).toHaveBeenCalledWith({ where: { id: ID } });
     expect(media.removeIfUnused).toHaveBeenCalledWith(IMG);

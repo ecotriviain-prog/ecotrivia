@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  BundleItem,
   DEFAULT_PAGE_SIZE,
+  DEFAULT_VARIANT_NAME,
   Paginated,
   presentProduct,
   Product,
@@ -85,9 +87,10 @@ export class ProductsService {
 
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
-    const [details, breadcrumbs] = await Promise.all([
+    const [details, breadcrumbs, bundle] = await Promise.all([
       this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
       this.categories.trail(row.categoryId),
+      this.bundleItems(row.id),
     ]);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     const images = details.images as unknown as StoredPhoto[];
@@ -106,6 +109,8 @@ export class ProductsService {
         details.highlights as unknown as ProductHighlight[],
       ),
       faqs: details.faqs as unknown as ProductFaq[],
+      bundleItems: bundle.items,
+      bundleWorth: bundle.worth,
       breadcrumbs,
     };
   }
@@ -125,6 +130,32 @@ export class ProductsService {
       rows = [...rows, ...(await pick(trail[trail.length - 2].slug, [product.id, ...rows.map((r) => r.id)]))];
     }
     return rows.slice(0, RELATED_COUNT).map(this.card);
+  }
+
+  /** A bundle's contents: items on the store link to their page; the total only counts when all are. */
+  private async bundleItems(bundleId: string): Promise<{ items: BundleItem[]; worth?: number }> {
+    const rows = await this.prisma.bundleItem.findMany({
+      where: { bundleId },
+      orderBy: { position: 'asc' },
+      include: { product: { select: { name: true } }, variant: { select: { name: true, price: true } } },
+    });
+    if (!rows.length) return { items: [] };
+    const cards = await this.prisma.productCatalog.findMany({
+      where: { id: { in: rows.map((r) => r.productId) }, ...this.onStore(await this.categories.visibleIds()) },
+    });
+    const items = rows.map((r): BundleItem => {
+      const card = cards.find((c) => c.id === r.productId);
+      const unit = r.variant ? r.variant.price.toNumber() : card ? Number(card.price) : undefined;
+      return {
+        quantity: r.quantity,
+        name: r.product.name,
+        variantName: r.variant && r.variant.name !== DEFAULT_VARIANT_NAME ? r.variant.name : undefined,
+        product: card ? this.card(card) : undefined,
+        price: card && unit !== undefined ? Math.round(unit * r.quantity * 100) / 100 : undefined,
+      };
+    });
+    const worth = items.every((i) => i.price !== undefined) ? items.reduce((n, i) => n + i.price!, 0) : undefined;
+    return { items, worth };
   }
 
   private async findOnStore(slug: string) {

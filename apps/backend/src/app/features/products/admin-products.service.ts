@@ -28,6 +28,21 @@ const FULL = {
   variants: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
   images: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], include: { media: true } },
   highlights: { orderBy: { position: 'asc' } },
+  bundleItems: {
+    orderBy: { position: 'asc' },
+    include: {
+      product: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          images: { orderBy: { position: 'asc' }, take: 1, select: { media: { select: { variants: true } } } },
+          variants: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, price: true } },
+        },
+      },
+    },
+  },
+  inBundles: { include: { bundle: { select: { id: true, name: true } } } },
   _count: { select: { orderItems: true } },
 } satisfies Prisma.ProductInclude;
 type FullRow = Prisma.ProductGetPayload<{ include: typeof FULL }>;
@@ -103,7 +118,7 @@ export class AdminProductsService {
 
   async create(dto: SaveProductDto): Promise<AdminProduct> {
     if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
-    const { attributes, options, variants } = await this.check(dto);
+    const { attributes, options, variants } = await this.check(dto, null);
     const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
     const { id } = await this.write(() =>
       this.prisma.product.create({
@@ -113,6 +128,7 @@ export class AdminProductsService {
           variants: { create: variants.map((v, i) => variantData(v, i)) },
           images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
           highlights: { create: dto.highlights.map((h, position) => ({ ...h, position })) },
+          bundleItems: { create: dto.bundleItems.map((b, position) => ({ ...bundleData(b), position })) },
         },
       }),
     );
@@ -124,7 +140,7 @@ export class AdminProductsService {
     const own = new Set(current.variants.map((v) => v.id));
     const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
     if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
-    const { attributes, options, variants } = await this.check(dto);
+    const { attributes, options, variants } = await this.check(dto, id);
     const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
 
     const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
@@ -148,6 +164,10 @@ export class AdminProductsService {
         await tx.productHighlight.createMany({
           data: dto.highlights.map((h, position) => ({ productId: id, ...h, position })),
         });
+        await tx.bundleItem.deleteMany({ where: { bundleId: id } });
+        await tx.bundleItem.createMany({
+          data: dto.bundleItems.map((b, position) => ({ bundleId: id, ...bundleData(b), position })),
+        });
       }),
     );
 
@@ -169,6 +189,10 @@ export class AdminProductsService {
     if (row._count.orderItems > 0) {
       throw new ConflictException('This product has been ordered, so it is kept for order history. Archive it instead.');
     }
+    if (row.inBundles.length) {
+      const names = [...new Set(row.inBundles.map((b) => `“${b.bundle.name}”`))].join(', ');
+      throw new ConflictException(`This product is in the bundle ${names}. Take it out of the bundle first, or archive it instead.`);
+    }
     await this.prisma.product.delete({ where: { id } });
     for (const img of row.images) await this.media.removeIfUnused(img.mediaId);
   }
@@ -182,7 +206,7 @@ export class AdminProductsService {
   }
 
   /** Checks that need the database or look across fields; returns tidied details, options and variants. */
-  private async check(dto: SaveProductDto) {
+  private async check(dto: SaveProductDto, id: string | null) {
     if (dto.status === 'ACTIVE') assertSellable(dto.photos.length, dto.variants.length);
 
     // The category decides the type (when it has one), and the type decides the details.
@@ -220,6 +244,8 @@ export class AdminProductsService {
       }
     }
 
+    await this.checkBundle(dto, id);
+
     const category = await this.prisma.category.count({ where: { id: dto.categoryId } });
     if (!category) throw new BadRequestException('Choose a category');
 
@@ -230,6 +256,37 @@ export class AdminProductsService {
       if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
     }
     return { attributes, options, variants };
+  }
+
+  /** Only bundles include products; each item is a real, non-bundle product (and one of its variants). */
+  private async checkBundle(dto: SaveProductDto, id: string | null) {
+    if (dto.type !== 'BUNDLE') {
+      if (dto.bundleItems.length) throw new BadRequestException('Only bundles can include other products');
+      return;
+    }
+    if (id && (await this.prisma.bundleItem.count({ where: { productId: id } }))) {
+      throw new BadRequestException('This product is inside another bundle, so it cannot be a bundle itself');
+    }
+    if (dto.status === 'ACTIVE' && !dto.bundleItems.length) {
+      throw new BadRequestException("Add the products in this bundle before putting it on the store");
+    }
+    const keys = dto.bundleItems.map((b) => `${b.productId}:${b.variantId ?? ''}`);
+    if (new Set(keys).size !== keys.length) throw new BadRequestException('The same product is in the bundle twice: change its quantity instead');
+    if (id && dto.bundleItems.some((b) => b.productId === id)) throw new BadRequestException("A bundle can't include itself");
+
+    const ids = [...new Set(dto.bundleItems.map((b) => b.productId))];
+    const found = await this.prisma.product.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, type: true, variants: { select: { id: true } } },
+    });
+    for (const b of dto.bundleItems) {
+      const p = found.find((x) => x.id === b.productId);
+      if (!p) throw new BadRequestException('A product in the bundle no longer exists. Reload the page.');
+      if (p.type === 'BUNDLE') throw new BadRequestException(`“${p.name}” is a bundle itself; bundles can't include bundles`);
+      if (b.variantId && !p.variants.some((v) => v.id === b.variantId)) {
+        throw new BadRequestException(`The chosen option of “${p.name}” no longer exists. Reload the page.`);
+      }
+    }
   }
 
   /** Runs a write, turning a duplicate SKU / slug into a clear message. */
@@ -307,6 +364,16 @@ export class AdminProductsService {
       highlights: row.highlights.map((h) => ({ label: h.label, value: h.value })),
       attributes: row.attributes as unknown as ProductAttributes,
       faqs: row.faqs as unknown as ProductFaq[],
+      bundleItems: row.bundleItems.map((b) => ({
+        productId: b.productId,
+        productName: b.product.name,
+        status: b.product.status,
+        thumbnail: b.product.images[0] ? this.media.urlsFor(b.product.images[0].media.variants) : undefined,
+        variants: b.product.variants.map((v) => ({ id: v.id, name: v.name, price: v.price.toNumber() })),
+        variantId: b.variantId,
+        quantity: b.quantity,
+      })),
+      inBundles: [...new Map(row.inBundles.map((b) => [b.bundle.id, { id: b.bundle.id, name: b.bundle.name }])).values()],
       tags: row.tags,
       isFeatured: row.isFeatured,
       hasOrders: row._count.orderItems > 0,
@@ -345,4 +412,10 @@ const variantData = (v: SaveProductDto['variants'][number] & { name: string }, s
   compareAtPrice: v.compareAtPrice ?? null,
   stock: v.stock,
   sortOrder,
+});
+
+const bundleData = (b: SaveProductDto['bundleItems'][number]) => ({
+  productId: b.productId,
+  variantId: b.variantId,
+  quantity: b.quantity,
 });

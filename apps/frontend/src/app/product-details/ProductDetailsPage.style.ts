@@ -63,6 +63,40 @@ export const Tagline = styled.p`
   overflow-wrap: anywhere;
 `;
 
+export const Saving = styled.p`
+  ${textStyle('bodyMd')}
+  margin: -8px 0 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  strong { color: ${({ theme }) => theme.colors.success}; }
+`;
+
+/** A bundle's contents, linking to each product. */
+export const Bundle = styled.section`
+  display: grid;
+  gap: ${({ theme }) => theme.space.xs};
+
+  h2 { ${textStyle('titleMd')} margin: 0; color: ${({ theme }) => theme.colors.text}; }
+  ul { display: grid; gap: ${({ theme }) => theme.space.xs}; margin: 0; padding: 0; list-style: none; }
+  li > a, li > div {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    gap: ${({ theme }) => theme.space.sm};
+    padding: ${({ theme }) => theme.space.xs};
+    border-radius: ${({ theme }) => theme.radius.md};
+    background: ${({ theme }) => theme.colors.surfaceContainer};
+    color: ${({ theme }) => theme.colors.text};
+    text-decoration: none;
+  }
+  li > a:hover strong { color: ${({ theme }) => theme.colors.primary}; text-decoration: underline; }
+  li > a:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+  li > * > :first-child { width: 56px; height: 56px; border-radius: ${({ theme }) => theme.radius.sm}; overflow: hidden; }
+  span { display: grid; min-width: 0; }
+  strong { ${textStyle('labelLg')} overflow-wrap: anywhere; }
+  small { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textMuted}; overflow-wrap: anywhere; }
+`;
+
 /** Quick facts under the price. */
 export const Facts = styled.dl`
   display: grid;

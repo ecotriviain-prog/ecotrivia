@@ -166,9 +166,8 @@ export const PRODUCT_TYPE_SPECS: Record<ProductType, ProductTypeSpec> = {
     detailsTitle: 'Bundle details',
     description: 'Sets of several products sold together.',
     fields: [
-      { key: 'itemCount', label: 'Items', kind: 'number', show: 'strip', min: 2, max: 100 },
+      // What's included is picked from real products (bundle items), not typed here.
       { key: 'occasion', label: 'Great for', kind: 'text', show: 'strip', placeholder: 'Housewarming gifts' },
-      { key: 'includes', label: "What's included", kind: 'list', show: 'section', placeholder: '1 × Snake Plant in a 4-inch pot' },
       { key: 'careGuide', label: 'Care guide', kind: 'list', show: 'section' },
     ],
   },

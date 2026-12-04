@@ -27,6 +27,9 @@ export const PRODUCT_LIMITS = {
   highlightLabelMax: 40,
   highlightValueMax: 200,
   maxTags: 20,
+  /** Products in one bundle, and how many of each. */
+  maxBundleItems: 10,
+  maxBundleQuantity: 20,
   /** A variant with this many or fewer left counts as low stock. */
   lowStock: 5,
 } as const;
@@ -87,6 +90,18 @@ export interface ProductVariant {
 
 export type ProductHighlight = LabelValue;
 
+/** One line of a bundle's "What's included", as the store shows it. */
+export interface BundleItem {
+  quantity: number;
+  name: string;
+  /** The specific variant included, e.g. "Small / White". */
+  variantName?: string;
+  /** Set when the product is on the store: link, photo and its current price. */
+  product?: Product;
+  /** Price of this line bought separately (variant or lowest price × quantity). */
+  price?: number;
+}
+
 /** Everything the product page shows. */
 export interface ProductDetail extends Product {
   type: ProductType;
@@ -101,6 +116,10 @@ export interface ProductDetail extends Product {
   /** Quick facts, bullet sections and specifications, laid out for this product's type. */
   details: ProductPresentation;
   faqs: ProductFaq[];
+  /** Bundles only: the products inside, in order. */
+  bundleItems: BundleItem[];
+  /** Bundles only: what the items cost bought separately, when every item is on the store. */
+  bundleWorth?: number;
   /** Root category first, ending with the product's own category. */
   breadcrumbs: { slug: string; name: string }[];
 }
@@ -175,12 +194,34 @@ export interface AdminProduct {
   highlights: ProductHighlight[];
   attributes: ProductAttributes;
   faqs: ProductFaq[];
+  /** Bundles only: the products inside. */
+  bundleItems: AdminBundleItem[];
+  /** Bundles this product is part of (it can't be deleted while it is in one). */
+  inBundles: { id: string; name: string }[];
   tags: string[];
   isFeatured: boolean;
   /** Ordered at least once: can be archived but not deleted. */
   hasOrders: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminBundleItem {
+  productId: string;
+  productName: string;
+  status: ProductStatus;
+  thumbnail?: MediaVariant[];
+  /** The product's variants to choose from (one called "Default" when it has no options). */
+  variants: { id: string; name: string; price: number }[];
+  /** null = the shopper's usual choice (the product as a whole). */
+  variantId: string | null;
+  quantity: number;
+}
+
+export interface BundleItemInput {
+  productId: string;
+  variantId: string | null;
+  quantity: number;
 }
 
 export interface ProductVariantInput {
@@ -217,6 +258,8 @@ export interface ProductInput {
   /** Type-specific details (see PRODUCT_TYPE_SPECS). */
   attributes: ProductAttributes;
   faqs: ProductFaq[];
+  /** Bundles only (else []): the products inside, in order. */
+  bundleItems: BundleItemInput[];
   tags: string[];
   isFeatured: boolean;
 }

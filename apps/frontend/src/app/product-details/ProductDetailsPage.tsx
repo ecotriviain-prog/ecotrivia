@@ -4,7 +4,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductCard, ProductGrid, QuantityInput, SectionHeading,
+  Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductCard, ProductGrid, ProductImage, QuantityInput, SectionHeading,
   StatusMessage,
 } from '@/components';
 import { useCart } from '@/context';
@@ -14,7 +14,7 @@ import { productsApi } from '@/services';
 import { Gallery } from './components/gallery';
 import { VariantPicker } from './components/variant-picker';
 import {
-  Badges, BuyRow, Crumbs, Divider, Facts, Faq, Grid, Info, Notice, Perks, Points, Related, Section, Sections, Specs, Stock, Tagline,
+  Badges, Bundle, BuyRow, Saving, Crumbs, Divider, Facts, Faq, Grid, Info, Notice, Perks, Points, Related, Section, Sections, Specs, Stock, Tagline,
 } from './ProductDetailsPage.style';
 
 /** The common "reasons to buy" list goes inside About rather than in its own section. */
@@ -124,6 +124,31 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
             </Badges>
           )}
           {variant && <PriceTag price={variant.price} compareAtPrice={variant.compareAtPrice} size="lg" />}
+          {variant && product.bundleWorth !== undefined && product.bundleWorth > variant.price && (
+            <Saving>
+              Worth {formatPrice(product.bundleWorth)} bought separately · <strong>you save {formatPrice(product.bundleWorth - variant.price)}</strong>
+            </Saving>
+          )}
+
+          {product.bundleItems.length > 0 && (
+            <Bundle aria-labelledby="bundle-title">
+              <h2 id="bundle-title">What's included</h2>
+              <ul>
+                {product.bundleItems.map((b, i) => {
+                  const body = (
+                    <>
+                      <ProductImage photo={b.product?.photos[0]} sizes="56px" alt="" />
+                      <span>
+                        <strong>{b.quantity} × {b.name}</strong>
+                        {b.variantName && <small>{b.variantName}</small>}
+                      </span>
+                    </>
+                  );
+                  return <li key={i}>{b.product ? <Link to={PATHS.product(b.product.slug)}>{body}</Link> : <div>{body}</div>}</li>;
+                })}
+              </ul>
+            </Bundle>
+          )}
 
           {facts.length > 0 && (
             <Facts aria-label="Quick facts">

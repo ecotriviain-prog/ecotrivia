@@ -158,6 +158,10 @@ model Product {
   images     ProductImage[]
   highlights ProductHighlight[]
   orderItems OrderItem[]
+  /// Bundles only: the products inside.
+  bundleItems BundleItem[] @relation("BundleContents")
+  /// Bundles that include this product.
+  inBundles   BundleItem[] @relation("BundledProduct")
 
   @@index([categoryId])
   @@index([status, isFeatured])
@@ -188,6 +192,7 @@ model ProductVariant {
   image      MediaAsset? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
   cartItems  CartItem[]
   orderItems OrderItem[]
+  inBundles  BundleItem[]
 
   @@unique([productId, optionValues])
   @@index([productId, sortOrder])
@@ -596,4 +601,25 @@ view LiveHeroSlide {
 
   @@map("live_hero_slides")
   @@schema("semantic")
+}
+
+/// One line of a bundle's "What's included": a real product (optionally one variant) and how many.
+/// A product can't be deleted while a bundle includes it; a removed variant falls back to the product.
+model BundleItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  bundleId  String  @map("bundle_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  variantId String? @map("variant_id") @db.Uuid
+  quantity  Int     @default(1)
+  position  Int     @default(0)
+
+  bundle  Product         @relation("BundleContents", fields: [bundleId], references: [id], onDelete: Cascade)
+  product Product         @relation("BundledProduct", fields: [productId], references: [id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([bundleId, position])
+  @@index([productId])
+  @@index([variantId])
+  @@map("bundle_items")
+  @@schema("ingestdb")
 }
