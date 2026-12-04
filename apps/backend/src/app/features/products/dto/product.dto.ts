@@ -40,6 +40,9 @@ import {
   ProductVariantInput,
   BundleItemInput,
   CompanionInput,
+  BULK_LIMITS as BL,
+  BulkPricing,
+  BulkTier,
 } from '@ecotrivia/shared-utility';
 
 const STATUSES: ProductStatus[] = ['DRAFT', 'ACTIVE', 'ARCHIVED'];
@@ -123,6 +126,22 @@ export class ProductStoryBlockDto implements ProductStoryBlock {
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(L.storyTextMax) text: string;
 }
 
+export class BulkTierDto implements BulkTier {
+  @IsInt() @Min(1) @Max(BL.maxQuantity) min: number;
+  @ValidateIf((_, v) => v !== null) @IsInt() @Min(1) @Max(BL.maxQuantity) max: number | null;
+  @IsInt() @Min(0) @Max(BL.maxPercentOff) percentOff: number;
+}
+
+/** Order of bands and the open-ended last band are checked in the service (cleanBulkPricing). */
+export class BulkPricingDto implements BulkPricing {
+  @IsArray() @ArrayMinSize(1, { message: 'Add at least one quantity band' }) @ArrayMaxSize(BL.maxTiers)
+  @ValidateNested({ each: true }) @Type(() => BulkTierDto)
+  tiers: BulkTierDto[];
+
+  @IsArray() @ArrayMaxSize(BL.maxPerks) @IsString({ each: true }) @MaxLength(BL.perkMax, { each: true })
+  perks: string[];
+}
+
 export class SaveProductDto implements ProductInput {
   @Transform(trim) @IsString() @MinLength(2) @MaxLength(L.nameMax)
   name: string;
@@ -140,6 +159,9 @@ export class SaveProductDto implements ProductInput {
 
   @IsOptional() @IsArray() @ArrayMaxSize(L.maxStoryBlocks) @ValidateNested({ each: true }) @Type(() => ProductStoryBlockDto)
   story?: ProductStoryBlockDto[];
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @ValidateNested() @Type(() => BulkPricingDto)
+  bulkPricing?: BulkPricingDto | null;
 
   @IsOptional()
   @Transform(trim)

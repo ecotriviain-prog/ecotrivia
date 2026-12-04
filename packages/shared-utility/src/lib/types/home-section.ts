@@ -25,12 +25,13 @@ export const HOME_SECTION_KINDS: HomeSectionKind[] = [
 ];
 
 /** Background of the band: page colour, soft grey-green, brand green (light text) or warm accent. */
-/** Where a section shows: the home page, or every product page of one type (below the details). */
-export type HomeSectionPage = 'HOME' | ProductType;
-export const HOME_SECTION_PAGES: HomeSectionPage[] = ['HOME', ...PRODUCT_TYPES];
+/** Where a section shows: the home page, every product page of one type (below the details), or
+ *  CORPORATE = every product sold by quote request (bulk pricing), in place of its type's sections. */
+export type HomeSectionPage = 'HOME' | ProductType | 'CORPORATE';
+export const HOME_SECTION_PAGES: HomeSectionPage[] = ['HOME', ...PRODUCT_TYPES, 'CORPORATE'];
 const PAGE_LABEL: Record<HomeSectionPage, string> = {
   HOME: 'Home page', PLANT: 'Plant pages', SEED: 'Seed pages', POT: 'Pot pages', CARE: 'Soil & care pages',
-  TOOL: 'Tool pages', DECOR: 'Decor pages', BUNDLE: 'Bundle pages',
+  TOOL: 'Tool pages', DECOR: 'Decor pages', BUNDLE: 'Bundle pages', CORPORATE: 'Corporate gift pages',
 };
 export const homeSectionPageLabel = (page: HomeSectionPage) => PAGE_LABEL[page];
 

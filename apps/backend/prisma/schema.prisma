@@ -156,6 +156,9 @@ model Product {
   faqs        Json          @default("[]")
   /// "More about" article below the page: [{ heading, text }] (text keeps blank-line paragraphs).
   story       Json          @default("[]")
+  /// Bulk / corporate orders: { tiers: [{ min, max|null, percentOff }], perks: [text] }. Set = sold by quote
+  /// request only (no cart); null = an ordinary product.
+  bulkPricing Json?         @map("bulk_pricing")
   status      ProductStatus @default(DRAFT)
   badge       ProductBadge?
   /// Up to 3 option axes: [{ name: "Size", swatches: false, values: [{ name: "Small" }] }, { name: "Colour", swatches: true, values: [{ name: "White", color: "#ffffff" }] }].
@@ -181,6 +184,7 @@ model Product {
   companions  ProductCompanion[] @relation("CompanionsOf")
   companionOf ProductCompanion[] @relation("CompanionProduct")
   reviews     Review[]
+  enquiries   CorporateEnquiry[]
 
   @@index([categoryId])
   @@index([sizeGuideId])
@@ -461,6 +465,8 @@ view ProductCatalog {
   isFeatured       Boolean       @map("is_featured")
   createdAt        DateTime      @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @map("updated_at") @db.Timestamptz(3)
+  /// Sold by quote request only (has bulk pricing): cards link to the page instead of adding to cart.
+  bulkOnly         Boolean       @map("bulk_only")
 
   @@map("product_catalog")
   @@schema("semantic")
@@ -486,6 +492,8 @@ view ProductDetail {
   highlights  Json
   /// [{ heading, text }]
   story       Json
+  /// { tiers, perks } or null (see Product.bulkPricing).
+  bulkPricing Json?         @map("bulk_pricing")
 
   @@map("product_details")
   @@schema("semantic")
@@ -927,4 +935,45 @@ view ProductRating {
 
   @@map("product_ratings")
   @@schema("semantic")
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+
+  @@schema("ingestdb")
+}
+
+/// A bulk / corporate gifting request from a product page ("Get a quote" or the call-back form).
+/// Anyone can send one (rate-limited); the team follows up from /admin/enquiries.
+model CorporateEnquiry {
+  id          String        @id @default(uuid()) @db.Uuid
+  /// QUOTE = the short form beside the price tiers; CALLBACK = the full call-back form.
+  source      String
+  productId   String?       @map("product_id") @db.Uuid
+  /// Kept as sent, so the request still reads right if the product is renamed or deleted.
+  productName String?       @map("product_name")
+  variantName String?       @map("variant_name")
+  name        String
+  /// 10 digits.
+  phone       String
+  email       String?
+  company     String?
+  /// The quantity band chosen, e.g. "30–50" or "100+".
+  quantity    String?
+  /// SINGLE or MULTIPLE delivery addresses.
+  locations   String?
+  status      EnquiryStatus @default(NEW)
+  /// Team's own notes on the follow-up.
+  note        String        @default("")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([productId])
+  @@map("corporate_enquiries")
+  @@schema("ingestdb")
 }

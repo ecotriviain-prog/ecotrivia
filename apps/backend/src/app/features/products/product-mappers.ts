@@ -65,4 +65,5 @@ export const toProduct = (row: ProductCatalog, urlsFor: UrlsFor): Product => ({
   photos: (row.cardImages as unknown as StoredPhoto[]).map((p) => toPhoto(p, urlsFor)),
   isFeatured: row.isFeatured,
   createdAt: row.createdAt.toISOString(),
+  ...(row.bulkOnly && { bulkOnly: true }),
 });

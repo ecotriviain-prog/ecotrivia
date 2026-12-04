@@ -96,9 +96,11 @@ export class CartService {
   /** Stock of a variant whose product is on the store; 404 otherwise. */
   private async variantStock(variantId: string): Promise<number> {
     const v = isUuid(variantId)
-      ? await this.prisma.productVariant.findUnique({ where: { id: variantId }, select: { stock: true, product: { select: { status: true } } } })
+      ? await this.prisma.productVariant.findUnique({ where: { id: variantId }, select: { stock: true, product: { select: { status: true, bulkPricing: true } } } })
       : null;
     if (!v || v.product.status !== 'ACTIVE') throw new NotFoundException('This product is no longer available');
+    // Corporate gifts are ordered by quote request from their page, never through the cart.
+    if (v.product.bulkPricing !== null) throw new BadRequestException('This product is sold in bulk only. Ask for a quote on its page.');
     return v.stock;
   }
 

@@ -131,6 +131,12 @@ export function HomeSectionsAdminPage() {
           <strong>Always at the top:</strong> hero banners, then the promise strip (from Store settings), then the category
           circles. <strong>Always at the bottom:</strong> the newsletter and footer.
         </Fixed>
+      ) : page === 'CORPORATE' ? (
+        <Fixed>
+          Shown on every product with <strong>bulk pricing</strong> (corporate gifts), after the call-back form and in place of
+          its type’s own sections. Use it for what buyers of bulk gifts want to see: past corporate orders, how branding works,
+          your process.
+        </Fixed>
       ) : (
         <Fixed>
           Shown on every <strong>{PRODUCT_TYPE_SPECS[page].label.toLowerCase()}</strong> product page, below the product’s own

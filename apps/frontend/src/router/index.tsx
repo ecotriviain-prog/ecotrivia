@@ -13,6 +13,7 @@ import {
   ProductEditPage,
   ProductsAdminPage,
   ReviewsAdminPage,
+  EnquiriesAdminPage,
   SizeGuidesAdminPage,
   StoreSettingsPage,
 } from '@/app/admin';
@@ -68,6 +69,7 @@ export const router = createBrowserRouter([
       { path: 'orders/:id', element: <OrderDetailPage /> },
       { path: 'coupons', element: <CouponsAdminPage /> },
       { path: 'reviews', element: <ReviewsAdminPage /> },
+      { path: 'enquiries', element: <EnquiriesAdminPage /> },
       { path: 'settings', element: <StoreSettingsPage /> },
       { path: 'size-guides', element: <SizeGuidesAdminPage /> },
       { path: 'announcements', element: <AnnouncementsAdminPage /> },

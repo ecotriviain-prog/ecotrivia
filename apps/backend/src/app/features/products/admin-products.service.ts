@@ -3,7 +3,9 @@ import {
   AdminProduct,
   CompanionInput,
   AdminProductRow,
+  BulkPricing,
   cleanAttributes,
+  cleanBulkPricing,
   DEFAULT_VARIANT_NAME,
   optionProblems,
   ProductOption,
@@ -136,12 +138,12 @@ export class AdminProductsService {
 
   async create(dto: SaveProductDto): Promise<AdminProduct> {
     if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
-    const { attributes, options, variants } = await this.check(dto, null);
+    const { attributes, options, variants, bulkPricing } = await this.check(dto, null);
     const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
     const { id } = await this.write(() =>
       this.prisma.product.create({
         data: {
-          ...scalars(dto, attributes, options),
+          ...scalars(dto, attributes, options, bulkPricing),
           slug,
           variants: { create: variants.map((v, i) => variantData(v, i)) },
           images: { create: dto.photos.map((p, position) => ({ mediaId: p.imageId, alt: p.alt, position })) },
@@ -159,13 +161,13 @@ export class AdminProductsService {
     const own = new Set(current.variants.map((v) => v.id));
     const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
     if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
-    const { attributes, options, variants } = await this.check(dto, id);
+    const { attributes, options, variants, bulkPricing } = await this.check(dto, id);
     const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
 
     const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
     await this.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await tx.product.update({ where: { id }, data: { ...scalars(dto, attributes, options), slug } });
+        await tx.product.update({ where: { id }, data: { ...scalars(dto, attributes, options, bulkPricing), slug } });
         // Removed options (cart lines using them go too; past orders keep their snapshot).
         await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: [...keep] } } });
         // Clear kept SKUs and choices first so two variants can swap them in one save.
@@ -267,6 +269,14 @@ export class AdminProductsService {
       }
     }
 
+    // Corporate gifting: bands must rise without overlapping; only the last may be open-ended.
+    let bulkPricing: BulkPricing | null = null;
+    if (dto.bulkPricing) {
+      const bulk = cleanBulkPricing(dto.bulkPricing);
+      if (bulk.error) throw new BadRequestException(`Bulk pricing: ${bulk.error}`);
+      bulkPricing = bulk.value!;
+    }
+
     await this.checkBundle(dto, id);
     await this.checkCompanions(dto.companions ?? [], id);
     await this.sizeGuides.assertExists(dto.sizeGuideId);
@@ -280,7 +290,7 @@ export class AdminProductsService {
       const found = await this.prisma.mediaAsset.count({ where: { id: { in: ids }, kind: 'product' } });
       if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
     }
-    return { attributes, options, variants };
+    return { attributes, options, variants, bulkPricing };
   }
 
   /** Only bundles include products; each item is a real, non-bundle product (and one of its variants). */
@@ -407,6 +417,7 @@ export class AdminProductsService {
       attributes: row.attributes as unknown as ProductAttributes,
       faqs: row.faqs as unknown as ProductFaq[],
       story: row.story as unknown as ProductStoryBlock[],
+      ...(row.bulkPricing && { bulkPricing: row.bulkPricing as unknown as BulkPricing }),
       bundleItems: row.bundleItems.map((b) => ({
         productId: b.productId,
         productName: b.product.name,
@@ -441,7 +452,7 @@ const assertSellable = (photos: number, variants: number) => {
   if (!variants) throw new BadRequestException('Add a price before putting the product on the store');
 };
 
-const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: ProductOption[]) => ({
+const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: ProductOption[], bulkPricing: BulkPricing | null) => ({
   name: dto.name,
   type: dto.type,
   tagline: dto.tagline,
@@ -456,6 +467,7 @@ const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: Pr
   tags: dto.tags,
   isFeatured: dto.isFeatured,
   sizeGuideId: dto.sizeGuideId ?? null,
+  bulkPricing: bulkPricing ? (bulkPricing as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
 });
 
 const variantData = (v: SaveProductDto['variants'][number] & { name: string }, sortOrder: number) => ({

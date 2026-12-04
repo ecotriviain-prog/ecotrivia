@@ -14,6 +14,7 @@ import { couponsApi, productsApi } from '@/services';
 import { HomeSections } from '@/components/page-sections';
 import { AboutBox } from './components/about-box';
 import { BoughtTogether } from './components/bought-together';
+import { BulkQuote, CallbackBand } from './components/bulk-quote';
 import { CareCard } from './components/care-card';
 import { DeliveryCheck } from './components/delivery-check';
 import { FaqBlock } from './components/faq-block';
@@ -45,6 +46,8 @@ const LOW_STOCK = 10;
 const firstChoice = (p: ProductDetail) => (p.variants.find((v) => v.stock > 0) ?? p.variants[0])?.id ?? '';
 /** ?variant=<id> opens that exact choice (shared links, back button). */
 const VARIANT_PARAM = 'variant';
+/** Anchor of the corporate call-back form ("talk to our corporate team"). */
+const CALLBACK_ID = 'callback';
 
 export function ProductDetailsPage() {
   const { slug = '' } = useParams();
@@ -121,6 +124,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const perPacket = specs.find((s) => s.key === 'seedsPerPacket')?.value;
   const reasons = product.details.sections.find((x) => x.title === REASONS_TITLE)?.items ?? [];
   const guides = product.details.sections.filter((x) => x.title !== REASONS_TITLE);
+  // Corporate gifts: bands and a quote request instead of the cart.
+  const bulk = product.bulkPricing;
 
   const choose = (id: string) => {
     setVariantId(id);
@@ -215,56 +220,62 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
               product.sizeGuide && <SizeGuideLink guide={product.sizeGuide} current={chosenSize} />
             )}
 
-            {variant && (
-              <PriceRow>
-                <PriceTag price={variant.price} compareAtPrice={variant.compareAtPrice} size="lg" />
-                <small>Inclusive of all taxes</small>
-              </PriceRow>
-            )}
-            {variant && product.bundleWorth !== undefined && product.bundleWorth > variant.price && (
-              <Saving>
-                Worth {formatPrice(product.bundleWorth)} bought separately · <strong>you save {formatPrice(product.bundleWorth - variant.price)}</strong>
-              </Saving>
-            )}
-
-            {outOfStock ? (
-              <Stock $tone="out" aria-live="polite">
-                <Icon name="alert" size={18} /> {hasOptions ? 'This choice is out of stock' : 'Out of stock'}
-              </Stock>
-            ) : stock <= LOW_STOCK ? (
-              <StockMeter aria-live="polite">
-                <span>Only <strong>{stock}</strong> left in stock</span>
-                <i aria-hidden><b style={{ width: `${(stock / LOW_STOCK) * 100}%` }} /></i>
-              </StockMeter>
+            {bulk ? (
+              <BulkQuote productId={product.id} variant={variant} pricing={bulk} callbackId={CALLBACK_ID} />
             ) : (
-              <Stock $tone="ok" aria-live="polite"><Icon name="check" size={18} /> In stock</Stock>
+              <>
+                {variant && (
+                  <PriceRow>
+                    <PriceTag price={variant.price} compareAtPrice={variant.compareAtPrice} size="lg" />
+                    <small>Inclusive of all taxes</small>
+                  </PriceRow>
+                )}
+                {variant && product.bundleWorth !== undefined && product.bundleWorth > variant.price && (
+                  <Saving>
+                    Worth {formatPrice(product.bundleWorth)} bought separately · <strong>you save {formatPrice(product.bundleWorth - variant.price)}</strong>
+                  </Saving>
+                )}
+
+                {outOfStock ? (
+                  <Stock $tone="out" aria-live="polite">
+                    <Icon name="alert" size={18} /> {hasOptions ? 'This choice is out of stock' : 'Out of stock'}
+                  </Stock>
+                ) : stock <= LOW_STOCK ? (
+                  <StockMeter aria-live="polite">
+                    <span>Only <strong>{stock}</strong> left in stock</span>
+                    <i aria-hidden><b style={{ width: `${(stock / LOW_STOCK) * 100}%` }} /></i>
+                  </StockMeter>
+                ) : (
+                  <Stock $tone="ok" aria-live="polite"><Icon name="check" size={18} /> In stock</Stock>
+                )}
+
+                {settings?.giftNotes && (
+                  <Gift><Icon name="gift" size={18} /> Sending it as a gift? Add a free hand-written note at checkout.</Gift>
+                )}
+
+                <BuyRow ref={buyRowRef}>
+                  <QuantityInput value={quantity} onChange={setQuantity} max={max} disabled={outOfStock} />
+                  <Button size="lg" startIcon="cart" onClick={() => handleAdd()} disabled={outOfStock || adding}>
+                    {adding ? 'Adding…' : 'Add to cart'}
+                  </Button>
+                  <Button size="lg" variant="outlined" onClick={() => handleAdd(true)} disabled={outOfStock || adding}>
+                    Buy it now
+                  </Button>
+                </BuyRow>
+
+                {notice &&
+                  (notice.ok ? (
+                    <Notice role="status"><Icon name="check" size={18} /> {notice.text} <Link to={PATHS.cart}>View cart</Link></Notice>
+                  ) : (
+                    <FormError role="alert"><Icon name="alert" size={18} /> {notice.text}</FormError>
+                  ))}
+
+                {settings && <OffersBox offers={offers ?? []} freeOver={settings.delivery.freeOver} />}
+              </>
             )}
-
-            {settings?.giftNotes && (
-              <Gift><Icon name="gift" size={18} /> Sending it as a gift? Add a free hand-written note at checkout.</Gift>
-            )}
-
-            <BuyRow ref={buyRowRef}>
-              <QuantityInput value={quantity} onChange={setQuantity} max={max} disabled={outOfStock} />
-              <Button size="lg" startIcon="cart" onClick={() => handleAdd()} disabled={outOfStock || adding}>
-                {adding ? 'Adding…' : 'Add to cart'}
-              </Button>
-              <Button size="lg" variant="outlined" onClick={() => handleAdd(true)} disabled={outOfStock || adding}>
-                Buy it now
-              </Button>
-            </BuyRow>
-
-            {notice &&
-              (notice.ok ? (
-                <Notice role="status"><Icon name="check" size={18} /> {notice.text} <Link to={PATHS.cart}>View cart</Link></Notice>
-              ) : (
-                <FormError role="alert"><Icon name="alert" size={18} /> {notice.text}</FormError>
-              ))}
-
-            {settings && <OffersBox offers={offers ?? []} freeOver={settings.delivery.freeOver} />}
 
             {/* Promises from store settings: each shown only while the admin has it on. */}
-            {(!!guarantee || !!returnsDays) && (
+            {!bulk && (!!guarantee || !!returnsDays) && (
               <Bands aria-label="Our promises">
                 {guarantee && (
                   <li data-strong><Icon name="shield" size={20} /> Arrived damaged? Tell us within {guarantee} days of delivery for a free replacement</li>
@@ -282,7 +293,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           </Info>
         </Grid>
 
-        <BoughtTogether product={product} variant={variant} companions={product.companions ?? []} />
+        {!bulk && <BoughtTogether product={product} variant={variant} companions={product.companions ?? []} />}
 
         {isPlant && (paragraphs.length > 0 || guides.length > 0) && (
           <Sections aria-label="Product information">
@@ -305,8 +316,10 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
 
       {isPlant && <ReasonsBand reasons={reasons} noun="plant" photo={product.photos[1] ?? product.photos[0]} />}
 
-      {/* What the admin built for every product page of this type (Page sections). */}
-      <HomeSections page={product.type} />
+      {bulk && <CallbackBand id={CALLBACK_ID} productId={product.id} variant={variant} pricing={bulk} />}
+
+      {/* What the admin built for every product page of this type, or of every corporate gift (Page sections). */}
+      <HomeSections page={bulk ? 'CORPORATE' : product.type} />
 
       <Container>
         <ProductShelf title="You may also like" products={related} />
@@ -318,12 +331,12 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         {settings?.support && (
           <SupportBanner
             support={settings.support}
-            title={isPlant || product.type === 'SEED' ? 'Stuck with plant care?' : 'Questions about this product?'}
+            title={bulk ? 'Questions about bulk orders?' : isPlant || product.type === 'SEED' ? 'Stuck with plant care?' : 'Questions about this product?'}
           />
         )}
       </Container>
 
-      <StickyBuyBar
+      {!bulk && <StickyBuyBar
         product={product}
         variant={variant}
         shown={barShown}
@@ -331,7 +344,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         onAdd={() => handleAdd()}
         adding={adding}
         outOfStock={outOfStock}
-      />
+      />}
     </>
   );
 }

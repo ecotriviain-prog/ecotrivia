@@ -22,7 +22,9 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
   const [main, hover] = product.photos;
   const hasRange = product.maxPrice > product.price;
   // A product with options is chosen on its page; a simple one goes straight into the cart.
-  const quickAdd = product.variantCount === 1 && !!product.defaultVariantId;
+  // Corporate gifts are ordered by quote request on their page, never added from a card.
+  const quickAdd = !product.bulkOnly && product.variantCount === 1 && !!product.defaultVariantId;
+  const goLabel = product.bulkOnly ? 'Get a bulk quote' : 'Choose options';
 
   const handleAdd = async () => {
     if (!quickAdd) return navigate(href);
@@ -59,8 +61,8 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
           <IconButton
             icon={quickAdd ? 'cart' : 'arrowRight'}
             variant="primary"
-            aria-label={quickAdd ? `Add ${product.name} to cart` : `Choose options for ${product.name}`}
-            title={quickAdd ? 'Add to cart' : 'Choose options'}
+            aria-label={quickAdd ? `Add ${product.name} to cart` : `${goLabel} for ${product.name}`}
+            title={quickAdd ? 'Add to cart' : goLabel}
             onClick={handleAdd}
             disabled={!product.inStock || adding}
           />

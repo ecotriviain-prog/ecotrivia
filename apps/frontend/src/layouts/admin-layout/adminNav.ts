@@ -38,6 +38,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminReviews,
   },
   {
+    label: 'Enquiries',
+    description: 'Corporate quote and call-back requests',
+    icon: 'mail',
+    to: PATHS.adminEnquiries,
+  },
+  {
     label: 'Coupons',
     description: 'Discount codes for checkout',
     icon: 'tag',

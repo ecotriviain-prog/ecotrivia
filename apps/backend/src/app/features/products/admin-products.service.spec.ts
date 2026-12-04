@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
@@ -152,6 +153,25 @@ describe('AdminProductsService rules', () => {
     const story = [{ heading: 'Why drainage matters', text: 'Roots need air.\n\nWet soil rots them.' }, { heading: 'Tips', text: 'Mix in perlite.' }];
     await expect(service.create(input({ story }))).rejects.toThrow('stop');
     expect(prisma.product.create.mock.calls[0][0].data.story).toEqual(story);
+  });
+
+  describe('bulk pricing', () => {
+    const tier = (min: number, max: number | null, percentOff: number) => ({ min, max, percentOff });
+
+    it('refuses bands that overlap, an open band before the last, and too many perks', async () => {
+      await expect(service.create(input({ bulkPricing: { tiers: [tier(30, 50, 10), tier(50, 100, 20)], perks: [] } }))).rejects.toThrow('starts inside band 1');
+      await expect(service.create(input({ bulkPricing: { tiers: [tier(30, null, 10), tier(60, 100, 20)], perks: [] } }))).rejects.toThrow('only the last band');
+      await expect(service.create(input({ bulkPricing: { tiers: [tier(30, 50, 10)], perks: ['a', 'b', 'c', 'd', 'e'] } }))).rejects.toThrow('At most 4 perks');
+    });
+
+    it('saves tidied bands and perks, and null when switched off', async () => {
+      prisma.product.create.mockRejectedValue(new Error('stop'));
+      const bulkPricing = { tiers: [tier(30, 50, 25), tier(51, null, 34)], perks: [' GST invoice available ', ''] };
+      await expect(service.create(input({ bulkPricing }))).rejects.toThrow('stop');
+      expect(prisma.product.create.mock.calls[0][0].data.bulkPricing).toEqual({ tiers: bulkPricing.tiers, perks: ['GST invoice available'] });
+      await expect(service.create(input())).rejects.toThrow('stop');
+      expect(prisma.product.create.mock.calls[1][0].data.bulkPricing).toBe(Prisma.DbNull);
+    });
   });
 
   it('will not delete a product that is inside a bundle', async () => {

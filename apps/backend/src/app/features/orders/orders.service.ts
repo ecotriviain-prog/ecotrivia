@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { cleanGiftMessage, GIFT_NOTE_MAX, Order, ShippingAddress } from '@ecotrivia/shared-utility';
-import type { Prisma } from '../../../generated/prisma/client';
+import { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
@@ -47,7 +47,7 @@ export class OrdersService {
     const row = await this.prisma.$transaction(async (tx) => {
       for (const item of cart.items) {
         const { count } = await tx.productVariant.updateMany({
-          where: { id: item.variantId, stock: { gte: item.quantity }, product: { status: 'ACTIVE' } },
+          where: { id: item.variantId, stock: { gte: item.quantity }, product: { status: 'ACTIVE', bulkPricing: { equals: Prisma.DbNull } } },
           data: { stock: { decrement: item.quantity } },
         });
         if (count === 0) {

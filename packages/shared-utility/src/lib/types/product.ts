@@ -1,3 +1,4 @@
+import type { BulkPricing } from './corporate';
 import type { RatingSummary } from './review';
 import type { MediaAsset, MediaVariant } from './media';
 import type { ProductOption } from './product-options';
@@ -80,6 +81,8 @@ export interface Product {
   createdAt: string;
   /** Star average and count of published reviews (absent with none). */
   rating?: { average: number; count: number };
+  /** Sold by quote request only (corporate gifting): cards link to the page instead of adding to cart. */
+  bulkOnly?: boolean;
 }
 
 export interface ProductVariant {
@@ -145,6 +148,8 @@ export interface ProductDetail extends Product {
   faqs: ProductFaq[];
   /** "More about" article below the page. */
   story: ProductStoryBlock[];
+  /** Corporate gifting: quantity bands and perks (absent = an ordinary product with a cart). */
+  bulkPricing?: BulkPricing;
   /** Published reviews' summary (absent with none). */
   ratingSummary?: RatingSummary;
   /** Bundles only: the products inside, in order. */
@@ -234,6 +239,8 @@ export interface AdminProduct {
   attributes: ProductAttributes;
   faqs: ProductFaq[];
   story: ProductStoryBlock[];
+  /** Corporate gifting (absent = ordinary product). */
+  bulkPricing?: BulkPricing;
   /** Bundles only: the products inside. */
   bundleItems: AdminBundleItem[];
   /** "Frequently bought together" (quantity is always 1). */
@@ -310,6 +317,8 @@ export interface ProductInput {
   faqs: ProductFaq[];
   /** "More about" article (left out = none). */
   story?: ProductStoryBlock[];
+  /** Corporate gifting: set = sold by quote request only (null or left out = ordinary product). */
+  bulkPricing?: BulkPricing | null;
   /** Bundles only (else []): the products inside, in order. */
   bundleItems: BundleItemInput[];
   /** "Frequently bought together" (left out = none). */

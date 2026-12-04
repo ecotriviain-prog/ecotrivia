@@ -30,6 +30,7 @@ import { BundleEditor } from './components/bundle-editor';
 import { AttributeDrafts, AttributeFields, fromAttributeDrafts, toAttributeDrafts } from './components/attribute-fields';
 import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from './components/faq-editor';
 import { newStoryDraft, StoryDraft, StoryEditor, storyProblem } from './components/story-editor';
+import { BulkDraft, BulkEditor, fromBulkDraft, toBulkDraft } from './components/bulk-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
 import { PhotoDraft, PhotoManager } from './components/photo-manager';
 import {
@@ -72,6 +73,8 @@ interface Draft {
   faqs: FaqDraft[];
   /** "More about" article blocks. */
   story: StoryDraft[];
+  /** Corporate gifting: quantity bands and perks (off = ordinary product). */
+  bulk: BulkDraft;
   /** Bundles only. */
   bundleItems: AdminBundleItem[];
   /** Frequently bought together: offered beside this product, one exact option each. */
@@ -98,6 +101,7 @@ const emptyDraft = (): Draft => ({
   attrs: {},
   faqs: [],
   story: [],
+  bulk: toBulkDraft(),
   bundleItems: [],
   companions: [],
   slug: '',
@@ -121,6 +125,7 @@ const toDraft = (p: AdminProduct): Draft => {
     attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
     faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
     story: (p.story ?? []).map((b) => newStoryDraft(b.heading, b.text)),
+    bulk: toBulkDraft(p.bulkPricing),
     bundleItems: p.bundleItems,
     companions: p.companions ?? [],
     slug: p.slug,
@@ -152,6 +157,7 @@ const toInput = (d: Draft): ProductInput => ({
   faqs: d.faqs
     .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
     .filter((f) => f.question || f.answer),
+  bulkPricing: fromBulkDraft(d.bulk).value,
   bundleItems: d.type === 'BUNDLE' ? d.bundleItems.map((b) => ({ productId: b.productId, variantId: b.variantId, quantity: b.quantity })) : [],
   companions: d.companions.map((c) => ({ productId: c.productId, variantId: c.variantId })),
   slug: d.slug.trim() || undefined,
@@ -169,6 +175,12 @@ const toInput = (d: Draft): ProductInput => ({
   sizeGuideId: d.sizeGuideId || null,
 });
 
+/** Lowest price typed in, for the bulk bands' per-unit prices. */
+const cheapestPrice = (p: PricingDraft) => {
+  const prices = p.variants.map((v) => Number(v.price)).filter((n) => n > 0);
+  return prices.length ? Math.min(...prices) : undefined;
+};
+
 /** Everything that would stop a save, in reading order. */
 function problemsOf(d: Draft): string[] {
   const out: string[] = [];
@@ -178,6 +190,8 @@ function problemsOf(d: Draft): string[] {
   if (d.type && Object.keys(checkedAttributes(d).errors).length) out.push(`Fix the marked boxes in ${PRODUCT_TYPE_SPECS[d.type].detailsTitle.toLowerCase()}.`);
   if (d.faqs.some((f) => faqProblem(f))) out.push('Each question needs an answer (or remove it).');
   if (d.story.some((b) => storyProblem(b))) out.push('Each article block needs a heading and some text (or remove it).');
+  const bulkError = fromBulkDraft(d.bulk).error;
+  if (bulkError) out.push(`Bulk pricing: ${bulkError}`);
   if (d.type === 'BUNDLE') {
     if (d.bundleItems.some((b) => !Number.isInteger(b.quantity) || b.quantity < 1 || b.quantity > PRODUCT_LIMITS.maxBundleQuantity)) {
       out.push(`Each bundle item needs a quantity from 1 to ${PRODUCT_LIMITS.maxBundleQuantity}.`);
@@ -493,6 +507,20 @@ export function ProductEditPage() {
                   <BundleEditor items={draft.bundleItems} onChange={(b) => set('bundleItems', b)} selfId={product?.id} showErrors={showErrors} disabled={saving} />
                 </Panel>
               )}
+
+              <Panel aria-labelledby="p-bulk">
+                <PanelHead>
+                  <h2 id="p-bulk">Bulk &amp; corporate orders</h2>
+                  <p>For corporate gifts. When on, the page shows your quantity bands and takes quote and call-back requests instead of Add to cart. Requests arrive in Enquiries.</p>
+                </PanelHead>
+                <BulkEditor
+                  draft={draft.bulk}
+                  onChange={(b) => set('bulk', b)}
+                  price={cheapestPrice(draft.pricing)}
+                  showErrors={showErrors}
+                  disabled={saving}
+                />
+              </Panel>
 
               <Panel aria-labelledby="p-companions">
                 <PanelHead>
