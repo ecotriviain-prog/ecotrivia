@@ -51,10 +51,20 @@ export const Nav = styled.nav`
   gap: ${({ theme }) => theme.space.xxs};
   align-content: start;
   flex: 1;
+  /* Logo and footer stay put; the list scrolls when it is taller than the window. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-right: -${({ theme }) => theme.space.sm};
+  padding-right: ${({ theme }) => theme.space.sm};
 
   ${media.md} {
     display: flex;
     overflow-x: auto;
+    overflow-y: visible;
+    margin-right: 0;
+    padding-right: 0;
   }
 `;
 

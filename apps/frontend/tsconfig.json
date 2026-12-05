@@ -10,9 +10,8 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "types": ["vite/client"],
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
+      "@/*": ["./src/*"],
       "@ecotrivia/shared-utility": ["../../packages/shared-utility/src/index.ts"]
     }
   },
