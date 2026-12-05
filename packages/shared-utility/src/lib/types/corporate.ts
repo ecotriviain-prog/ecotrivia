@@ -58,21 +58,24 @@ export function cleanBulkPricing(input: BulkPricing): { value?: BulkPricing; err
 
 // ─── Enquiries ───
 
-/** QUOTE = the short form beside the tiers; CALLBACK = the full call-back form below. */
-export type EnquirySource = 'QUOTE' | 'CALLBACK';
+/** QUOTE = the short form beside the tiers; CALLBACK = the full call-back form below;
+ *  SERVICE = the Garden Services call-back form (no product: a city and a service instead). */
+export type EnquirySource = 'QUOTE' | 'CALLBACK' | 'SERVICE';
+export const ENQUIRY_SOURCE_LABEL: Record<EnquirySource, string> = { QUOTE: 'Quote', CALLBACK: 'Call-back', SERVICE: 'Garden services' };
 export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
 export const ENQUIRY_STATUSES: EnquiryStatus[] = ['NEW', 'CONTACTED', 'CLOSED'];
 export const ENQUIRY_STATUS_LABEL: Record<EnquiryStatus, string> = { NEW: 'New', CONTACTED: 'Contacted', CLOSED: 'Closed' };
 export type EnquiryLocations = 'SINGLE' | 'MULTIPLE';
 export const ENQUIRY_LOCATIONS_LABEL: Record<EnquiryLocations, string> = { SINGLE: 'Single location', MULTIPLE: 'Multiple locations' };
 
-export const ENQUIRY_LIMITS = { nameMax: 80, emailMax: 200, companyMax: 120, quantityMax: 40, noteMax: 2000 } as const;
+export const ENQUIRY_LIMITS = { nameMax: 80, emailMax: 200, companyMax: 120, quantityMax: 40, noteMax: 2000, cityMax: 40, serviceMax: 60, messageMax: 500 } as const;
 
-/** What a product page sends. The call-back form also needs email, company and locations. */
+/** What a product page sends. The call-back form also needs email, company and locations.
+ *  The Garden Services form sends no product but a city and a service from its section's lists. */
 export interface EnquiryInput {
   source: EnquirySource;
-  /** The product page it came from. */
-  productId: string;
+  /** The product page it came from (not for SERVICE). */
+  productId?: string;
   variantId?: string;
   name: string;
   /** 10 digits. */
@@ -82,6 +85,10 @@ export interface EnquiryInput {
   /** A tier label of the product, e.g. "30–50". */
   quantity?: string;
   locations?: EnquiryLocations;
+  /** SERVICE: one of the form's cities and services, and an optional message. */
+  city?: string;
+  service?: string;
+  message?: string;
 }
 
 export interface AdminEnquiry {
@@ -97,6 +104,9 @@ export interface AdminEnquiry {
   company?: string;
   quantity?: string;
   locations?: EnquiryLocations;
+  city?: string;
+  service?: string;
+  message?: string;
   note: string;
   createdAt: string;
   updatedAt: string;

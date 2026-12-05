@@ -1,9 +1,10 @@
-import { PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ecotrivia/shared-utility';
+import { COLLECTION_SECTION_PAGES, PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ecotrivia/shared-utility';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   Button, Container, Heading, Icon, IconButton, Loader, ProductCard, ProductGrid, Select, StatusMessage, Text,
 } from '@/components';
+import { HomeSections } from '@/components/page-sections';
 import { useAsync } from '@/hooks/useAsync';
 import { categoriesApi, productsApi } from '@/services';
 import { choiceCount, Choices, readChoices, readSort, writeChoices } from './choices';
@@ -64,7 +65,9 @@ export function ShopPage() {
   const totalPages = data ? Math.ceil(data.total / data.pageSize) : 1;
   const filtered = choiceCount(choices) > 0 || choices.category !== baseCategory;
 
+  const sectionPage = baseCategory ? COLLECTION_SECTION_PAGES[baseCategory] : undefined;
   return (
+    <>
     <Container>
       <Page>
         <TitleBlock>
@@ -125,5 +128,8 @@ export function ShopPage() {
 
       <FilterDrawer open={filtersOpen} onClose={() => setFiltersOpen(false)} scope={scope} applied={choices} onApply={apply} />
     </Container>
+    {/* Collections with a page of their own (Gifting) show its admin-built sections under the products. */}
+    {sectionPage && <HomeSections page={sectionPage} />}
+    </>
   );
 }

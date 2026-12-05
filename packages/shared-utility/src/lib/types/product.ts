@@ -273,6 +273,8 @@ export interface AdminProduct {
   status: ProductStatus;
   badge?: ProductBadge;
   categoryId: string;
+  /** "Also show in": other categories that list this product too (e.g. Gifting). */
+  extraCategoryIds: string[];
   options: ProductOption[];
   variants: ProductVariant[];
   photos: AdminProductPhoto[];
@@ -348,6 +350,8 @@ export interface ProductInput {
   status: ProductStatus;
   badge: ProductBadge | null;
   categoryId: string;
+  /** "Also show in": other categories that list this product too (left out = none). */
+  extraCategoryIds?: string[];
   options: ProductOption[];
   variants: ProductVariantInput[];
   /** In display order; the first is the main photo. */

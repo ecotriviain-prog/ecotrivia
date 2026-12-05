@@ -133,6 +133,8 @@ model Category {
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children  Category[] @relation("CategoryTree")
   products  Product[]
+  /// Products from other categories listed here too ("Also show in").
+  extraProducts ProductExtraCategory[]
   menuItems MenuItem[]
 
   @@index([parentId])
@@ -185,6 +187,8 @@ model Product {
   companionOf ProductCompanion[] @relation("CompanionProduct")
   reviews     Review[]
   enquiries   CorporateEnquiry[]
+  /// "Also show in": other categories that list this product too.
+  extraCategories ProductExtraCategory[]
 
   @@index([categoryId])
   @@index([sizeGuideId])
@@ -476,6 +480,8 @@ view ProductCatalog {
   attributes       Json
   /// One line under the name on cards and the product page.
   tagline          String?
+  /// "Also show in": the other categories that list it.
+  extraCategoryIds String[]      @map("extra_category_ids") @db.Uuid
 
   @@map("product_catalog")
   @@schema("semantic")
@@ -956,6 +962,21 @@ enum EnquiryStatus {
 
 /// A bulk / corporate gifting request from a product page ("Get a quote" or the call-back form).
 /// Anyone can send one (rate-limited); the team follows up from /admin/enquiries.
+/// "Also show in": a product listed in a category besides its own (e.g. Gifting).
+model ProductExtraCategory {
+  productId  String   @map("product_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+  @@map("product_extra_categories")
+  @@schema("ingestdb")
+}
+
 model CorporateEnquiry {
   id          String        @id @default(uuid()) @db.Uuid
   /// QUOTE = the short form beside the price tiers; CALLBACK = the full call-back form.
@@ -973,6 +994,10 @@ model CorporateEnquiry {
   quantity    String?
   /// SINGLE or MULTIPLE delivery addresses.
   locations   String?
+  /// SERVICE requests: the city and service chosen on the form, and an optional message.
+  city        String?
+  service     String?
+  message     String?
   status      EnquiryStatus @default(NEW)
   /// Team's own notes on the follow-up.
   note        String        @default("")

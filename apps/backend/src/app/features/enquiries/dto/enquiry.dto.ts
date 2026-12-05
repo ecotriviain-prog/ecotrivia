@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import {
   AdminEnquiryUpdate, ENQUIRY_LIMITS as L, ENQUIRY_STATUSES, EnquiryInput, EnquiryLocations, EnquirySource, EnquiryStatus,
 } from '@ecotrivia/shared-utility';
@@ -9,13 +9,14 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const digits = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.replace(/[\s-]/g, '').replace(/^(\+91|0)(?=\d{10}$)/, '') : value;
 const emptyToUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value);
-const SOURCES: EnquirySource[] = ['QUOTE', 'CALLBACK'];
+const SOURCES: EnquirySource[] = ['QUOTE', 'CALLBACK', 'SERVICE'];
 const LOCATIONS: EnquiryLocations[] = ['SINGLE', 'MULTIPLE'];
 
 /** Which fields the call-back form needs beyond these is checked in the service. */
 export class SaveEnquiryDto implements EnquiryInput {
   @IsIn(SOURCES) source: EnquirySource;
-  @IsUUID('all') productId: string;
+  /** Product requests only (SERVICE has none). */
+  @ValidateIf((o: SaveEnquiryDto) => o.source !== 'SERVICE') @IsUUID('all') productId?: string;
   @IsOptional() @IsUUID('all') variantId?: string;
   @Transform(trim) @IsString() @MinLength(2, { message: 'Enter your name' }) @MaxLength(L.nameMax) name: string;
   @Transform(digits) @IsString() @Matches(/^[6-9]\d{9}$/, { message: 'Enter a 10-digit mobile number' }) phone: string;
@@ -23,6 +24,10 @@ export class SaveEnquiryDto implements EnquiryInput {
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(L.companyMax) company?: string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(L.quantityMax) quantity?: string;
   @IsOptional() @IsIn(LOCATIONS) locations?: EnquiryLocations;
+  /** SERVICE: checked against the Garden Services form's own lists in the service. */
+  @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(L.cityMax) city?: string;
+  @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(L.serviceMax) service?: string;
+  @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(L.messageMax) message?: string;
 }
 
 export class AdminEnquiryQueryDto {

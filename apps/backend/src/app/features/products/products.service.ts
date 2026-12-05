@@ -119,7 +119,7 @@ export class ProductsService {
     const filters = parseFilters(query.filters);
     const [found, all] = await Promise.all([
       this.scope(query).then((where) =>
-        this.prisma.productCatalog.findMany({ where, select: { id: true, price: true, inStock: true, categoryId: true, type: true, attributes: true } }),
+        this.prisma.productCatalog.findMany({ where, select: { id: true, price: true, inStock: true, categoryId: true, extraCategoryIds: true, type: true, attributes: true } }),
       ),
       this.prisma.categorySummary.findMany({ select: { id: true, slug: true, name: true, parentId: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     ]);
@@ -155,7 +155,10 @@ export class ProductsService {
     };
     const categories = all
       .filter((c) => c.parentId === (current?.id ?? null))
-      .map((c) => { const ids = below(c.id); return { slug: c.slug, name: c.name, count: matching.filter((r) => ids.has(r.categoryId)).length }; })
+      .map((c) => {
+        const ids = below(c.id);
+        return { slug: c.slug, name: c.name, count: matching.filter((r) => ids.has(r.categoryId) || r.extraCategoryIds.some((e) => ids.has(e))).length };
+      })
       .filter((c) => c.count > 0);
 
     const prices = rows.map((r) => r.price);
@@ -171,18 +174,24 @@ export class ProductsService {
   /** The collection itself: category (with everything below it), search and sale, on the store. */
   private async scope(q: ProductFiltersDto): Promise<Prisma.ProductCatalogWhereInput> {
     // A parent category also lists its subcategories' products (404 for an unknown category).
+    // A product also shown in the collection is listed only while its own category is on the store.
     const categoryIds = q.category ? await this.categories.idsForShop(q.category) : await this.categories.visibleIds();
+    const visible = q.category ? await this.categories.visibleIds() : categoryIds;
     const term = q.search?.trim();
     return {
-      ...this.onStore(categoryIds),
-      ...(q.sale && { discountPercent: { gt: 0 } }),
-      ...(term && {
-        OR: [
-          { name: { contains: term, mode: 'insensitive' } },
-          { categoryName: { contains: term, mode: 'insensitive' } },
-          { tags: { has: term.toLowerCase() } },
-        ],
-      }),
+      AND: [
+        q.category ? { ...this.inCollection(categoryIds), categoryId: { in: visible } } : this.onStore(categoryIds),
+        ...(q.sale ? [{ discountPercent: { gt: 0 } }] : []),
+        ...(term
+          ? [{
+              OR: [
+                { name: { contains: term, mode: 'insensitive' as const } },
+                { categoryName: { contains: term, mode: 'insensitive' as const } },
+                { tags: { has: term.toLowerCase() } },
+              ],
+            }]
+          : []),
+      ],
     };
   }
 
@@ -354,6 +363,15 @@ export class ProductsService {
   /** On the store: active, has something to buy, and its category is shown. */
   private onStore(categoryIds: string[]): Prisma.ProductCatalogWhereInput {
     return { status: 'ACTIVE', variantCount: { gt: 0 }, categoryId: { in: categoryIds } };
+  }
+
+  /** A collection: products whose own category is one of these, or that are also shown in one ("Also show in"). */
+  private inCollection(categoryIds: string[]): Prisma.ProductCatalogWhereInput {
+    return {
+      status: 'ACTIVE',
+      variantCount: { gt: 0 },
+      OR: [{ categoryId: { in: categoryIds } }, { extraCategoryIds: { hasSome: categoryIds } }],
+    };
   }
 
   /** Adds each product's star rating (one query for the lot). */

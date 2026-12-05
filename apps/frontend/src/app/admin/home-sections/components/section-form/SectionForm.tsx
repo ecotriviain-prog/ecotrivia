@@ -47,13 +47,21 @@ const TITLE_LABEL: Partial<Record<HomeSectionKind, string>> = {
   COMPARISON: 'What is compared',
   LOGOS: 'Name (read aloud to blind shoppers)',
   SPLIT: 'Describe the photo',
+  FAQ: 'Question',
+  STEPS: 'Step heading',
 };
 const TEXT_LABEL: Partial<Record<HomeSectionKind, string>> = {
   REVIEWS: 'What they said',
   STORES: 'Address',
   SPLIT: 'Paragraph (a blank line starts a new one)',
   ARTICLES: 'Short excerpt',
+  FAQ: 'Answer',
+  STEPS: 'What happens (optional)',
 };
+
+/** One choice per line while editing; the shared cleaner trims, dedupes and drops blank lines. */
+const lines = (list?: string[]) => (list ?? []).join('\n');
+const toList = (text: string) => text.split('\n');
 
 export function SectionForm({ initial, page, onSubmit, onCancel }: Props) {
   const [draft, setDraft] = useState<Draft | undefined>(initial && draftOf(initial));
@@ -256,6 +264,30 @@ export function SectionForm({ initial, page, onSubmit, onCancel }: Props) {
 
       {draft.kind === 'HELP' && button}
 
+      {draft.kind === 'CALLBACK' && (
+        <Block>
+          <BlockTitle>Form choices</BlockTitle>
+          <Hint>Shoppers pick one city and one service. Only list what you really offer: requests arrive in Enquiries.</Hint>
+          <FormRow>
+            <Field>
+              <span>Cities you serve <Hint>(one per line, up to {L.citiesMax})</Hint></span>
+              <TextArea rows={6} value={lines(draft.config.cities)} placeholder={'Hyderabad\nBengaluru'}
+                onChange={(e) => setConfig({ cities: toList(e.target.value) })} />
+            </Field>
+            <Field>
+              <span>Services <Hint>(one per line, up to {L.servicesMax})</Hint></span>
+              <TextArea rows={6} value={lines(draft.config.services)} placeholder={'Balcony garden setup\nPlant care visit'}
+                onChange={(e) => setConfig({ services: toList(e.target.value) })} />
+            </Field>
+          </FormRow>
+          <Field>
+            <span>Button words <Hint>(optional)</Hint></span>
+            <Input value={draft.config.buttonLabel ?? ''} maxLength={L.linkLabelMax} placeholder="Request a call back"
+              onChange={(e) => setConfig({ buttonLabel: e.target.value })} />
+          </Field>
+        </Block>
+      )}
+
       {draft.kind === 'COMPARISON' && (
         <Block>
           <BlockTitle>Columns <Hint>(the first one is your shop and is highlighted)</Hint></BlockTitle>
@@ -377,8 +409,8 @@ export function SectionForm({ initial, page, onSubmit, onCancel }: Props) {
       )}
 
       <ToggleRow>
-        <Switch checked={draft.isActive} onChange={(isActive) => set({ isActive })} aria-label="Show on the home page" />
-        <span>Show on the home page</span>
+        <Switch checked={draft.isActive} onChange={(isActive) => set({ isActive })} aria-label="Show on the page" />
+        <span>Show on the page</span>
       </ToggleRow>
 
       {problems.length > 0 && (

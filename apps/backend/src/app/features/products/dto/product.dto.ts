@@ -179,6 +179,10 @@ export class SaveProductDto implements ProductInput {
 
   @IsUUID('4') categoryId: string;
 
+  /** "Also show in": other categories that list it too. */
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsUUID('4', { each: true })
+  extraCategoryIds?: string[];
+
   @IsArray() @ArrayMaxSize(OL.maxOptions) @ValidateNested({ each: true }) @Type(() => ProductOptionDto)
   options: ProductOptionDto[];
 

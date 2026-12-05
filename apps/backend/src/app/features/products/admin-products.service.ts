@@ -62,6 +62,7 @@ const FULL = {
     },
   },
   inBundles: { include: { bundle: { select: { id: true, name: true } } } },
+  extraCategories: { select: { categoryId: true }, orderBy: { createdAt: 'asc' } },
   _count: { select: { orderItems: true } },
 } satisfies Prisma.ProductInclude;
 type FullRow = Prisma.ProductGetPayload<{ include: typeof FULL }>;
@@ -138,7 +139,7 @@ export class AdminProductsService {
 
   async create(dto: SaveProductDto): Promise<AdminProduct> {
     if (dto.variants.some((v) => v.id)) throw new BadRequestException('A new product has no saved options yet');
-    const { attributes, options, variants, bulkPricing } = await this.check(dto, null);
+    const { attributes, options, variants, bulkPricing, extraCategoryIds } = await this.check(dto, null);
     const slug = dto.slug ? await this.assertSlugFree(dto.slug) : await this.freeSlug(slugify(dto.name));
     const { id } = await this.write(() =>
       this.prisma.product.create({
@@ -150,6 +151,7 @@ export class AdminProductsService {
           highlights: { create: dto.highlights.map((h, position) => ({ ...h, position })) },
           bundleItems: { create: dto.bundleItems.map((b, position) => ({ ...bundleData(b), position })) },
           companions: { create: (dto.companions ?? []).map((c, position) => ({ companionId: c.productId, variantId: c.variantId, position })) },
+          extraCategories: { create: extraCategoryIds.map((categoryId) => ({ categoryId })) },
         },
       }),
     );
@@ -161,7 +163,7 @@ export class AdminProductsService {
     const own = new Set(current.variants.map((v) => v.id));
     const stranger = dto.variants.find((v) => v.id && !own.has(v.id));
     if (stranger) throw new BadRequestException('One of the options belongs to another product. Reload the page.');
-    const { attributes, options, variants, bulkPricing } = await this.check(dto, id);
+    const { attributes, options, variants, bulkPricing, extraCategoryIds } = await this.check(dto, id);
     const slug = dto.slug && dto.slug !== current.slug ? await this.assertSlugFree(dto.slug) : current.slug;
 
     const keep = new Set(dto.variants.flatMap((v) => (v.id ? [v.id] : [])));
@@ -193,6 +195,8 @@ export class AdminProductsService {
         await tx.productCompanion.createMany({
           data: (dto.companions ?? []).map((c, position) => ({ productId: id, companionId: c.productId, variantId: c.variantId, position })),
         });
+        await tx.productExtraCategory.deleteMany({ where: { productId: id, categoryId: { notIn: extraCategoryIds } } });
+        await tx.productExtraCategory.createMany({ data: extraCategoryIds.map((categoryId) => ({ productId: id, categoryId })), skipDuplicates: true });
       }),
     );
 
@@ -283,6 +287,12 @@ export class AdminProductsService {
 
     const category = await this.prisma.category.count({ where: { id: dto.categoryId } });
     if (!category) throw new BadRequestException('Choose a category');
+    // "Also show in": real categories other than its own, each once.
+    const extraCategoryIds = [...new Set(dto.extraCategoryIds ?? [])].filter((c) => c !== dto.categoryId);
+    if (extraCategoryIds.length) {
+      const found = await this.prisma.category.count({ where: { id: { in: extraCategoryIds } } });
+      if (found !== extraCategoryIds.length) throw new BadRequestException('One of the "Also show in" categories no longer exists. Reload the page.');
+    }
 
     const ids = dto.photos.map((p) => p.imageId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('The same photo is added twice');
@@ -290,7 +300,7 @@ export class AdminProductsService {
       const found = await this.prisma.mediaAsset.count({ where: { id: { in: ids }, kind: 'product' } });
       if (found !== ids.length) throw new BadRequestException('A photo is missing or is not a product photo. Upload it again.');
     }
-    return { attributes, options, variants, bulkPricing };
+    return { attributes, options, variants, bulkPricing, extraCategoryIds };
   }
 
   /** Only bundles include products; each item is a real, non-bundle product (and one of its variants). */
@@ -401,6 +411,7 @@ export class AdminProductsService {
       status: row.status,
       badge: row.badge ?? undefined,
       categoryId: row.categoryId,
+      extraCategoryIds: row.extraCategories.map((e) => e.categoryId),
       options: row.options as unknown as ProductOption[],
       variants: row.variants.map((v) => ({
         id: v.id,

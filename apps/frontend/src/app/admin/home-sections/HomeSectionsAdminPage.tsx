@@ -137,6 +137,17 @@ export function HomeSectionsAdminPage() {
           its type’s own sections. Use it for what buyers of bulk gifts want to see: past corporate orders, how branding works,
           your process.
         </Fixed>
+      ) : page === 'GIFTING' ? (
+        <Fixed>
+          Shown on the <strong>Gifting</strong> collection page, below its products. Products appear there when their category is
+          Gifting or when “Also show in” includes Gifting (in the product editor). Use it for gift notes, how gifts are packed, questions.
+        </Fixed>
+      ) : page === 'SERVICES' ? (
+        <Fixed>
+          The whole <strong>Garden services</strong> page (/garden-services) below its heading. Until you add a section, it says
+          services are coming soon. Add what you really offer: services, how it works, questions, and a call-back form with your
+          cities and services (requests arrive in Enquiries).
+        </Fixed>
       ) : (
         <Fixed>
           Shown on every <strong>{PRODUCT_TYPE_SPECS[page].label.toLowerCase()}</strong> product page, below the product’s own

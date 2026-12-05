@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  AdminEnquiry, BulkPricing, EnquiryLocations, EnquirySource, Paginated, tierLabel,
+  AdminEnquiry, BulkPricing, EnquiryLocations, EnquirySource, HomeSectionConfig, Paginated, tierLabel,
 } from '@ecotrivia/shared-utility';
 import type { CorporateEnquiry, Prisma } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
@@ -19,8 +19,9 @@ export class EnquiriesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: SaveEnquiryDto): Promise<{ id: string }> {
+    if (dto.source === 'SERVICE') return this.createService(dto);
     const product = await this.prisma.product.findUnique({
-      where: { id: dto.productId },
+      where: { id: dto.productId! },
       select: { id: true, name: true, status: true, bulkPricing: true, variants: { select: { id: true, name: true } } },
     });
     if (!product || product.status !== 'ACTIVE' || !product.bulkPricing) {
@@ -57,6 +58,32 @@ export class EnquiriesService {
     return { id };
   }
 
+  /** Garden Services call-back: the city and service must be ones a live form on that page offers. */
+  private async createService(dto: SaveEnquiryDto): Promise<{ id: string }> {
+    const forms = await this.prisma.homeSection.findMany({
+      where: { page: 'SERVICES', kind: 'CALLBACK', isActive: true },
+      select: { config: true },
+    });
+    if (!forms.length) throw new NotFoundException('Garden services are not taking requests right now');
+    const offered = (key: 'cities' | 'services') =>
+      new Set(forms.flatMap((f) => ((f.config ?? {}) as HomeSectionConfig)[key] ?? []));
+    if (!dto.city || !offered('cities').has(dto.city)) throw new BadRequestException('Choose one of the cities we serve');
+    if (!dto.service || !offered('services').has(dto.service)) throw new BadRequestException('Choose a service');
+    const { id } = await this.prisma.corporateEnquiry.create({
+      data: {
+        source: 'SERVICE',
+        name: dto.name,
+        phone: dto.phone,
+        email: dto.email ?? null,
+        city: dto.city,
+        service: dto.service,
+        message: dto.message ?? null,
+      },
+      select: { id: true },
+    });
+    return { id };
+  }
+
   async list(q: AdminEnquiryQueryDto): Promise<Paginated<AdminEnquiry> & { newCount: number }> {
     const page = q.page ?? 1;
     const s = q.search;
@@ -69,6 +96,8 @@ export class EnquiriesService {
           { email: { contains: s, mode: 'insensitive' } },
           { phone: { contains: s.replace(/\D/g, '') || s } },
           { productName: { contains: s, mode: 'insensitive' } },
+          { city: { contains: s, mode: 'insensitive' } },
+          { service: { contains: s, mode: 'insensitive' } },
         ],
       }),
     };
@@ -121,6 +150,9 @@ const toAdmin = (r: Row): AdminEnquiry => ({
   company: r.company ?? undefined,
   quantity: r.quantity ?? undefined,
   locations: (r.locations ?? undefined) as EnquiryLocations | undefined,
+  city: r.city ?? undefined,
+  service: r.service ?? undefined,
+  message: r.message ?? undefined,
   note: r.note,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),

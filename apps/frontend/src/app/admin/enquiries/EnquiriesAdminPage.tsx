@@ -1,4 +1,5 @@
 import {
+  ENQUIRY_SOURCE_LABEL,
   AdminEnquiry, ENQUIRY_LIMITS, ENQUIRY_LOCATIONS_LABEL, ENQUIRY_STATUSES, ENQUIRY_STATUS_LABEL, EnquiryStatus, Paginated,
 } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ export function EnquiriesAdminPage() {
           ))}
         </Segmented>
         <SearchBox>
-          <SearchInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Name, company, phone, email or product" aria-label="Search enquiries" />
+          <SearchInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Name, company, phone, email, product, city or service" aria-label="Search enquiries" />
         </SearchBox>
       </Toolbar>
 
@@ -154,11 +155,13 @@ function EnquiryRow({ enquiry: e, onChanged, onError }: { enquiry: AdminEnquiry;
       <Td>
         <Stack>
           <strong>
-            {e.product ? <Link to={PATHS.product(e.product.slug)} target="_blank">{e.productName}</Link> : (e.productName ?? 'Product removed')}
+            {e.source === 'SERVICE' ? `${e.service} · ${e.city}`
+              : e.product ? <Link to={PATHS.product(e.product.slug)} target="_blank">{e.productName}</Link> : (e.productName ?? 'Product removed')}
             {e.variantName && ` · ${e.variantName}`}
           </strong>
+          {e.message && <small>“{e.message}”</small>}
           <small>
-            {e.source === 'QUOTE' ? 'Quote request' : 'Call-back form'}
+            {ENQUIRY_SOURCE_LABEL[e.source]}
             {e.quantity && ` · ${e.quantity} units`}
             {e.locations && ` · ${ENQUIRY_LOCATIONS_LABEL[e.locations]}`}
           </small>

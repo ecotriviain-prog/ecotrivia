@@ -62,7 +62,11 @@ describe('ProductsService', () => {
   it('lists active products of a category and everything below it, mapping decimals and photos', async () => {
     const { items, total } = await service.findAll({ category: 'plant-care' });
     expect(categories.idsForShop).toHaveBeenCalledWith('plant-care');
-    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ AND: [{ ...ON_STORE, categoryId: { in: ['plant-care-id', 'garden-tools-id'] } }] });
+    // Its own category is in the collection, or it is also shown there; either way its own category must be on the store.
+    const ids = ['plant-care-id', 'garden-tools-id'];
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({
+      AND: [{ AND: [{ ...ON_STORE, OR: [{ categoryId: { in: ids } }, { extraCategoryIds: { hasSome: ids } }], categoryId: { in: ['all-visible'] } }] }],
+    });
     expect(items[0]).toMatchObject({ price: 649, compareAtPrice: 799, maxPrice: 899, badge: 'BESTSELLER', variantCount: 2 });
     expect(items[0].photos[0].variants[0].url).toBe('/m/products/abc-400.webp');
     expect(items[0]).not.toHaveProperty('rating');
@@ -71,7 +75,7 @@ describe('ProductsService', () => {
 
   it('without a category, lists only visible categories', async () => {
     await service.findAll({});
-    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ AND: [{ ...ON_STORE, categoryId: { in: ['all-visible'] } }] });
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ AND: [{ AND: [{ ...ON_STORE, categoryId: { in: ['all-visible'] } }] }] });
   });
 
   it('404s for an unknown category', async () => {
@@ -82,7 +86,7 @@ describe('ProductsService', () => {
 
   it('lists only discounted products for the sale filter', async () => {
     await service.findAll({ sale: true });
-    expect(catalog.findMany.mock.calls[0][0].where.AND[0]).toMatchObject({ discountPercent: { gt: 0 } });
+    expect(catalog.findMany.mock.calls[0][0].where.AND[0].AND).toContainEqual({ discountPercent: { gt: 0 } });
   });
 
   it('sorts by lowest price with a stable tiebreak', async () => {
@@ -99,7 +103,7 @@ describe('ProductsService', () => {
   it('builds search + price range filters', async () => {
     await service.findAll({ search: ' Shears ', minPrice: 100, maxPrice: 700 });
     const { AND } = catalog.findMany.mock.calls[0][0].where;
-    expect(AND[0]).toMatchObject({
+    expect(AND[0].AND).toContainEqual({
       OR: [
         { name: { contains: 'Shears', mode: 'insensitive' } },
         { categoryName: { contains: 'Shears', mode: 'insensitive' } },
@@ -131,7 +135,7 @@ describe('ProductsService', () => {
 
   it('counts facets: each detail group ignores its own choice, keeps the others; subcategories count everything below', async () => {
     const row = (id: string, price: number, inStock: boolean, categoryId: string, attributes: object) =>
-      ({ id, price: new Prisma.Decimal(price), inStock, categoryId, type: 'PLANT', attributes });
+      ({ id, price: new Prisma.Decimal(price), inStock, categoryId, extraCategoryIds: [] as string[], type: 'PLANT', attributes });
     catalog.findMany.mockResolvedValue([
       row('a', 200, true, 'indoor', { light: 'Low light', petFriendly: true }),
       row('b', 400, true, 'indoor', { light: 'Low light', petFriendly: false }),
@@ -163,6 +167,20 @@ describe('ProductsService', () => {
     // Indoor holds a and b (ferns below it has none with Low light); Hanging has none left.
     expect(f.categories).toEqual([{ slug: 'indoor', name: 'Indoor', count: 2 }]);
     expect(f.inStockCount).toBe(2);
+  });
+
+  it('counts a product under each category it is also shown in', async () => {
+    catalog.findMany.mockResolvedValue([
+      { id: 'a', price: new Prisma.Decimal(300), inStock: true, categoryId: 'indoor', extraCategoryIds: ['gifting'], type: 'PLANT', attributes: {} },
+      { id: 'b', price: new Prisma.Decimal(500), inStock: true, categoryId: 'indoor', extraCategoryIds: [], type: 'PLANT', attributes: {} },
+    ]);
+    const summary = { findMany: jest.fn().mockResolvedValue([
+      { id: 'indoor', slug: 'indoor', name: 'Indoor', parentId: null },
+      { id: 'gifting', slug: 'gifting', name: 'Gifting', parentId: null },
+    ]) };
+    (service as unknown as { prisma: object }).prisma = { productCatalog: catalog, categorySummary: summary };
+    const f = await service.facets({});
+    expect(f.categories).toEqual([{ slug: 'indoor', name: 'Indoor', count: 2 }, { slug: 'gifting', name: 'Gifting', count: 1 }]);
   });
 
   it('404s for a slug that is not on the store (draft, archived, hidden category)', async () => {

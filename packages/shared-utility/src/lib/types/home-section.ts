@@ -18,21 +18,28 @@ export type HomeSectionKind =
   | 'LOGOS'
   | 'REVIEWS'
   | 'ARTICLES'
-  | 'HELP';
+  | 'HELP'
+  | 'FAQ'
+  | 'STEPS'
+  | 'CALLBACK';
 
 export const HOME_SECTION_KINDS: HomeSectionKind[] = [
-  'PRODUCTS', 'BANNERS', 'CARDS', 'SPLIT', 'COMPARISON', 'STORES', 'LOGOS', 'REVIEWS', 'ARTICLES', 'HELP',
+  'PRODUCTS', 'BANNERS', 'CARDS', 'SPLIT', 'COMPARISON', 'STORES', 'LOGOS', 'REVIEWS', 'ARTICLES', 'HELP', 'FAQ', 'STEPS', 'CALLBACK',
 ];
 
 /** Background of the band: page colour, soft grey-green, brand green (light text) or warm accent. */
-/** Where a section shows: the home page, every product page of one type (below the details), or
- *  CORPORATE = every product sold by quote request (bulk pricing), in place of its type's sections. */
-export type HomeSectionPage = 'HOME' | ProductType | 'CORPORATE';
-export const HOME_SECTION_PAGES: HomeSectionPage[] = ['HOME', ...PRODUCT_TYPES, 'CORPORATE'];
+/** Where a section shows: the home page, every product page of one type (below the details),
+ *  CORPORATE = every product sold by quote request (bulk pricing), in place of its type's sections,
+ *  GIFTING = the Gifting collection page (below its products), SERVICES = the Garden Services page. */
+export type HomeSectionPage = 'HOME' | ProductType | 'CORPORATE' | 'GIFTING' | 'SERVICES';
+export const HOME_SECTION_PAGES: HomeSectionPage[] = ['HOME', ...PRODUCT_TYPES, 'CORPORATE', 'GIFTING', 'SERVICES'];
 const PAGE_LABEL: Record<HomeSectionPage, string> = {
   HOME: 'Home page', PLANT: 'Plant pages', SEED: 'Seed pages', POT: 'Pot pages', CARE: 'Soil & care pages',
   TOOL: 'Tool pages', DECOR: 'Decor pages', BUNDLE: 'Bundle pages', CORPORATE: 'Corporate gift pages',
+  GIFTING: 'Gifting page', SERVICES: 'Garden Services page',
 };
+/** Collection pages (by category slug) that show their own sections below the products. */
+export const COLLECTION_SECTION_PAGES: Partial<Record<string, HomeSectionPage>> = { gifting: 'GIFTING' };
 export const homeSectionPageLabel = (page: HomeSectionPage) => PAGE_LABEL[page];
 
 export type HomeSectionTone = 'PLAIN' | 'SOFT' | 'BRAND' | 'ACCENT';
@@ -78,9 +85,12 @@ export interface HomeSectionConfig {
   imageSide?: 'LEFT' | 'RIGHT';
   /** COMPARISON: column headings; the first is this store. */
   columns?: string[];
-  /** SPLIT, HELP: the button. */
+  /** SPLIT, HELP: the button (CALLBACK: only its words). */
   buttonLabel?: string;
   buttonUrl?: string;
+  /** CALLBACK: the choices its form offers. */
+  cities?: string[];
+  services?: string[];
 }
 
 /** Fields an item can have; each kind uses some of them (see HOME_SECTION_SPECS). */
@@ -168,6 +178,9 @@ export const HOME_SECTION_LIMITS = {
   productsMax: 12,
   columnsMin: 2,
   columnsMax: 4,
+  choiceMax: 40,
+  citiesMax: 20,
+  servicesMax: 10,
 } as const;
 
 type ItemField = keyof HomeSectionItemFields | 'image';
@@ -248,6 +261,23 @@ export const HOME_SECTION_SPECS: Record<HomeSectionKind, HomeSectionSpec> = {
     description: 'A big call-out with one button, e.g. "Need plant-care help? Chat with us".',
     itemFields: [], itemRequired: [], minItems: 0, maxItems: 0, titleRequired: true, defaultTone: 'BRAND',
   },
+  FAQ: {
+    label: 'Questions and answers',
+    description: 'Fold-out questions with their answers (gift messages, delivery, how a service works).',
+    itemLabel: 'Question', itemFields: ['title', 'text'], itemRequired: ['title', 'text'],
+    minItems: 1, maxItems: 12, titleRequired: true, defaultTone: 'PLAIN',
+  },
+  STEPS: {
+    label: 'How it works',
+    description: 'Numbered steps, each with a heading, a few words and an optional picture.',
+    itemLabel: 'Step', itemFields: ['image', 'title', 'text'], itemRequired: ['title'],
+    minItems: 2, maxItems: 6, imageKind: 'tile', titleRequired: true, defaultTone: 'SOFT',
+  },
+  CALLBACK: {
+    label: 'Call-back form',
+    description: 'Name, mobile, city and service: requests land in Enquiries. List only cities and services you really offer.',
+    itemFields: [], itemRequired: [], minItems: 0, maxItems: 0, titleRequired: true, defaultTone: 'SOFT',
+  },
 };
 
 /** The image shape an item of this section uses (undefined = no image). */
@@ -282,6 +312,13 @@ export function cleanHomeSection(input: HomeSectionInput): HomeSectionInput {
     const url = clean(c.buttonUrl, L.linkMax);
     if (label) config.buttonLabel = label;
     if (url) config.buttonUrl = url;
+  }
+  if (input.kind === 'CALLBACK') {
+    const list = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => clean(x, L.choiceMax)).filter((x): x is string => !!x))];
+    config.cities = list(c.cities);
+    config.services = list(c.services);
+    const label = clean(c.buttonLabel, L.linkLabelMax);
+    if (label) config.buttonLabel = label;
   }
   const imageKind = homeItemImageKind(input.kind, config);
   const items = spec.maxItems === 0 ? [] : (input.items ?? []).map((i): HomeSectionItemInput => ({
@@ -341,6 +378,11 @@ export function homeSectionProblems(s: HomeSectionInput): string[] {
   }
   if ((s.kind === 'HELP' || s.kind === 'SPLIT') && !!c.buttonLabel !== !!c.buttonUrl) out.push('A button needs both its words and its link');
   if (s.kind === 'HELP' && !c.buttonLabel) out.push('Add the button (words and link)');
+  if (s.kind === 'CALLBACK') {
+    const cities = c.cities?.length ?? 0, services = c.services?.length ?? 0;
+    if (cities < 1 || cities > L.citiesMax) out.push(`List 1–${L.citiesMax} cities you serve`);
+    if (services < 1 || services > L.servicesMax) out.push(`List 1–${L.servicesMax} services`);
+  }
   if (c.buttonUrl && !isHomeLink(c.buttonUrl)) out.push('Button link: a path like /shop, an https:// address, mailto: or tel:');
 
   const cols = c.columns?.length ?? 0;

@@ -33,6 +33,7 @@ import { newStoryDraft, StoryDraft, StoryEditor, storyProblem } from './componen
 import { BulkDraft, BulkEditor, fromBulkDraft, toBulkDraft } from './components/bulk-editor';
 import { HighlightDraft, HighlightEditor, newHighlightDraft } from './components/highlight-editor';
 import { PhotoDraft, PhotoManager } from './components/photo-manager';
+import { ExtraCategories } from './components/extra-categories';
 import {
   emptyPricing,
   PricingDraft,
@@ -71,6 +72,8 @@ interface Draft {
   status: ProductStatus;
   badge: ProductBadge | '';
   categoryId: string;
+  /** "Also show in": extra categories (e.g. Gifting). */
+  extraCategoryIds: string[];
   /** Options (Size × Colour …) and one price row per combination. */
   pricing: PricingDraft;
   photos: PhotoDraft[];
@@ -96,6 +99,7 @@ const emptyDraft = (): Draft => ({
   status: 'DRAFT',
   badge: '',
   categoryId: '',
+  extraCategoryIds: [],
   pricing: emptyPricing(),
   photos: [],
   highlights: [],
@@ -120,6 +124,7 @@ const toDraft = (p: AdminProduct): Draft => {
     status: p.status,
     badge: p.badge ?? '',
     categoryId: p.categoryId,
+    extraCategoryIds: p.extraCategoryIds ?? [],
     pricing: toPricingDraft(p.options, p.variants),
     photos: p.photos.map((ph) => ({ image: ph.image, alt: ph.alt })),
     highlights: p.highlights.map((h) => newHighlightDraft(h.label, h.value)),
@@ -152,6 +157,7 @@ const toInput = (d: Draft): ProductInput => ({
   status: d.status,
   badge: d.badge || null,
   categoryId: d.categoryId,
+  extraCategoryIds: d.extraCategoryIds.filter((id) => id !== d.categoryId),
   ...toPricingInput(d.pricing, d.photos.map((p) => p.image.id)),
   photos: d.photos.map((p) => ({ imageId: p.image.id, alt: p.alt.trim() })),
   highlights: d.highlights
@@ -422,6 +428,12 @@ export function ProductEditPage() {
                 </Select>
               </Field>
             </FormRow>
+            <ExtraCategories
+              options={categoryOptions}
+              mainId={draft.categoryId}
+              value={draft.extraCategoryIds}
+              onChange={(ids) => set('extraCategoryIds', ids)}
+            />
             <Field>
               Name
               <Input
