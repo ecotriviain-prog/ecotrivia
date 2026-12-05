@@ -208,7 +208,13 @@ export class ProductsService {
       select: { productId: true, media: { select: { variants: true, credit: true } } },
     });
     const byProduct = new Map(products.map((p) => [p.id, p]));
+    // The same photo used more than once on a product is credited once.
+    const seen = new Set<string>();
     return images
+      .filter((i) => {
+        const key = `${i.productId} ${(i.media.credit as unknown as PhotoCredit).sourceUrl}`;
+        return !seen.has(key) && !!seen.add(key);
+      })
       .map((i) => {
         const p = byProduct.get(i.productId)!;
         const smallest = this.media.urlsFor(i.media.variants).slice(0, 1);
