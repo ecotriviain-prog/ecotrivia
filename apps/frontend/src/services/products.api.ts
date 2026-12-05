@@ -6,6 +6,7 @@ import type {
   Product,
   ProductDetail,
   ProductInput,
+  ProductFacets,
   ProductQuery,
   ProductStatus,
 } from '@ecotrivia/shared-utility';
@@ -14,6 +15,8 @@ import { http, toQueryString } from './http';
 /** Storefront: products on the store (active, in a visible category). */
 export const productsApi = {
   list: (query: ProductQuery = {}) => http<Paginated<Product>>(`/products${toQueryString(query)}`),
+  /** Filter drawer options and counts for a collection and the shopper's current choices. */
+  facets: (query: Omit<ProductQuery, 'sort' | 'page' | 'pageSize' | 'slugs'> = {}) => http<ProductFacets>(`/products/facets${toQueryString(query)}`),
   featured: () => http<Product[]>('/products/featured'),
   bySlug: (slug: string) => http<ProductDetail>(`/products/${encodeURIComponent(slug)}`),
   related: (slug: string) => http<Product[]>(`/products/${encodeURIComponent(slug)}/related`),

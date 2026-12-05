@@ -3,7 +3,7 @@
  * was already on the list (so the form can't be used to look people up).
  */
 
-export type SubscribeSource = 'FOOTER' | 'HOME';
+export type SubscribeSource = 'FOOTER' | 'HOME' | 'CHECKOUT';
 export type SubscriberStatus = 'SUBSCRIBED' | 'UNSUBSCRIBED';
 export const SUBSCRIBER_STATUS_LABEL: Record<SubscriberStatus, string> = { SUBSCRIBED: 'Subscribed', UNSUBSCRIBED: 'Unsubscribed' };
 

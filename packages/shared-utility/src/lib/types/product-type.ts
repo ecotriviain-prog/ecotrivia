@@ -334,3 +334,15 @@ export function presentProduct(type: ProductType, attributes: ProductAttributes,
   out.specs = [...out.facts, ...out.specs.filter((s) => !COMMON_FIELDS.some((c) => c.label === s.label)), ...extraSpecs, ...out.specs.filter((s) => COMMON_FIELDS.some((c) => c.label === s.label))];
   return out;
 }
+
+/**
+ * Details a collection can be filtered by: every select or yes/no field of the given types,
+ * merged by key (the first type's label wins), in spec order.
+ */
+export function filterableFields(types: ProductType[]): AttributeField[] {
+  const out = new Map<string, AttributeField>();
+  for (const t of types) {
+    for (const f of fieldsFor(t)) if ((f.kind === 'select' || f.kind === 'yesno') && !out.has(f.key)) out.set(f.key, f);
+  }
+  return [...out.values()];
+}

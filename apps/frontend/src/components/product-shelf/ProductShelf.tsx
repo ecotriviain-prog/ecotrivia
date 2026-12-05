@@ -1,6 +1,7 @@
 import type { Product } from '@ecotrivia/shared-utility';
 import { useId } from 'react';
-import { ProductCard, Rail } from '@/components';
+import { ProductCard } from '../product-card';
+import { Rail } from '../rail';
 import { Shelf, Title } from './ProductShelf.style';
 
 interface Props {

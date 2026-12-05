@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
-import { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
+import { INDIAN_STATES, PaymentMethod, PIN_CODE_PATTERN, ShippingAddress } from '@ecotrivia/shared-utility';
 
 export class ShippingAddressDto implements ShippingAddress {
   @IsString() @MinLength(2) fullName: string;
@@ -8,9 +8,10 @@ export class ShippingAddressDto implements ShippingAddress {
   @IsString() @MinLength(3) line1: string;
   @IsOptional() @IsString() line2?: string;
   @IsString() city: string;
-  @IsString() state: string;
-  @Matches(/^[0-9A-Za-z\s-]{4,10}$/, { message: 'postalCode is invalid' }) postalCode: string;
-  @IsString() country: string;
+  @IsIn(INDIAN_STATES, { message: 'Choose your state' }) state: string;
+  @Matches(PIN_CODE_PATTERN, { message: 'Enter a 6-digit PIN code' }) postalCode: string;
+  /** The store delivers in India only. */
+  @IsIn(['India'], { message: 'We deliver within India only' }) country: string;
 }
 
 export class CreateOrderDto {

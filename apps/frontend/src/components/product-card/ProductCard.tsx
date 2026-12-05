@@ -14,7 +14,7 @@ import { BadgeSlot, Body, Card, Category, Footer, HoverPhoto, MainPhoto, Media, 
 const SIZES = '(max-width: 600px) 50vw, (max-width: 900px) 33vw, 300px';
 
 export function ProductCard({ product, eager }: { product: Product; eager?: boolean }) {
-  const { addItem } = useCart();
+  const { addItem, openCart } = useCart();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
@@ -32,6 +32,7 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
     setError(undefined);
     try {
       await addItem(product.defaultVariantId!);
+      openCart();
     } catch (err) {
       setError((err as Error).message);
     } finally {

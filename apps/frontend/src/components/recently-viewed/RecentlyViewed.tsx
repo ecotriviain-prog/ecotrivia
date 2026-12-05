@@ -4,13 +4,16 @@ import { recentlyViewed, rememberViewed } from '@/hooks/useRecentlyViewed';
 import { productsApi } from '@/services';
 import { ProductShelf } from '../product-shelf';
 
-/** Products this browser opened before this one, newest first; then this one is remembered. */
-export function RecentlyViewed({ slug }: { slug: string }) {
+/**
+ * Products this browser opened, newest first. On a product page (`slug` given) that product is
+ * left out and then remembered; elsewhere (the cart) the list is only shown.
+ */
+export function RecentlyViewed({ slug, exclude }: { slug?: string; exclude?: string[] }) {
   const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
-    const earlier = recentlyViewed().filter((s) => s !== slug);
-    rememberViewed(slug);
+    const earlier = recentlyViewed().filter((s) => s !== slug && !exclude?.includes(s));
+    if (slug) rememberViewed(slug);
     if (!earlier.length) return setProducts([]);
     let active = true;
     productsApi
@@ -24,7 +27,7 @@ export function RecentlyViewed({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, exclude?.join()]);
 
   return <ProductShelf title="Recently viewed" products={products} centered />;
 }

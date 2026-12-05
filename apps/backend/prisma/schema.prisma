@@ -189,6 +189,8 @@ model Product {
   @@index([categoryId])
   @@index([sizeGuideId])
   @@index([status, isFeatured])
+  /// Collection filters look inside attributes (light, care level, …).
+  @@index([attributes(ops: JsonbPathOps)], type: Gin, map: "products_attributes_idx")
   @@map("products")
   @@schema("ingestdb")
 }
@@ -467,6 +469,9 @@ view ProductCatalog {
   updatedAt        DateTime      @map("updated_at") @db.Timestamptz(3)
   /// Sold by quote request only (has bulk pricing): cards link to the page instead of adding to cart.
   bulkOnly         Boolean       @map("bulk_only")
+  /// For collection filters: the product's type and its type-specific details (see PRODUCT_TYPE_SPECS).
+  type             ProductType
+  attributes       Json
 
   @@map("product_catalog")
   @@schema("semantic")
@@ -991,7 +996,7 @@ model NewsletterSubscriber {
   id             String           @id @default(uuid()) @db.Uuid
   email          String           @unique
   status         SubscriberStatus @default(SUBSCRIBED)
-  /// FOOTER or HOME: where they signed up (first time).
+  /// FOOTER, HOME or CHECKOUT: where they signed up (first time).
   source         String
   unsubscribedAt DateTime?        @map("unsubscribed_at") @db.Timestamptz(3)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)

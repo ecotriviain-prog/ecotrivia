@@ -1,56 +1,78 @@
+import { formatPrice } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Container, FormError, Heading, Loader, StatusMessage } from '@/components';
+import { Button, Container, Loader, RecentlyViewed } from '@/components';
 import { useCart } from '@/context';
 import { PATHS } from '@/router/paths';
-import { ErrorSlot, Layout, Lines } from './CartPage.style';
+import { Columns, Empty, Head, Lines, Note, Page, Problem, ShopLink, Subtotal, Summary } from './CartPage.style';
 import { CartLine } from './components/cart-line';
-import { OrderSummary } from './components/order-summary';
 
+/** The full cart, laid out like Ugaoo's: a product / price / quantity / total table, subtotal, CHECKOUT, recently viewed. */
 export function CartPage() {
   const { cart, updateItem, removeItem } = useCart();
   const navigate = useNavigate();
+  const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
 
-  const run = (action: Promise<void>) => {
+  const run = async (variantId: string, action: () => Promise<void>) => {
+    setBusy(variantId);
     setError(undefined);
-    action.catch((e: Error) => setError(e.message));
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
   };
 
   if (!cart) return <Loader />;
-  if (cart.items.length === 0)
-    return (
-      <StatusMessage
-        icon="cart"
-        title="Your cart is empty"
-        action={<Button endIcon="arrowRight" onClick={() => navigate(PATHS.shop)}>Start shopping</Button>}
-      >
-        Find something lovely for your garden.
-      </StatusMessage>
-    );
+  const items = cart.items;
+  const blocked = items.some((i) => i.stock !== undefined && i.stock < i.quantity);
+  const freeOver = cart.freeDeliveryOver;
+  const delivery = cart.shipping === 0
+    ? 'Delivery is free on this order'
+    : `Delivery ${formatPrice(cart.shipping)}${freeOver !== undefined ? `, free on orders above ${formatPrice(freeOver)}` : ''}`;
 
   return (
     <Container>
-      <Layout>
-        <Heading level={1} variant="displaySm">Your cart</Heading>
-        <div>
-          <Lines>
-            {cart.items.map((item) => (
-              <CartLine
-                key={item.variantId}
-                item={item}
-                onQuantityChange={(q) => run(updateItem(item.variantId, q))}
-                onRemove={() => run(removeItem(item.variantId))}
-              />
-            ))}
-          </Lines>
-          {error && <ErrorSlot><FormError role="alert">{error}</FormError></ErrorSlot>}
-        </div>
-        <OrderSummary totals={cart}>
-          <Button size="lg" fullWidth endIcon="arrowRight" onClick={() => navigate(PATHS.checkout)}>Checkout</Button>
-          <Button variant="outlined" fullWidth onClick={() => navigate(PATHS.shop)}>Continue shopping</Button>
-        </OrderSummary>
-      </Layout>
+      <Page>
+        {items.length === 0 ? (
+          <Empty>
+            <p>Your cart is currently empty</p>
+            <Button size="lg" onClick={() => navigate(PATHS.shop)}>Return to shop</Button>
+          </Empty>
+        ) : (
+          <>
+            <Head>
+              <h1>Cart</h1>
+              <ShopLink to={PATHS.shop}>Return to shop</ShopLink>
+            </Head>
+            <Columns aria-hidden>
+              <span>Product</span><span>Price</span><span>Quantity</span><span>Total</span>
+            </Columns>
+            <Lines aria-label="Items in your cart">
+              {items.map((item) => (
+                <CartLine
+                  key={item.variantId}
+                  item={item}
+                  busy={busy === item.variantId}
+                  onQuantityChange={(q) => run(item.variantId, () => updateItem(item.variantId, q))}
+                  onRemove={() => run(item.variantId, () => removeItem(item.variantId))}
+                />
+              ))}
+            </Lines>
+            {error && <Problem role="alert">{error}</Problem>}
+            <Summary>
+              <Subtotal><span>Subtotal</span><span>{formatPrice(cart.subtotal)}</span></Subtotal>
+              <Note>Prices include tax. {delivery}; coupons are applied at checkout.</Note>
+              <Button size="lg" disabled={blocked} onClick={() => navigate(PATHS.checkout)}>Checkout</Button>
+              {blocked && <Note role="alert">Fix the items marked in red to check out.</Note>}
+            </Summary>
+          </>
+        )}
+      </Page>
+      <RecentlyViewed exclude={items.map((i) => i.slug)} />
     </Container>
   );
 }

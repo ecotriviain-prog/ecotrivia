@@ -4,7 +4,7 @@ import { NEWSLETTER_EMAIL_MAX, SubscribeInput, SubscribeSource, SubscriberStatus
 
 const lowerTrim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-const SOURCES: SubscribeSource[] = ['FOOTER', 'HOME'];
+const SOURCES: SubscribeSource[] = ['FOOTER', 'HOME', 'CHECKOUT'];
 const STATUSES: SubscriberStatus[] = ['SUBSCRIBED', 'UNSUBSCRIBED'];
 
 export class SubscribeDto implements SubscribeInput {

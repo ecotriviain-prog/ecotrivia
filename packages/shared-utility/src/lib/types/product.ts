@@ -5,8 +5,20 @@ import type { ProductOption } from './product-options';
 import type { SizeGuide } from './size-guide';
 import type { LabelValue, ProductAttributes, ProductFaq, ProductPresentation, ProductType } from './product-type';
 
-/** newest = recently added first; price sorts use each product's lowest variant price. */
-export type ProductSort = 'newest' | 'price-asc' | 'price-desc';
+/** featured = admin's picks first, then newest; price sorts use each product's lowest variant price. */
+export type ProductSort = 'featured' | 'newest' | 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc';
+export const PRODUCT_SORTS: ProductSort[] = ['featured', 'newest', 'price-asc', 'price-desc', 'name-asc', 'name-desc'];
+export const PRODUCT_SORT_LABEL: Record<ProductSort, string> = {
+  featured: 'Featured',
+  newest: 'Newest first',
+  'price-asc': 'Price, low to high',
+  'price-desc': 'Price, high to low',
+  'name-asc': 'Alphabetically, A–Z',
+  'name-desc': 'Alphabetically, Z–A',
+};
+
+/** At most this many detail filters ("light:Low light") in one request. */
+export const PRODUCT_FILTERS_MAX = 30;
 
 /** DRAFT = admin only, ACTIVE = on the store, ARCHIVED = withdrawn but kept for order history. */
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
@@ -176,6 +188,34 @@ export interface ProductQuery {
   pageSize?: number;
   /** Only these products (e.g. recently viewed), at most PRODUCT_SLUGS_MAX. */
   slugs?: string[];
+  /** Only products with some option in stock. */
+  inStock?: boolean;
+  /** Detail filters as "key:value" (e.g. "light:Low light", "petFriendly:true"). Values of one key
+   *  are alternatives; different keys must all match. */
+  filters?: string[];
+}
+
+/** One filter group in the collection's filter drawer (a product detail like Light). */
+export interface FacetGroup {
+  key: string;
+  label: string;
+  options: { value: string; label: string; count: number }[];
+}
+
+/**
+ * What the filter drawer offers for the current collection (category, search, sale). Counts
+ * already apply the shopper's other choices, so an option never promises products that aren't there.
+ */
+export interface ProductFacets {
+  /** Products matching everything chosen so far. */
+  total: number;
+  /** Lowest and highest price in the collection (before price filters), rounded out to the rupee. */
+  price: { min: number; max: number };
+  /** Of the matching products (ignoring the stock filter), how many can be bought now. */
+  inStockCount: number;
+  /** Subcategories of the current category (top-level ones when none), with matching counts. */
+  categories: { slug: string; name: string; count: number }[];
+  groups: FacetGroup[];
 }
 
 export const PRODUCT_SLUGS_MAX = 12;

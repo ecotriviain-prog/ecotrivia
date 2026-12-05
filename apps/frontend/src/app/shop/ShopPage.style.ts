@@ -1,36 +1,73 @@
 import styled from 'styled-components';
-import { media } from '@/theme';
+import { media, textStyle } from '@/theme';
 
-export const Layout = styled.div`
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: ${({ theme }) => theme.space.xl};
-  padding: ${({ theme }) => theme.space.xxl} 0;
+export const Page = styled.div`
+  padding: ${({ theme }) => theme.space.xl} 0 ${({ theme }) => theme.space.xxl};
 
-  ${media.md} { grid-template-columns: 1fr; gap: ${({ theme }) => theme.space.lg}; }
-`;
-
-export const Toolbar = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space.md};
-  margin-bottom: ${({ theme }) => theme.space.lg};
+  ${media.sm} { padding-top: ${({ theme }) => theme.space.lg}; }
 `;
 
 export const TitleBlock = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space.xxs};
+  margin-bottom: ${({ theme }) => theme.space.lg};
 `;
 
-export const Controls = styled.div`
+/** FILTER on the left, Sort by on the right; sticks under the header while scrolling. */
+export const Bar = styled.div`
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: ${({ theme }) => theme.space.sm};
-  flex-wrap: wrap;
+  padding: ${({ theme }) => theme.space.sm} 0;
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  margin-bottom: ${({ theme }) => theme.space.md};
+`;
 
-  > :first-child { min-width: 240px; }
-  > select { width: auto; }
+export const FilterButton = styled.button`
+  ${textStyle('labelLg')}
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  min-height: 40px;
+  padding: 0 ${({ theme }) => theme.space.sm} 0 0;
+  border: 0;
+  background: none;
+  color: ${({ theme }) => theme.colors.text};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+`;
+
+export const Dot = styled.span`
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: ${({ theme }) => theme.colors.primary};
+  box-shadow: 0 0 0 2px ${({ theme }) => theme.colors.surface};
+`;
+
+export const SortLabel = styled.label`
+  ${textStyle('labelLg')}
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  min-width: 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+
+  select { width: auto; max-width: 190px; }
+
+  ${media.sm} {
+    span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    select { max-width: 170px; }
+  }
 `;
 
 export const Pagination = styled.nav`

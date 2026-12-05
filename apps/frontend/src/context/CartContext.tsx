@@ -10,12 +10,19 @@ interface CartContextValue {
   updateItem: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
   refresh: () => Promise<void>;
+  /** The cart drawer (header bag, and after Add to cart). */
+  drawerOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const openCart = useCallback(() => setDrawerOpen(true), []);
+  const closeCart = useCallback(() => setDrawerOpen(false), []);
 
   const ensureCart = useCallback(async (): Promise<Cart> => {
     const storedId = localStorage.getItem(CART_STORAGE_KEY);
@@ -60,8 +67,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ cart, addItem, updateItem, removeItem, refresh }),
-    [cart, addItem, updateItem, removeItem, refresh],
+    () => ({ cart, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart }),
+    [cart, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

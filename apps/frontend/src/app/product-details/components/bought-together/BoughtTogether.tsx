@@ -31,7 +31,7 @@ interface Line {
  * The total is the plain sum of their prices; the struck-out amount uses only their real sale prices.
  */
 export function BoughtTogether({ product, variant, companions }: Props) {
-  const { addItem } = useCart();
+  const { addItem, openCart } = useCart();
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
@@ -87,7 +87,7 @@ export function BoughtTogether({ product, variant, companions }: Props) {
         await addItem(l.variantId, 1);
         added++;
       }
-      setNotice({ ok: true, text: `Added ${added} ${added === 1 ? 'item' : 'items'} to your cart.` });
+      openCart();
     } catch (e) {
       const why = (e as Error).message;
       setNotice({ ok: false, text: added ? `Added ${added}, then stopped: ${why}` : why });

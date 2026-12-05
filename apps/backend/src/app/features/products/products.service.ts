@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BundleItem,
   Companion,
@@ -15,6 +15,10 @@ import {
   ProductOption,
   ProductHighlight,
   ProductSort,
+  ProductFacets,
+  AttributeField,
+  filterableFields,
+  ProductType,
 } from '@ecotrivia/shared-utility';
 import type { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
@@ -23,14 +27,43 @@ import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { SizeGuidesService } from '../size-guides/size-guides.service';
-import { QueryProductsDto } from './dto/query-products.dto';
+import { ProductFiltersDto, QueryProductsDto } from './dto/query-products.dto';
 import { StoredPhoto, StoredVariant, toPhoto, toProduct, toVariant } from './product-mappers';
 
-const ORDER_BY: Record<ProductSort, Prisma.ProductCatalogOrderByWithRelationInput> = {
-  newest: { createdAt: 'desc' },
-  'price-asc': { price: 'asc' },
-  'price-desc': { price: 'desc' },
+const ORDER_BY: Record<ProductSort, Prisma.ProductCatalogOrderByWithRelationInput[]> = {
+  featured: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+  newest: [{ createdAt: 'desc' }],
+  'price-asc': [{ price: 'asc' }],
+  'price-desc': [{ price: 'desc' }],
+  'name-asc': [{ name: 'asc' }],
+  'name-desc': [{ name: 'desc' }],
 };
+
+/** Every detail any product type can be filtered by, for checking ?filter= keys. */
+const ALL_FILTERABLE = new Map(filterableFields(['PLANT', 'SEED', 'POT', 'CARE', 'TOOL', 'DECOR', 'BUNDLE']).map((f) => [f.key, f]));
+
+type AttrValue = string | boolean;
+/** "light:Low light" → { light: ['Low light'] }; yes/no details become booleans. 400 for an unknown detail. */
+export function parseFilters(raw: string[] = []): Map<string, AttrValue[]> {
+  const out = new Map<string, AttrValue[]>();
+  for (const f of raw) {
+    const at = f.indexOf(':');
+    const key = f.slice(0, at);
+    const text = f.slice(at + 1);
+    const field = ALL_FILTERABLE.get(key);
+    if (!field) throw new BadRequestException(`Can't filter by "${key}"`);
+    const known = field.kind === 'yesno' ? ['true', 'false'] : (field.options ?? []);
+    if (!known.includes(text)) throw new BadRequestException(`"${text}" isn't a choice for ${field.label}`);
+    const value: AttrValue = field.kind === 'yesno' ? text === 'true' : text;
+    const list = out.get(key) ?? [];
+    if (!list.includes(value)) list.push(value);
+    out.set(key, list);
+  }
+  return out;
+}
+
+/** A row's detail matches one of the chosen values. */
+const matches = (attrs: Record<string, unknown>, key: string, values: AttrValue[]) => values.includes(attrs?.[key] as AttrValue);
 
 const RELATED_COUNT = 8;
 const FEATURED_COUNT = 12;
@@ -51,18 +84,96 @@ export class ProductsService {
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<Paginated<Product>> {
-    const { category, search, sale, minPrice, maxPrice, slugs, sort = 'newest' } = query;
+    const { slugs, sort = 'newest' } = query;
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    // A parent category also lists its subcategories' products (404 for an unknown category).
-    const categoryIds = category ? await this.categories.idsForShop(category) : await this.categories.visibleIds();
-
-    const term = search?.trim();
+    const filters = parseFilters(query.filters);
     const where: Prisma.ProductCatalogWhereInput = {
+      AND: [
+        await this.scope(query),
+        ...(slugs ? [{ slug: { in: slugs } }] : []),
+        ...this.choices(query, filters),
+      ],
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.productCatalog.findMany({
+        where,
+        orderBy: [...ORDER_BY[sort], { id: 'asc' }], // id = stable tiebreak for paging
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.productCatalog.count({ where }),
+    ]);
+    return { items: await this.rated(rows.map(this.card)), total, page, pageSize };
+  }
+
+  /**
+   * The filter drawer for a collection: price range, stock, subcategories and every detail its
+   * products have, each with how many products it would show given the shopper's other choices.
+   */
+  async facets(query: ProductFiltersDto): Promise<ProductFacets> {
+    const filters = parseFilters(query.filters);
+    const [found, all] = await Promise.all([
+      this.scope(query).then((where) =>
+        this.prisma.productCatalog.findMany({ where, select: { id: true, price: true, inStock: true, categoryId: true, type: true, attributes: true } }),
+      ),
+      this.prisma.categorySummary.findMany({ select: { id: true, slug: true, name: true, parentId: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+    ]);
+    const rows = found.map((r) => ({ ...r, price: toNumber(r.price) ?? 0, attributes: (r.attributes ?? {}) as Record<string, unknown> }));
+
+    const { minPrice, maxPrice } = query;
+    const priceOk = (p: number) => (minPrice === undefined || p >= minPrice) && (maxPrice === undefined || p <= maxPrice);
+    /** Passes every choice except the detail `skip` (and the stock filter unless `stock`). */
+    const passes = (r: (typeof rows)[number], skip?: string, stock = true) =>
+      priceOk(r.price) &&
+      (!stock || !query.inStock || r.inStock) &&
+      [...filters].every(([key, values]) => key === skip || matches(r.attributes, key, values));
+    const matching = rows.filter((r) => passes(r));
+
+    const types = [...new Set(rows.map((r) => r.type as ProductType))];
+    const groups = filterableFields(types).flatMap((f: AttributeField) => {
+      const pool = rows.filter((r) => passes(r, f.key));
+      const values: { value: AttrValue; label: string }[] =
+        f.kind === 'yesno' ? [{ value: true, label: 'Yes' }, { value: false, label: 'No' }] : (f.options ?? []).map((o) => ({ value: o, label: o }));
+      const chosen = filters.get(f.key) ?? [];
+      const options = values
+        .map((v) => ({ value: String(v.value), label: v.label, count: pool.filter((r) => r.attributes[f.key] === v.value).length }))
+        .filter((o, i) => o.count > 0 || chosen.includes(values[i].value));
+      return options.length ? [{ key: f.key, label: f.label, options }] : [];
+    });
+
+    // Subcategories of the current one (top level when none), counted through every level below.
+    const current = query.category ? all.find((c) => c.slug === query.category) : undefined;
+    const below = (id: string) => {
+      const ids = [id];
+      for (let i = 0; i < ids.length; i++) for (const c of all) if (c.parentId === ids[i]) ids.push(c.id);
+      return new Set(ids);
+    };
+    const categories = all
+      .filter((c) => c.parentId === (current?.id ?? null))
+      .map((c) => { const ids = below(c.id); return { slug: c.slug, name: c.name, count: matching.filter((r) => ids.has(r.categoryId)).length }; })
+      .filter((c) => c.count > 0);
+
+    const prices = rows.map((r) => r.price);
+    return {
+      total: matching.length,
+      price: { min: prices.length ? Math.floor(Math.min(...prices)) : 0, max: prices.length ? Math.ceil(Math.max(...prices)) : 0 },
+      inStockCount: rows.filter((r) => passes(r, undefined, false) && r.inStock).length,
+      categories,
+      groups,
+    };
+  }
+
+  /** The collection itself: category (with everything below it), search and sale, on the store. */
+  private async scope(q: ProductFiltersDto): Promise<Prisma.ProductCatalogWhereInput> {
+    // A parent category also lists its subcategories' products (404 for an unknown category).
+    const categoryIds = q.category ? await this.categories.idsForShop(q.category) : await this.categories.visibleIds();
+    const term = q.search?.trim();
+    return {
       ...this.onStore(categoryIds),
-      ...(sale && { discountPercent: { gt: 0 } }),
-      ...(slugs && { slug: { in: slugs } }),
+      ...(q.sale && { discountPercent: { gt: 0 } }),
       ...(term && {
         OR: [
           { name: { contains: term, mode: 'insensitive' } },
@@ -70,19 +181,16 @@ export class ProductsService {
           { tags: { has: term.toLowerCase() } },
         ],
       }),
-      ...((minPrice !== undefined || maxPrice !== undefined) && { price: { gte: minPrice, lte: maxPrice } }),
     };
+  }
 
-    const [rows, total] = await Promise.all([
-      this.prisma.productCatalog.findMany({
-        where,
-        orderBy: [ORDER_BY[sort], { id: 'asc' }], // id = stable tiebreak for paging
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.productCatalog.count({ where }),
-    ]);
-    return { items: await this.rated(rows.map(this.card)), total, page, pageSize };
+  /** The shopper's choices within the collection: price, stock, details (values of one detail are alternatives). */
+  private choices(q: ProductFiltersDto, filters: Map<string, AttrValue[]>): Prisma.ProductCatalogWhereInput[] {
+    return [
+      ...(q.minPrice !== undefined || q.maxPrice !== undefined ? [{ price: { gte: q.minPrice, lte: q.maxPrice } }] : []),
+      ...(q.inStock ? [{ inStock: true }] : []),
+      ...[...filters].map(([key, values]) => ({ OR: values.map((v) => ({ attributes: { path: [key], equals: v } })) })),
+    ];
   }
 
   async findFeatured(): Promise<Product[]> {

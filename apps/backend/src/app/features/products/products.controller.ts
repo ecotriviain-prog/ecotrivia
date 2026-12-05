@@ -4,7 +4,7 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AdminProductsService } from './admin-products.service';
 import { AdminProductQueryDto, ProductStatusDto, SaveProductDto } from './dto/product.dto';
-import { QueryProductsDto } from './dto/query-products.dto';
+import { ProductFiltersDto, QueryProductsDto } from './dto/query-products.dto';
 import { ProductsService } from './products.service';
 
 /** Public: products on the store (ACTIVE, in a visible category). */
@@ -15,6 +15,12 @@ export class ProductsController {
   @Get()
   findAll(@Query() query: QueryProductsDto) {
     return this.products.findAll(query);
+  }
+
+  /** Filter drawer options and counts for a collection (same scope and choices as the list). */
+  @Get('facets')
+  facets(@Query() query: ProductFiltersDto) {
+    return this.products.facets(query);
   }
 
   @Get('featured')

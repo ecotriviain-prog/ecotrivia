@@ -13,7 +13,7 @@ const FILTERS: { value: SubscriberStatus | ''; label: string }[] = [
   { value: 'UNSUBSCRIBED', label: 'Unsubscribed' },
 ];
 const WHEN = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const SOURCE = { FOOTER: 'Footer', HOME: 'Home page' } as const;
+const SOURCE = { FOOTER: 'Footer', HOME: 'Home page', CHECKOUT: 'Checkout' } as const;
 
 /** /admin/subscribers: newsletter sign-ups from the footer and home page; download them as CSV. */
 export function SubscribersAdminPage() {

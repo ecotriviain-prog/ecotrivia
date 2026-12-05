@@ -3,6 +3,10 @@ import type { ApiError } from '@ecotrivia/shared-utility';
 
 const BASE_URL = '/api';
 
+/** The API's message(s); nested field paths like "shippingAddress." are dropped from validation messages. */
+const errorText = (err: ApiError | null) =>
+  Array.isArray(err?.message) ? err.message.map((m) => m.replace(/^(?:[A-Za-z]+\.)+/, '')).join(', ') : err?.message;
+
 export class HttpError extends Error {
   constructor(
     public readonly status: number,
@@ -38,8 +42,7 @@ export async function http<T>(path: string, method: Method = 'GET', body?: unkno
 
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as ApiError | null;
-    const message = Array.isArray(err?.message) ? err.message.join(', ') : err?.message;
-    throw new HttpError(res.status, message ?? res.statusText);
+    throw new HttpError(res.status, errorText(err) ?? res.statusText);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -47,7 +50,9 @@ export async function http<T>(path: string, method: Method = 'GET', body?: unkno
 export const toQueryString = (params: object): string => {
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    // Arrays repeat the key: ?filter=a&filter=b
+    if (Array.isArray(v)) v.forEach((x) => qs.append(k, String(x)));
+    else if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
   });
   const s = qs.toString();
   return s ? `?${s}` : '';
@@ -59,7 +64,7 @@ export async function downloadFile(path: string, filename: string): Promise<void
   const res = await fetch(`${BASE_URL}${path}`, { headers: { ...(token && { Authorization: `Bearer ${token}` }) } });
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as ApiError | null;
-    throw new HttpError(res.status, (Array.isArray(err?.message) ? err.message.join(', ') : err?.message) ?? res.statusText);
+    throw new HttpError(res.status, errorText(err) ?? res.statusText);
   }
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });

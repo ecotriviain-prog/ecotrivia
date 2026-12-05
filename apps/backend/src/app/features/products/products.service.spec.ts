@@ -3,7 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
-import { ProductsService } from './products.service';
+import { parseFilters, ProductsService } from './products.service';
 
 const catalogRow = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -62,7 +62,7 @@ describe('ProductsService', () => {
   it('lists active products of a category and everything below it, mapping decimals and photos', async () => {
     const { items, total } = await service.findAll({ category: 'plant-care' });
     expect(categories.idsForShop).toHaveBeenCalledWith('plant-care');
-    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ ...ON_STORE, categoryId: { in: ['plant-care-id', 'garden-tools-id'] } });
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ AND: [{ ...ON_STORE, categoryId: { in: ['plant-care-id', 'garden-tools-id'] } }] });
     expect(items[0]).toMatchObject({ price: 649, compareAtPrice: 799, maxPrice: 899, badge: 'BESTSELLER', variantCount: 2 });
     expect(items[0].photos[0].variants[0].url).toBe('/m/products/abc-400.webp');
     expect(items[0]).not.toHaveProperty('rating');
@@ -71,7 +71,7 @@ describe('ProductsService', () => {
 
   it('without a category, lists only visible categories', async () => {
     await service.findAll({});
-    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ ...ON_STORE, categoryId: { in: ['all-visible'] } });
+    expect(catalog.findMany.mock.calls[0][0].where).toEqual({ AND: [{ ...ON_STORE, categoryId: { in: ['all-visible'] } }] });
   });
 
   it('404s for an unknown category', async () => {
@@ -82,7 +82,7 @@ describe('ProductsService', () => {
 
   it('lists only discounted products for the sale filter', async () => {
     await service.findAll({ sale: true });
-    expect(catalog.findMany.mock.calls[0][0].where).toMatchObject({ discountPercent: { gt: 0 } });
+    expect(catalog.findMany.mock.calls[0][0].where.AND[0]).toMatchObject({ discountPercent: { gt: 0 } });
   });
 
   it('sorts by lowest price with a stable tiebreak', async () => {
@@ -98,14 +98,71 @@ describe('ProductsService', () => {
 
   it('builds search + price range filters', async () => {
     await service.findAll({ search: ' Shears ', minPrice: 100, maxPrice: 700 });
-    expect(catalog.findMany.mock.calls[0][0].where).toMatchObject({
+    const { AND } = catalog.findMany.mock.calls[0][0].where;
+    expect(AND[0]).toMatchObject({
       OR: [
         { name: { contains: 'Shears', mode: 'insensitive' } },
         { categoryName: { contains: 'Shears', mode: 'insensitive' } },
         { tags: { has: 'shears' } },
       ],
-      price: { gte: 100, lte: 700 },
     });
+    expect(AND).toContainEqual({ price: { gte: 100, lte: 700 } });
+  });
+
+  it('adds stock and detail filters: values of one detail are alternatives, details combine', async () => {
+    await service.findAll({ inStock: true, filters: ['light:Low light', 'light:Full sun', 'petFriendly:true'] });
+    const { AND } = catalog.findMany.mock.calls[0][0].where;
+    expect(AND).toContainEqual({ inStock: true });
+    expect(AND).toContainEqual({
+      OR: [{ attributes: { path: ['light'], equals: 'Low light' } }, { attributes: { path: ['light'], equals: 'Full sun' } }],
+    });
+    expect(AND).toContainEqual({ OR: [{ attributes: { path: ['petFriendly'], equals: true } }] });
+  });
+
+  it('refuses unknown details and values (400) before querying', () => {
+    expect(() => parseFilters(['colour:Red'])).toThrow(/Can't filter by "colour"/);
+    expect(() => parseFilters(['light:Moonlight'])).toThrow(/isn't a choice for Light/);
+    expect(() => parseFilters(['petFriendly:maybe'])).toThrow(/isn't a choice/);
+    expect([...parseFilters(['light:Low light', 'light:Low light', 'petFriendly:false'])]).toEqual([
+      ['light', ['Low light']],
+      ['petFriendly', [false]],
+    ]);
+  });
+
+  it('counts facets: each detail group ignores its own choice, keeps the others; subcategories count everything below', async () => {
+    const row = (id: string, price: number, inStock: boolean, categoryId: string, attributes: object) =>
+      ({ id, price: new Prisma.Decimal(price), inStock, categoryId, type: 'PLANT', attributes });
+    catalog.findMany.mockResolvedValue([
+      row('a', 200, true, 'indoor', { light: 'Low light', petFriendly: true }),
+      row('b', 400, true, 'indoor', { light: 'Low light', petFriendly: false }),
+      row('c', 600, false, 'hanging', { light: 'Full sun', petFriendly: true }),
+      row('d', 900, true, 'ferns', {}),
+    ]);
+    const summary = { findMany: jest.fn().mockResolvedValue([
+      { id: 'plants', slug: 'plants', name: 'Plants', parentId: null },
+      { id: 'indoor', slug: 'indoor', name: 'Indoor', parentId: 'plants' },
+      { id: 'hanging', slug: 'hanging', name: 'Hanging', parentId: 'plants' },
+      { id: 'ferns', slug: 'ferns', name: 'Ferns', parentId: 'indoor' },
+    ]) };
+    (service as unknown as { prisma: object }).prisma = { productCatalog: catalog, categorySummary: summary };
+    categories.idsForShop.mockResolvedValue(['plants', 'indoor', 'hanging', 'ferns']);
+
+    const f = await service.facets({ category: 'plants', filters: ['light:Low light'] });
+    expect(f.total).toBe(2);
+    expect(f.price).toEqual({ min: 200, max: 900 });
+    // Light ignores its own choice: every option of the collection still shows with its count.
+    expect(f.groups.find((g) => g.key === 'light')?.options).toEqual([
+      { value: 'Low light', label: 'Low light', count: 2 },
+      { value: 'Full sun', label: 'Full sun', count: 1 },
+    ]);
+    // Pet friendly is counted within the Low-light choice.
+    expect(f.groups.find((g) => g.key === 'petFriendly')?.options).toEqual([
+      { value: 'true', label: 'Yes', count: 1 },
+      { value: 'false', label: 'No', count: 1 },
+    ]);
+    // Indoor holds a and b (ferns below it has none with Low light); Hanging has none left.
+    expect(f.categories).toEqual([{ slug: 'indoor', name: 'Indoor', count: 2 }]);
+    expect(f.inStockCount).toBe(2);
   });
 
   it('404s for a slug that is not on the store (draft, archived, hidden category)', async () => {

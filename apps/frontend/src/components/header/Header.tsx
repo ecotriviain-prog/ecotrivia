@@ -28,7 +28,7 @@ import {
  * Tablet / phone: ☰ opens the same menu in a drawer; on phones search drops to its own row.
  */
 export function Header() {
-  const { cart } = useCart();
+  const { cart, openCart } = useCart();
   const { user, logout } = useAuth();
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
@@ -100,7 +100,8 @@ export function Header() {
                 aria-label={cartLabel}
                 count={cart?.itemCount}
                 variant={pathname === PATHS.cart ? 'primary' : 'ghost'}
-                onClick={() => navigate(PATHS.cart)}
+                aria-haspopup="dialog"
+                onClick={openCart}
               />
               {user?.role === 'ADMIN' && (
                 <IconButton icon="dashboard" aria-label="Admin" onClick={() => navigate(PATHS.admin)} />
@@ -111,7 +112,7 @@ export function Header() {
 
           <CompactActions>
             <IconButton icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
-            <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} onClick={() => navigate(PATHS.cart)} />
+            <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
           </CompactActions>
         </Top>
 

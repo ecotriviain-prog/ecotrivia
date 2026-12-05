@@ -1,33 +1,43 @@
 import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { formatPrice, INDIAN_STATES } from '@ecotrivia/shared-utility';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Button, Container, Field, FormError, FormRow, Heading, Icon, Input, Loader, RadioCard } from '@/components';
-import { useAuth, useCart } from '@/context';
+import { Button, Container, Field, Icon, Input, Loader, PhoneInput, Select } from '@/components';
+import { useAuth, useAuthModal, useCart } from '@/context';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
-import { ordersApi } from '@/services';
-import { Layout } from '../cart/CartPage.style';
-import { OrderSummary } from '../cart/components/order-summary';
+import { newsletterApi, ordersApi } from '@/services';
+import { CheckoutSummary, payable } from './components/checkout-summary';
 import { CouponField } from './components/coupon-field';
 import { DeliveryEstimate } from './components/delivery-estimate';
 import { GiftNote } from './components/gift-note';
-import { Form, Legend, PaymentOptions, Section, StepNumber } from './CheckoutPage.style';
+import {
+  Aside, Check, Choice, Choices, Form, Layout, Problem, Section, SectionHead, Shipping, Small, SummaryBar, Three, Two,
+} from './CheckoutPage.style';
 
 const EMPTY_ADDRESS: ShippingAddress = {
   fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'India',
 };
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
-  { value: 'COD', label: 'Cash on delivery' },
+  { value: 'COD', label: 'Cash on delivery (COD)' },
   { value: 'UPI', label: 'UPI' },
   { value: 'CARD', label: 'Credit / debit card' },
 ];
 
+/**
+ * Checkout laid out like Ugaoo's (a Shopify checkout): Contact, Delivery, Shipping method and Payment
+ * on the left; the order summary on a grey panel to the right. Phones get an "Order summary ▾" bar
+ * on top and the full summary with the button after the form.
+ */
 export function CheckoutPage() {
   const { cart, refresh } = useCart();
   const { user } = useAuth();
+  const { openAuth } = useAuthModal();
   const navigate = useNavigate();
+  const settings = useStoreSettings();
   const [email, setEmail] = useState(user?.email ?? '');
+  const [news, setNews] = useState(false);
   const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
   const [payment, setPayment] = useState<PaymentMethod>('COD');
   const [submitting, setSubmitting] = useState(false);
@@ -35,13 +45,25 @@ export function CheckoutPage() {
   const [coupon, setCoupon] = useState<AppliedCoupon>();
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
-  const settings = useStoreSettings();
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  // Signing in (here or in another tab) fills what's still blank.
+  useEffect(() => {
+    if (!user) return;
+    setEmail((e) => e || user.email);
+    setAddress((a) => ({
+      ...a,
+      fullName: a.fullName || user.name || '',
+      phone: a.phone || (user.phone ?? '').replace(/\D/g, '').slice(-10),
+    }));
+  }, [user]);
 
   if (!cart) return <Loader />;
   if (cart.items.length === 0) return <Navigate to={PATHS.cart} replace />;
 
-  const set = (key: keyof ShippingAddress) => (e: ChangeEvent<HTMLInputElement>) =>
+  const set = (key: keyof ShippingAddress) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setAddress((a) => ({ ...a, [key]: e.target.value }));
+  const total = payable(cart, coupon);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -56,6 +78,8 @@ export function CheckoutPage() {
         couponCode: coupon?.code,
         giftMessage: settings?.giftNotes && isGift ? giftMessage : undefined,
       });
+      // Only when ticked; a failed sign-up never gets in the way of the order.
+      if (news) void newsletterApi.subscribe({ email, source: 'CHECKOUT' }).catch(() => undefined);
       // Leave checkout first: an emptied cart here would bounce the shopper to the cart page.
       navigate(PATHS.orderSuccess(order.id), { replace: true });
       void refresh();
@@ -65,62 +89,102 @@ export function CheckoutPage() {
     }
   };
 
+  const couponField = (
+    <CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />
+  );
+
   return (
     <Container>
+      <SummaryBar>
+        <button type="button" aria-expanded={summaryOpen} aria-controls="summary-fold" onClick={() => setSummaryOpen((o) => !o)}>
+          {summaryOpen ? 'Hide order summary' : 'Order summary'} <Icon name={summaryOpen ? 'chevronUp' : 'chevronDown'} size={16} />
+          <strong>{formatPrice(total)}</strong>
+        </button>
+        {summaryOpen && <div id="summary-fold"><CheckoutSummary cart={cart} coupon={coupon} /></div>}
+      </SummaryBar>
+
       <Layout>
-        <Heading level={1} variant="displaySm">Checkout</Heading>
-        <Form id="checkout" onSubmit={handleSubmit}>
-          <Section>
-            <Legend><StepNumber>1</StepNumber> Contact</Legend>
+        <Form id="checkout" onSubmit={handleSubmit} aria-label="Checkout">
+          <Section aria-labelledby="co-contact">
+            <SectionHead>
+              <h2 id="co-contact">Contact</h2>
+              {!user && <button type="button" onClick={() => openAuth('login', PATHS.checkout)}>Sign in</button>}
+            </SectionHead>
             <Field>Email<Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Check>
+              <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />
+              Email me with news and offers
+            </Check>
           </Section>
 
-          <Section>
-            <Legend><StepNumber>2</StepNumber> Shipping address</Legend>
-            <FormRow>
-              <Field>Full name<Input required autoComplete="name" value={address.fullName} onChange={set('fullName')} /></Field>
-              <Field>Phone<Input type="tel" required autoComplete="tel" value={address.phone} onChange={set('phone')} /></Field>
-            </FormRow>
-            <Field>Address line 1<Input required autoComplete="address-line1" value={address.line1} onChange={set('line1')} /></Field>
-            <Field>Address line 2 (optional)<Input autoComplete="address-line2" value={address.line2} onChange={set('line2')} /></Field>
-            <FormRow>
+          <Section aria-labelledby="co-delivery">
+            <SectionHead><h2 id="co-delivery">Delivery</h2></SectionHead>
+            <Field>
+              Country / region
+              <Select value="India" onChange={() => undefined} aria-describedby="co-country-note"><option>India</option></Select>
+            </Field>
+            <Small id="co-country-note">We deliver within India only.</Small>
+            <Two>
+              <Field>Full name<Input required minLength={2} autoComplete="name" value={address.fullName} onChange={set('fullName')} /></Field>
+              <Field>
+                Phone
+                <PhoneInput required value={address.phone} onChange={(phone) => setAddress((a) => ({ ...a, phone }))} aria-label="Phone" />
+              </Field>
+            </Two>
+            <Field>Address<Input required minLength={3} autoComplete="address-line1" placeholder="House number, street" value={address.line1} onChange={set('line1')} /></Field>
+            <Field>Apartment, landmark, etc. (optional)<Input autoComplete="address-line2" value={address.line2} onChange={set('line2')} /></Field>
+            <Three>
               <Field>City<Input required autoComplete="address-level2" value={address.city} onChange={set('city')} /></Field>
-              <Field>State<Input required autoComplete="address-level1" value={address.state} onChange={set('state')} /></Field>
-            </FormRow>
-            <FormRow>
-              <Field>PIN code<Input required autoComplete="postal-code" value={address.postalCode} onChange={set('postalCode')} /></Field>
-              <Field>Country<Input required autoComplete="country-name" value={address.country} onChange={set('country')} /></Field>
-            </FormRow>
+              <Field>
+                State
+                <Select required autoComplete="address-level1" value={address.state} onChange={set('state')}>
+                  <option value="" disabled>Choose…</option>
+                  {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </Select>
+              </Field>
+              <Field>
+                PIN code
+                <Input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} title="6-digit PIN code"
+                  value={address.postalCode} onChange={(e) => setAddress((a) => ({ ...a, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} />
+              </Field>
+            </Three>
             {settings?.giftNotes && (
               <GiftNote isGift={isGift} onGiftChange={setIsGift} message={giftMessage} onMessageChange={setGiftMessage} />
             )}
           </Section>
 
-          <Section>
-            <Legend><StepNumber>3</StepNumber> Payment</Legend>
-            <PaymentOptions role="radiogroup">
-              {PAYMENT_OPTIONS.map((o) => (
-                <RadioCard key={o.value} $checked={payment === o.value}>
-                  <input type="radio" name="payment" value={o.value} checked={payment === o.value} onChange={() => setPayment(o.value)} />
-                  {o.label}
-                </RadioCard>
-              ))}
-            </PaymentOptions>
+          <Section aria-labelledby="co-shipping">
+            <SectionHead><h2 id="co-shipping">Shipping method</h2></SectionHead>
+            <Shipping>
+              <div>
+                <span>Standard delivery</span>
+                <strong>{cart.shipping === 0 ? 'Free' : formatPrice(cart.shipping)}</strong>
+              </div>
+              {settings?.estimate && <DeliveryEstimate plan={settings.estimate} pin={address.postalCode} />}
+            </Shipping>
           </Section>
 
-          {error && <FormError role="alert"><Icon name="alert" size={18} /> {error}</FormError>}
+          <Section aria-labelledby="co-payment">
+            <SectionHead><h2 id="co-payment">Payment</h2></SectionHead>
+            <Choices role="radiogroup" aria-labelledby="co-payment">
+              {PAYMENT_OPTIONS.map((o) => (
+                <Choice key={o.value} $checked={payment === o.value}>
+                  <input type="radio" name="payment" value={o.value} checked={payment === o.value} onChange={() => setPayment(o.value)} />
+                  <span>{o.label}</span>
+                </Choice>
+              ))}
+            </Choices>
+          </Section>
         </Form>
 
-        <OrderSummary
-          totals={cart}
-          coupon={coupon}
-          delivery={settings?.estimate && <DeliveryEstimate plan={settings.estimate} pin={address.postalCode} />}
-          extra={<CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />}
-        >
+        <Aside aria-labelledby="co-summary">
+          <h2 id="co-summary">Order summary</h2>
+          <CheckoutSummary cart={cart} coupon={coupon} couponField={couponField} />
+          {error && <Problem role="alert"><Icon name="alert" size={18} /> {error}</Problem>}
           <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting}>
-            {submitting ? 'Placing order…' : 'Place order'}
+            {submitting ? 'Placing order…' : `Place order · ${formatPrice(total)}`}
           </Button>
-        </OrderSummary>
+        </Aside>
       </Layout>
     </Container>
   );

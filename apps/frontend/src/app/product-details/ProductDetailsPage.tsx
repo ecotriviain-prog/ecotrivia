@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
+  ProductShelf, RecentlyViewed,
 } from '@/components';
 import { useCart } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
@@ -20,9 +21,7 @@ import { DeliveryCheck } from './components/delivery-check';
 import { FaqBlock } from './components/faq-block';
 import { Gallery } from './components/gallery';
 import { OffersBox } from './components/offers-box';
-import { ProductShelf } from './components/product-shelf';
 import { ReasonsBand } from './components/reasons-band';
-import { RecentlyViewed } from './components/recently-viewed';
 import { ReviewsSection } from './components/reviews';
 import { FactsStrip } from './components/facts-strip';
 import { StoryBlock } from './components/story-block';
@@ -73,7 +72,7 @@ function NotFound() {
 }
 
 function ProductView({ product, related }: { product: ProductDetail; related: Product[] }) {
-  const { addItem } = useCart();
+  const { addItem, openCart } = useCart();
   const navigate = useNavigate();
   const settings = useStoreSettings();
   const { data: offers } = useAsync(() => couponsApi.offers().catch(() => []), []);
@@ -147,7 +146,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
     try {
       await addItem(variant.id, quantity);
       if (thenCheckout) return navigate(PATHS.checkout);
-      setNotice({ ok: true, text: `Added ${quantity} to your cart.` });
+      openCart();
     } catch (e) {
       setNotice({ ok: false, text: (e as Error).message });
     } finally {
