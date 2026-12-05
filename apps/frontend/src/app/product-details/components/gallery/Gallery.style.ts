@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { media } from '@/theme';
+import { media, textStyle } from '@/theme';
 
 /** With several photos, a column of thumbnails sits left of the big photo (phones: dots below instead). */
 export const Root = styled.div<{ $thumbs?: boolean }>`
@@ -87,4 +87,16 @@ export const Thumb = styled.button`
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   &:hover { opacity: 1; }
   &[aria-current='true'] { opacity: 1; border-color: ${({ theme }) => theme.colors.primary}; }
+`;
+
+/** The photo's author and licence, under the big photo. */
+export const Credit = styled.p`
+  ${textStyle('bodySm')}
+  grid-column: -2;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: ${({ theme }) => theme.colors.textMuted};
+
+  a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  a:hover { color: ${({ theme }) => theme.colors.primary}; }
 `;

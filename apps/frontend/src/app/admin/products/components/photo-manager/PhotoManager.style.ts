@@ -129,3 +129,15 @@ export const Messages = styled.ul`
   li[data-tone='error'] { color: ${({ theme }) => theme.colors.error}; }
   li[data-tone='info'] { color: ${({ theme }) => theme.colors.textSecondary}; }
 `;
+
+/** A borrowed photo's author and licence (read-only; it travels with the photo). */
+export const CreditLine = styled.p`
+  ${textStyle('bodySm')}
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: ${({ theme }) => theme.colors.textMuted};
+
+  a { color: inherit; text-decoration: underline; }
+`;

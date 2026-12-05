@@ -3,6 +3,7 @@ import type {
   AdminProductQuery,
   AdminProductRow,
   Paginated,
+  PhotoCreditEntry,
   Product,
   ProductDetail,
   ProductInput,
@@ -18,6 +19,8 @@ export const productsApi = {
   /** Filter drawer options and counts for a collection and the shopper's current choices. */
   facets: (query: Omit<ProductQuery, 'sort' | 'page' | 'pageSize' | 'slugs'> = {}) => http<ProductFacets>(`/products/facets${toQueryString(query)}`),
   featured: () => http<Product[]>('/products/featured'),
+  /** Author and licence of every freely licensed product photo. */
+  photoCredits: () => http<PhotoCreditEntry[]>('/products/photo-credits'),
   bySlug: (slug: string) => http<ProductDetail>(`/products/${encodeURIComponent(slug)}`),
   related: (slug: string) => http<Product[]>(`/products/${encodeURIComponent(slug)}/related`),
 };

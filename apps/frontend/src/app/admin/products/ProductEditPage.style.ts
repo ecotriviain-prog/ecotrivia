@@ -109,6 +109,21 @@ export const Checklist = styled.ul`
   li[data-ok='false'] svg { color: ${({ theme }) => theme.colors.error}; }
 `;
 
+/** Under the status: why shoppers can't buy it, with a jump to the stock boxes. */
+export const ShopperNote = styled.div`
+  ${textStyle('bodySm')}
+  display: grid;
+  justify-items: start;
+  gap: ${({ theme }) => theme.space.xs};
+  padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+  border-left: 3px solid ${({ theme }) => theme.colors.error};
+  border-radius: ${({ theme }) => theme.radius.sm};
+  background: ${({ theme }) => theme.colors.errorContainer};
+  color: ${({ theme }) => theme.colors.text};
+
+  strong { color: ${({ theme }) => theme.colors.error}; }
+`;
+
 export const UrlPreview = styled.code`
   ${textStyle('bodySm')}
   overflow-wrap: anywhere;

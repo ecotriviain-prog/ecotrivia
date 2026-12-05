@@ -4,7 +4,7 @@ import { Button, IconButton, Input, Select } from '@/components';
 import { Hint } from '../../../shared/AdminUi.style';
 import { OptionsEditor } from '../options-editor';
 import { comboId, OptionDraft, PricingDraft, syncVariants, VariantDraft, variantLabel, variantProblems } from './pricing';
-import { Bulk, Dot, Money, RowTools, Rows, Section, Sub, VariantName } from './VariantEditor.style';
+import { Bulk, BulkTitle, Dot, Money, RowTools, Rows, Section, Sub, VariantName } from './VariantEditor.style';
 
 export * from './pricing';
 
@@ -65,7 +65,8 @@ export function VariantEditor({ value, onChange, photos, showErrors, disabled }:
       {tooMany && <Sub $tone="error">At most {PRODUCT_LIMITS.maxVariants} variants: remove some values or rows.</Sub>}
 
       {variants.length > 1 && (
-        <Bulk>
+        <Bulk aria-label="Set many at once">
+          <BulkTitle>Set many at once <span>· fill in what you want to change, then Apply (blank boxes are left as they are)</span></BulkTitle>
           <label>
             Fill in for
             <Select value={bulk.scope} onChange={(e) => setBulk({ ...bulk, scope: e.target.value })} disabled={disabled}>
@@ -75,7 +76,7 @@ export function VariantEditor({ value, onChange, photos, showErrors, disabled }:
           </label>
           <label>Price<Money><Input inputMode="decimal" value={bulk.price} onChange={(e) => setBulk({ ...bulk, price: e.target.value })} disabled={disabled} /></Money></label>
           <label>Original<Money><Input inputMode="decimal" value={bulk.compareAtPrice} onChange={(e) => setBulk({ ...bulk, compareAtPrice: e.target.value })} disabled={disabled} /></Money></label>
-          <label>Stock<Input inputMode="numeric" value={bulk.stock} onChange={(e) => setBulk({ ...bulk, stock: e.target.value })} disabled={disabled} /></label>
+          <label>Stock<Input id="bulk-stock" inputMode="numeric" value={bulk.stock} onChange={(e) => setBulk({ ...bulk, stock: e.target.value })} disabled={disabled} /></label>
           <Button type="button" variant="outlined" onClick={applyBulk} disabled={disabled || !(bulk.price.trim() || bulk.compareAtPrice.trim() || bulk.stock.trim())}>
             Apply
           </Button>

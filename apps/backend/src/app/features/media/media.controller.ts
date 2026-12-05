@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -14,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { MEDIA_MAX_BYTES } from '@ecotrivia/shared-utility';
+import { cleanPhotoCredit, MEDIA_MAX_BYTES, PhotoCredit } from '@ecotrivia/shared-utility';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -59,7 +60,7 @@ export class AdminMediaController {
   @Post()
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MEDIA_MAX_BYTES, files: 1 } }))
   upload(@UploadedFile() file: UploadedImage | undefined, @Body() dto: UploadMediaDto) {
-    return this.media.upload(file, dto.kind);
+    return this.media.upload(file, dto.kind, undefined, parseCredit(dto.credit));
   }
 
   @Delete(':id')
@@ -67,4 +68,18 @@ export class AdminMediaController {
   discard(@Param('id') id: string) {
     return this.media.discard(id);
   }
+}
+
+/** The upload's credit field: JSON text checked by cleanPhotoCredit (400 when it doesn't fit). */
+function parseCredit(raw?: string): PhotoCredit | undefined {
+  if (!raw?.trim()) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new BadRequestException('Photo credit must be JSON');
+  }
+  const { value, error } = cleanPhotoCredit(parsed);
+  if (error) throw new BadRequestException(error);
+  return value;
 }

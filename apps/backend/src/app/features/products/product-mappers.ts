@@ -1,4 +1,4 @@
-import type { MediaVariant, Product, ProductBadge, ProductPhoto, ProductVariant } from '@ecotrivia/shared-utility';
+import type { MediaVariant, PhotoCredit, Product, ProductBadge, ProductPhoto, ProductVariant } from '@ecotrivia/shared-utility';
 import type { ProductCatalog } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 
@@ -13,6 +13,7 @@ export interface StoredPhoto {
   width: number;
   height: number;
   variants: unknown;
+  credit?: PhotoCredit | null;
 }
 
 /** A variant as product_details.variants stores it (prices come back as JSON numbers). */
@@ -32,6 +33,7 @@ export const toPhoto = (p: StoredPhoto, urlsFor: UrlsFor): ProductPhoto => ({
   width: p.width,
   height: p.height,
   variants: urlsFor(p.variants),
+  ...(p.credit && { credit: p.credit }),
 });
 
 /** `photoIds` = the product's media ids in display order, to point a variant at its photo. */
@@ -66,4 +68,5 @@ export const toProduct = (row: ProductCatalog, urlsFor: UrlsFor): Product => ({
   isFeatured: row.isFeatured,
   createdAt: row.createdAt.toISOString(),
   ...(row.bulkOnly && { bulkOnly: true }),
+  ...(row.tagline?.trim() && { tagline: row.tagline.trim() }),
 });

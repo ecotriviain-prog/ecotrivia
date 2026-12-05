@@ -1,7 +1,7 @@
-import type { ProductPhoto } from '@ecotrivia/shared-utility';
+import type { PhotoCredit as Credited, ProductPhoto } from '@ecotrivia/shared-utility';
 import { useEffect, useRef, useState } from 'react';
 import { ProductImage } from '@/components';
-import { Dot, Dots, Root, Slide, Thumb, ThumbColumn, Thumbs, Track } from './Gallery.style';
+import { Credit, Dot, Dots, Root, Slide, Thumb, ThumbColumn, Thumbs, Track } from './Gallery.style';
 
 interface Props {
   photos: ProductPhoto[];
@@ -88,6 +88,19 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
           </ThumbColumn>
         </>
       )}
+      {photos[current]?.credit && <PhotoCredit credit={photos[current].credit!} />}
     </Root>
+  );
+}
+
+/** "Photo: H. Zell · CC BY-SA 3.0", linking to the photo's source page and its licence (required by the licence). */
+function PhotoCredit({ credit }: { credit: Credited }) {
+  return (
+    <Credit>
+      Photo:{' '}
+      <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer">{credit.author}</a>
+      {' · '}
+      {credit.licenseUrl ? <a href={credit.licenseUrl} target="_blank" rel="noopener noreferrer license">{credit.license}</a> : credit.license}
+    </Credit>
   );
 }

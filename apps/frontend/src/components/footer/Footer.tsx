@@ -50,6 +50,7 @@ export function Footer() {
               <li><Muted>Shipping & returns</Muted></li>
               <li><Muted>Plant care guides</Muted></li>
               <li><Muted>Contact us</Muted></li>
+              <li><FooterLink to={PATHS.photoCredits}>Photo credits</FooterLink></li>
             </LinkList>
           </div>
         </Grid>

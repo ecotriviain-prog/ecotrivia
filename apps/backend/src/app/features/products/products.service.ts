@@ -1,26 +1,28 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  AttributeField,
+  BulkPricing,
   BundleItem,
   Companion,
   DEFAULT_PAGE_SIZE,
   DEFAULT_VARIANT_NAME,
+  filterableFields,
   Paginated,
+  PhotoCredit,
+  PhotoCreditEntry,
   presentProduct,
   Product,
   ProductAttributes,
   ProductDetail,
-  ProductFaq,
-  ProductStoryBlock,
-  BulkPricing,
-  ProductOption,
-  ProductHighlight,
-  ProductSort,
   ProductFacets,
-  AttributeField,
-  filterableFields,
+  ProductFaq,
+  ProductHighlight,
+  ProductOption,
+  ProductSort,
+  ProductStoryBlock,
   ProductType,
 } from '@ecotrivia/shared-utility';
-import type { Prisma } from '../../../generated/prisma/client';
+import { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoriesService } from '../categories/categories.service';
@@ -191,6 +193,28 @@ export class ProductsService {
       ...(q.inStock ? [{ inStock: true }] : []),
       ...[...filters].map(([key, values]) => ({ OR: values.map((v) => ({ attributes: { path: [key], equals: v } })) })),
     ];
+  }
+
+  /** Credited photos of products on the store, by product name. */
+  async photoCredits(): Promise<PhotoCreditEntry[]> {
+    const products = await this.prisma.productCatalog.findMany({
+      where: this.onStore(await this.categories.visibleIds()),
+      select: { id: true, slug: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const images = await this.prisma.productImage.findMany({
+      where: { productId: { in: products.map((p) => p.id) }, media: { credit: { not: Prisma.DbNull } } },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: { productId: true, media: { select: { variants: true, credit: true } } },
+    });
+    const byProduct = new Map(products.map((p) => [p.id, p]));
+    return images
+      .map((i) => {
+        const p = byProduct.get(i.productId)!;
+        const smallest = this.media.urlsFor(i.media.variants).slice(0, 1);
+        return { product: { slug: p.slug, name: p.name }, thumbnail: smallest, credit: i.media.credit as unknown as PhotoCredit };
+      })
+      .sort((a, b) => a.product.name.localeCompare(b.product.name));
   }
 
   async findFeatured(): Promise<Product[]> {

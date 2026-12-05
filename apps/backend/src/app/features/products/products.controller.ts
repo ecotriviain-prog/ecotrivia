@@ -23,6 +23,12 @@ export class ProductsController {
     return this.products.facets(query);
   }
 
+  /** Author and licence of every freely licensed photo on the store (the Photo credits page). */
+  @Get('photo-credits')
+  photoCredits() {
+    return this.products.photoCredits();
+  }
+
   @Get('featured')
   findFeatured() {
     return this.products.findFeatured();

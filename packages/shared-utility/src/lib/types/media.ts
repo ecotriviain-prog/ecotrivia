@@ -17,6 +17,49 @@ export interface MediaAsset {
   height: number;
   /** Smallest first. */
   variants: MediaVariant[];
+  /** Who took it and under which licence, for photos that aren't the shop's own. */
+  credit?: PhotoCredit;
+}
+
+/**
+ * Attribution for a freely licensed photo (e.g. from Wikimedia Commons): Creative Commons licences
+ * require the author, the licence and a link to the source wherever the photo is shown.
+ */
+export interface PhotoCredit {
+  /** Plain text, e.g. "H. Zell". */
+  author: string;
+  /** Short name, e.g. "CC BY-SA 3.0" or "Public domain". */
+  license: string;
+  licenseUrl?: string;
+  /** The photo's own page, e.g. its Wikimedia Commons file page. */
+  sourceUrl: string;
+}
+
+export const PHOTO_CREDIT_LIMITS = { authorMax: 200, licenseMax: 60, urlMax: 500 } as const;
+
+/** Checks a credit; returns the tidied value or the first problem. */
+export function cleanPhotoCredit(input: unknown): { value?: PhotoCredit; error?: string } {
+  if (!input || typeof input !== 'object') return { error: 'Photo credit must be an object' };
+  const c = input as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const url = (v: unknown) => /^https:\/\/[^\s]+$/.test(text(v));
+  const author = text(c.author);
+  const license = text(c.license);
+  if (!author || author.length > PHOTO_CREDIT_LIMITS.authorMax) return { error: 'Photo credit needs the author' };
+  if (!license || license.length > PHOTO_CREDIT_LIMITS.licenseMax) return { error: 'Photo credit needs the licence' };
+  if (!url(c.sourceUrl) || text(c.sourceUrl).length > PHOTO_CREDIT_LIMITS.urlMax) return { error: 'Photo credit needs an https link to the source' };
+  if (c.licenseUrl !== undefined && c.licenseUrl !== '' && (!url(c.licenseUrl) || text(c.licenseUrl).length > PHOTO_CREDIT_LIMITS.urlMax)) {
+    return { error: 'The licence link must be an https address' };
+  }
+  return { value: { author, license, sourceUrl: text(c.sourceUrl), ...(text(c.licenseUrl) && { licenseUrl: text(c.licenseUrl) }) } };
+}
+
+/** One row of the public photo credits page. */
+export interface PhotoCreditEntry {
+  product: { slug: string; name: string };
+  /** Smallest stored size, for a thumbnail. */
+  thumbnail: MediaVariant[];
+  credit: PhotoCredit;
 }
 
 export interface MediaSpec {

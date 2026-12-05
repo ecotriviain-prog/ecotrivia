@@ -391,6 +391,8 @@ model MediaAsset {
   /// [{ width, height, key, bytes }], smallest first. `key` is the B2 object name (never a full URL).
   variants     Json
   originalName String?  @map("original_name")
+  /// Author, licence and source for freely licensed photos: { author, license, licenseUrl?, sourceUrl }.
+  credit       Json?
   /// Set for customer uploads (review photos): only they may attach or discard it.
   uploadedById String?  @map("uploaded_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -472,6 +474,8 @@ view ProductCatalog {
   /// For collection filters: the product's type and its type-specific details (see PRODUCT_TYPE_SPECS).
   type             ProductType
   attributes       Json
+  /// One line under the name on cards and the product page.
+  tagline          String?
 
   @@map("product_catalog")
   @@schema("semantic")

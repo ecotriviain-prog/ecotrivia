@@ -25,6 +25,7 @@ import { HomePage } from '@/app/home';
 import { NotFoundPage } from '@/app/not-found';
 import { ProductDetailsPage } from '@/app/product-details';
 import { ShopPage } from '@/app/shop';
+import { PhotoCreditsPage } from '@/app/photo-credits';
 import { AdminLayout, MainLayout } from '@/layouts';
 import { AdminRoute } from './AdminRoute';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
       { path: '/shop', element: <ShopPage /> },
       { path: '/products/:slug', element: <ProductDetailsPage /> },
       { path: '/cart', element: <CartPage /> },
+      { path: '/photo-credits', element: <PhotoCreditsPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
       { path: '/orders/:orderId/success', element: <OrderSuccessPage /> },
       // Open the sign-in modal over the home page.

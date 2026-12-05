@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import sharp from 'sharp';
-import { MEDIA_MAX_BYTES, MEDIA_SPECS, MediaAsset, MediaKind } from '@ecotrivia/shared-utility';
+import { MEDIA_MAX_BYTES, MEDIA_SPECS, MediaAsset, MediaKind, PhotoCredit } from '@ecotrivia/shared-utility';
 import type { MediaAsset as MediaRow } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
@@ -56,7 +56,7 @@ export class MediaService {
   ) {}
 
   /** `uploadedById`: the customer who uploaded it (review photos), else an admin upload. */
-  async upload(file: UploadedImage | undefined, kind: MediaKind, uploadedById?: string): Promise<MediaAsset> {
+  async upload(file: UploadedImage | undefined, kind: MediaKind, uploadedById?: string, credit?: PhotoCredit): Promise<MediaAsset> {
     if (!file?.buffer?.length) throw new BadRequestException('Choose an image to upload');
     if (file.size > MEDIA_MAX_BYTES) throw new BadRequestException('The image is larger than 10 MB');
     const spec = MEDIA_SPECS[kind];
@@ -126,6 +126,7 @@ export class MediaService {
         variants: variants as unknown as object,
         originalName: file.originalname?.slice(0, 200) || null,
         uploadedById: uploadedById ?? null,
+        ...(credit && { credit: credit as unknown as object }),
       },
     });
     return this.toAsset(row);
@@ -160,6 +161,7 @@ export class MediaService {
       width: row.width,
       height: row.height,
       variants: storedVariants(row).map((v) => ({ width: v.width, height: v.height, url: this.storage.publicUrl(v.key) })),
+      ...(row.credit && { credit: row.credit as unknown as PhotoCredit }),
     };
   }
 

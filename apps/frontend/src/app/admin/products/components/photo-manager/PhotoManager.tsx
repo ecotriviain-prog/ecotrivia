@@ -3,7 +3,7 @@ import { DragEvent, useRef, useState } from 'react';
 import { Icon, IconButton } from '@/components';
 import { adminMediaApi } from '@/services';
 import { precheckImage } from '../../../shared/imageCheck';
-import { AddButton, AddTile, AltInput, Grid, MainTag, Messages, PhotoNumber, Rules, Square, Tile, Tools } from './PhotoManager.style';
+import { AddButton, AddTile, AltInput, CreditLine, Grid, MainTag, Messages, PhotoNumber, Rules, Square, Tile, Tools } from './PhotoManager.style';
 
 export interface PhotoDraft {
   image: MediaAsset;
@@ -148,6 +148,11 @@ export function PhotoManager({ photos, onChange, onUploaded, onRemoved, defaultA
                 aria-invalid={altBad}
                 disabled={disabled}
               />
+              {p.image.credit && (
+                <CreditLine title="Shown under the photo on the store, as its licence requires">
+                  Photo: <a href={p.image.credit.sourceUrl} target="_blank" rel="noopener noreferrer">{p.image.credit.author}</a> · {p.image.credit.license}
+                </CreditLine>
+              )}
             </Tile>
           );
         })}

@@ -29,7 +29,9 @@ interface Props {
  * One group per option (Size, Planter, Colour) as real radio buttons: tiles, or colour circles for
  * swatch options. A tile shows its price when the price changes with that option.
  * Choosing a value keeps the other choices where that combination exists.
- * Values whose combination with the other choices is sold out or not made stay visible, marked.
+ * A value is struck through when it can't be bought: its combination is sold out, or (when that
+ * combination isn't made) every option with it is. Choosing a value not made with the other choices
+ * moves them to a combination that exists.
  */
 export function VariantPicker({ options, variants, value, onChange, aside }: Props) {
   const selected = variants.find((v) => v.id === value) ?? variants[0];
@@ -41,8 +43,10 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
         const values = o.values.map((ov) => {
           const target = pickVariant(variants, current, i, ov.name);
           const exact = variants.find((v) => v.options.every((x, j) => (j === i ? x === ov.name : x === current[j])));
-          const note = !exact ? 'not available with your other choices' : exact.stock === 0 ? 'sold out' : '';
-          return { ov, target, exact, note, price: (exact ?? target)?.price };
+          // Sold out: this exact combination has none left, or (when it isn't made) nothing with this value does.
+          const soldOut = exact ? exact.stock === 0 : !variants.some((v) => v.options[i] === ov.name && v.stock > 0);
+          const note = soldOut ? 'sold out' : !exact ? 'changes your other choices' : '';
+          return { ov, target, exact, soldOut, note, price: (exact ?? target)?.price };
         });
         const showPrices = new Set(values.map((v) => v.price)).size > 1;
         // Price per kg / litre, only when every value of this option is a weight (or every one a volume).
@@ -59,10 +63,10 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
             </Head>
             {o.swatches ? (
               <Swatches>
-                {values.map(({ ov, target, exact, note }) => {
+                {values.map(({ ov, target, soldOut, note }) => {
                   const checked = current[i] === ov.name;
                   return (
-                    <Swatch key={ov.name} $color={ov.color ?? '#cccccc'} $checked={checked} $unavailable={!exact || exact.stock === 0} title={`${ov.name}${note ? ` (${note})` : ''}`}>
+                    <Swatch key={ov.name} $color={ov.color ?? '#cccccc'} $checked={checked} $unavailable={soldOut} title={`${ov.name}${note ? ` (${note})` : ''}`}>
                       <input
                         type="radio"
                         name={`option-${i}`}
@@ -78,10 +82,10 @@ export function VariantPicker({ options, variants, value, onChange, aside }: Pro
               </Swatches>
             ) : (
               <Choices>
-                {values.map(({ ov, target, exact, note, price }, vi) => {
+                {values.map(({ ov, target, soldOut, note, price }, vi) => {
                   const checked = current[i] === ov.name;
                   return (
-                    <Choice key={ov.name} $checked={checked} $soldOut={!exact || exact.stock === 0} title={note || undefined}>
+                    <Choice key={ov.name} $checked={checked} $soldOut={soldOut} title={note || undefined}>
                       <input
                         type="radio"
                         name={`option-${i}`}

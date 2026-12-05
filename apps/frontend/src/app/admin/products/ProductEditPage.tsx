@@ -42,26 +42,13 @@ import {
   variantProblems,
 } from './components/variant-editor';
 import {
-  Bar,
-  BarActions,
-  BarTitle,
-  Checklist,
-  Columns,
-  Page,
-  Panel,
-  PanelHead,
-  Problems,
-  SaveState,
-  Stack,
-  StatusChoice,
-  UrlPreview,
-  SizeGuidePick,
+  Bar, BarActions, BarTitle, Checklist, Columns, Page, Panel, PanelHead, Problems, SaveState, ShopperNote, SizeGuidePick, Stack, StatusChoice, UrlPreview,
 } from './ProductEditPage.style';
 
 const STATUS_CHOICES: { value: ProductStatus; label: string; help: string }[] = [
-  { value: 'DRAFT', label: 'Draft', help: 'Only admins see it. Finish it at your own pace.' },
-  { value: 'ACTIVE', label: 'On the store', help: 'Shoppers can find and buy it.' },
-  { value: 'ARCHIVED', label: 'Archived', help: 'Taken off the store; kept for past orders.' },
+  { value: 'DRAFT', label: 'Draft (hidden)', help: 'Shoppers can’t see it. Use this while you’re still adding photos, prices and stock.' },
+  { value: 'ACTIVE', label: 'On the store (live)', help: 'Shoppers can see it. They can buy any option that has stock; the rest show “Sold out”.' },
+  { value: 'ARCHIVED', label: 'Archived (retired)', help: 'Shoppers can’t see it any more, but past orders still show it. Use this instead of deleting.' },
 ];
 
 interface Draft {
@@ -316,6 +303,14 @@ export function ProductEditPage() {
   const problems = problemsOf(draft);
   const hasPhoto = draft.photos.length > 0;
   const hasPrice = draft.pricing.variants.some((v) => Number(v.price) >= 1);
+  const optionCount = draft.pricing.variants.length;
+  const stocked = draft.pricing.variants.filter((v) => Number(v.stock) > 0).length;
+  /** Jumps to the stock boxes: the "set many at once" Stock box when there are options, else the only one. */
+  const goToStock = () => {
+    const box = document.getElementById('bulk-stock') ?? document.querySelector<HTMLInputElement>('[aria-label^="Stock"]');
+    (box ?? document.getElementById('p-prices'))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => box?.focus({ preventScroll: true }), 500);
+  };
 
   const leave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm('Leave without saving? Your changes will be lost.')) e.preventDefault();
@@ -473,7 +468,11 @@ export function ProductEditPage() {
           <Panel aria-labelledby="p-prices">
             <PanelHead>
               <h2 id="p-prices">Options, price and stock</h2>
-              <p>Add options like Size or Colour to sell combinations, each with its own price, stock and photo. Original price is optional: fill it in to show a sale.</p>
+              <p>
+                <strong>Price</strong> is what shoppers pay. <strong>Original</strong> (optional) is the old price, shown crossed out for a sale.
+                {' '}<strong>Stock</strong> is how many you can sell: at 0 that option shows “Sold out”, and each order takes it down automatically.
+                {' '}Options like Planter or Colour make one row per combination.
+              </p>
             </PanelHead>
             <VariantEditor
               value={draft.pricing}
@@ -601,7 +600,10 @@ export function ProductEditPage() {
 
         <Stack>
           <Panel aria-labelledby="p-status">
-            <PanelHead><h2 id="p-status">Status</h2></PanelHead>
+            <PanelHead>
+              <h2 id="p-status">Status</h2>
+              <p>Who can see this product. Whether shoppers can <em>buy</em> it depends on stock (below).</p>
+            </PanelHead>
             {STATUS_CHOICES.map((s) => (
               <StatusChoice key={s.value} $checked={draft.status === s.value}>
                 <input
@@ -616,10 +618,23 @@ export function ProductEditPage() {
                 <span>{s.help}</span>
               </StatusChoice>
             ))}
-            <Checklist aria-label="Ready for the store">
+            <Checklist aria-label="Ready to sell">
               <li data-ok={hasPhoto}><Icon name={hasPhoto ? 'check' : 'close'} size={16} /> At least one photo</li>
               <li data-ok={hasPrice}><Icon name={hasPrice ? 'check' : 'close'} size={16} /> A price</li>
+              <li data-ok={stocked > 0}>
+                <Icon name={stocked > 0 ? 'check' : 'close'} size={16} />
+                {optionCount > 1 ? `Stock: ${stocked} of ${optionCount} options can be bought` : stocked > 0 ? 'In stock' : 'Stock is 0'}
+              </li>
             </Checklist>
+            {stocked === 0 && optionCount > 0 && (
+              <ShopperNote role="status">
+                <strong>Shoppers see “Sold out”.</strong>
+                {draft.status === 'ACTIVE'
+                  ? ` ${optionCount > 1 ? `All ${optionCount} options have` : 'It has'} stock 0, so nobody can buy it. Enter how many you have, then save.`
+                  : ' Enter how many you have before putting it on the store.'}
+                <Button type="button" variant="outlined" size="sm" onClick={goToStock}>Set stock</Button>
+              </ShopperNote>
+            )}
           </Panel>
 
           <Panel aria-labelledby="p-org">

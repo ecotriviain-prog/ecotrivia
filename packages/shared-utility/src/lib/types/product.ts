@@ -1,6 +1,6 @@
 import type { BulkPricing } from './corporate';
 import type { RatingSummary } from './review';
-import type { MediaAsset, MediaVariant } from './media';
+import type { MediaAsset, MediaVariant, PhotoCredit } from './media';
 import type { ProductOption } from './product-options';
 import type { SizeGuide } from './size-guide';
 import type { LabelValue, ProductAttributes, ProductFaq, ProductPresentation, ProductType } from './product-type';
@@ -65,6 +65,8 @@ export interface ProductPhoto {
   height: number;
   /** Smallest first. */
   variants: MediaVariant[];
+  /** Author and licence, for photos that aren't the shop's own (shown under the photo). */
+  credit?: PhotoCredit;
 }
 
 /** A product as the store lists it (cards, rows, search). */
@@ -95,6 +97,8 @@ export interface Product {
   rating?: { average: number; count: number };
   /** Sold by quote request only (corporate gifting): cards link to the page instead of adding to cart. */
   bulkOnly?: boolean;
+  /** One line under the name on cards and the product page, e.g. "Golden leaves, easy care". */
+  tagline?: string;
 }
 
 export interface ProductVariant {
@@ -147,8 +151,6 @@ export interface Companion {
 /** Everything the product page shows. */
 export interface ProductDetail extends Product {
   type: ProductType;
-  /** One line under the name, e.g. "Golden leaves, easy care". */
-  tagline?: string;
   description: string;
   /** What the variants differ by, e.g. Size × Colour ([] = a single variant). */
   options: ProductOption[];

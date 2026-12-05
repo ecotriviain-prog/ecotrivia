@@ -84,6 +84,15 @@ export const Bulk = styled.div`
   label { ${textStyle('labelMd')} display: grid; gap: 4px; color: ${({ theme }) => theme.colors.textSecondary}; }
 `;
 
+export const BulkTitle = styled.p`
+  ${textStyle('titleSm')}
+  grid-column: 1 / -1;
+  margin: 0;
+  color: ${({ theme }) => theme.colors.text};
+
+  span { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textSecondary}; }
+`;
+
 export const VariantName = styled.div`
   ${textStyle('labelMd')}
   display: flex;
