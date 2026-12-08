@@ -11,13 +11,23 @@ interface Props {
   compact?: boolean;
   /** Item name for the buttons' labels, e.g. "Decrease quantity of Peace Lily". */
   itemName?: string;
+  /** Cart lines: "−" at 1 removes the item instead of stopping there. */
+  onRemove?: () => void;
 }
 
-export function QuantityInput({ value, onChange, max = MAX_CART_ITEM_QUANTITY, disabled, compact, itemName }: Props) {
+export function QuantityInput({ value, onChange, max = MAX_CART_ITEM_QUANTITY, disabled, compact, itemName, onRemove }: Props) {
   const of = itemName ? ` of ${itemName}` : '';
+  const removes = !!onRemove && value <= 1;
   return (
     <Wrapper $compact={compact}>
-      <StepButton $compact={compact} type="button" aria-label={`Decrease quantity${of}`} disabled={disabled || value <= 1} onClick={() => onChange(value - 1)}>
+      <StepButton
+        $compact={compact}
+        type="button"
+        aria-label={removes ? `Remove ${itemName ?? 'item'} from cart` : `Decrease quantity${of}`}
+        title={removes ? 'Remove' : undefined}
+        disabled={disabled || (value <= 1 && !onRemove)}
+        onClick={() => (removes ? onRemove!() : onChange(value - 1))}
+      >
         <Icon name="minus" size={compact ? 14 : 16} />
       </StepButton>
       <Value $compact={compact} aria-live="polite">{value}</Value>

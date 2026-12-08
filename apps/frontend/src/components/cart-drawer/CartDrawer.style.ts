@@ -41,7 +41,9 @@ export const Thumb = styled(Link)`
   img { width: 100%; height: 100%; object-fit: cover; display: block; }
 `;
 
+/** Name across the top (the stepper below it removes the item at 1). */
 export const Info = styled.div`
+  grid-column: 2 / -1;
   display: grid;
   gap: 2px;
   min-width: 0;

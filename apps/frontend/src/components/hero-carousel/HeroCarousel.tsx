@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { breakpoints } from '@/theme';
 import { Icon } from '../icon';
 import { MenuLink } from '../main-menu';
-import { Arrow, Controls, Dot, PauseButton, Placeholder, Section, Slide, Track } from './HeroCarousel.style';
+import { Arrow, Controls, Dot, PauseButton, Pip, Placeholder, Progress, Section, Slide, Track } from './HeroCarousel.style';
 
 const AUTOPLAY_MS = 5500;
 
@@ -31,7 +31,10 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
   const [paused, setPaused] = useState(prefersReducedMotion);
   const [hovering, setHovering] = useState(false);
   const [focused, setFocused] = useState(false);
+  // Bumped each time the autoplay timer starts, so the progress bar restarts with it.
+  const [cycle, setCycle] = useState(0);
   const many = slides.length > 1;
+  const held = hovering || focused;
 
   const goTo = useCallback((i: number) => {
     const track = trackRef.current;
@@ -56,12 +59,13 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
   }, [index]);
 
   useEffect(() => {
-    if (!many || paused || hovering || focused) return;
+    if (!many || paused || held) return;
+    setCycle((c) => c + 1);
     const t = window.setInterval(() => {
       if (document.visibilityState === 'visible') goTo(index + 1);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(t);
-  }, [many, paused, hovering, focused, index, goTo]);
+  }, [many, paused, held, index, goTo]);
 
   return (
     <Section
@@ -113,10 +117,10 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
       {many && (
         <>
           <Arrow type="button" $side="left" aria-label="Previous banner" onClick={() => goTo(index - 1)}>
-            <Icon name="chevronLeft" size={24} />
+            <Icon name="chevronLeft" size={20} />
           </Arrow>
           <Arrow type="button" $side="right" aria-label="Next banner" onClick={() => goTo(index + 1)}>
-            <Icon name="chevronRight" size={24} />
+            <Icon name="chevronRight" size={20} />
           </Arrow>
           <Controls>
             <PauseButton
@@ -124,7 +128,7 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
               aria-label={paused ? 'Play banners' : 'Pause banners'}
               onClick={() => setPaused((p) => !p)}
             >
-              <Icon name={paused ? 'play' : 'pause'} size={14} />
+              <Icon name={paused ? 'play' : 'pause'} size={12} />
             </PauseButton>
             {slides.map((s, i) => (
               <Dot
@@ -133,7 +137,13 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
                 aria-label={`Show banner ${i + 1}`}
                 aria-current={i === index}
                 onClick={() => goTo(i)}
-              />
+              >
+                <Pip $current={i === index}>
+                  {i === index && (
+                    <Progress key={cycle} $ms={AUTOPLAY_MS} $state={paused ? 'off' : held ? 'held' : 'running'} />
+                  )}
+                </Pip>
+              </Dot>
             ))}
           </Controls>
         </>

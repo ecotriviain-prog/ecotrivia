@@ -99,21 +99,3 @@ export const TotalCell = styled.div`
   strong { ${textStyle('titleMd')} color: ${({ theme }) => theme.colors.primary}; }
 `;
 
-/** The bin: a filled square like the reference, beside the total on wide screens. */
-export const Bin = styled.button<{ $inline?: boolean }>`
-  display: ${({ $inline }) => ($inline ? 'none' : 'grid')};
-  place-items: center;
-  width: ${({ $inline }) => ($inline ? '34px' : '40px')};
-  height: ${({ $inline }) => ($inline ? '34px' : '40px')};
-  border: 0;
-  border-radius: ${({ theme }) => theme.radius.sm};
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
-  cursor: pointer;
-
-  &:hover:not(:disabled) { background: ${({ theme }) => theme.colors.primaryHover}; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
-
-  ${media.md} { display: ${({ $inline }) => ($inline ? 'grid' : 'none')}; }
-`;

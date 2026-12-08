@@ -6,7 +6,6 @@ import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { IconButton } from '../icon-button';
 import { ProductCard } from '../product-card';
 import { ProgressBar } from '../progress-bar';
 import { QuantityInput } from '../quantity-input';
@@ -158,9 +157,6 @@ function DrawerLine({ item, busy, onQuantity, onRemove }: LineProps) {
         <Link to={href}>{item.name}</Link>
         {item.variantName && <small>{item.variantName}</small>}
       </Info>
-      <Side>
-        <IconButton icon="trash" size="sm" aria-label={`Remove ${item.name}`} title="Remove" disabled={busy} onClick={onRemove} />
-      </Side>
       <Price>
         {formatPrice(item.unitPrice)}
         {item.compareAtPrice && item.compareAtPrice > item.unitPrice && <s>{formatPrice(item.compareAtPrice)}</s>}
@@ -172,11 +168,12 @@ function DrawerLine({ item, busy, onQuantity, onRemove }: LineProps) {
           value={item.quantity}
           disabled={busy}
           onChange={onQuantity}
+          onRemove={onRemove}
           max={Math.max(1, Math.min(item.stock ?? MAX_CART_ITEM_QUANTITY, MAX_CART_ITEM_QUANTITY))}
         />
       </Side>
       {short && (
-        <Warn role="alert">{item.stock === 0 ? 'Out of stock now: remove it to check out' : `Only ${item.stock} left: lower the quantity`}</Warn>
+        <Warn role="alert">{item.stock === 0 ? 'Out of stock now: press − to remove it' : `Only ${item.stock} left: lower the quantity`}</Warn>
       )}
     </Line>
   );

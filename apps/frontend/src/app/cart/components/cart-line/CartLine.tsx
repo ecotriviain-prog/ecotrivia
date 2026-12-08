@@ -2,7 +2,7 @@ import type { CartItem } from '@ecotrivia/shared-utility';
 import { formatPrice, MAX_CART_ITEM_QUANTITY } from '@ecotrivia/shared-utility';
 import { Icon, QuantityInput } from '@/components';
 import { PATHS } from '@/router/paths';
-import { Bin, Controls, Details, Line, Name, Option, Product, Short, Thumb, TotalCell, UnitPrice } from './CartLine.style';
+import { Controls, Details, Line, Name, Option, Product, Short, Thumb, TotalCell, UnitPrice } from './CartLine.style';
 
 interface Props {
   item: CartItem;
@@ -11,7 +11,7 @@ interface Props {
   onRemove: () => void;
 }
 
-/** A cart table row. Price, stepper and bin show in their columns on wide screens and under the name on narrow ones. */
+/** A cart table row. Price and stepper show in their columns on wide screens and under the name on narrow ones; − at 1 removes it. */
 export function CartLine({ item, busy, onQuantityChange, onRemove }: Props) {
   const href = PATHS.product(item.slug);
   const max = Math.max(1, Math.min(item.stock ?? MAX_CART_ITEM_QUANTITY, MAX_CART_ITEM_QUANTITY));
@@ -23,8 +23,7 @@ export function CartLine({ item, busy, onQuantityChange, onRemove }: Props) {
   );
   const controls = (inline?: boolean) => (
     <Controls $inline={inline}>
-      <QuantityInput compact={inline} itemName={item.name} value={item.quantity} max={max} disabled={busy} onChange={onQuantityChange} />
-      {inline && <Bin $inline type="button" aria-label={`Remove ${item.name}`} title="Remove" disabled={busy} onClick={onRemove}><Icon name="trash" size={18} /></Bin>}
+      <QuantityInput compact={inline} itemName={item.name} value={item.quantity} max={max} disabled={busy} onChange={onQuantityChange} onRemove={onRemove} />
     </Controls>
   );
 
@@ -40,7 +39,7 @@ export function CartLine({ item, busy, onQuantityChange, onRemove }: Props) {
           {price(true)}
           {controls(true)}
           {item.stock !== undefined && item.stock < item.quantity && (
-            <Short role="alert">{item.stock === 0 ? 'Out of stock now: remove it to check out' : `Only ${item.stock} left: lower the quantity`}</Short>
+            <Short role="alert">{item.stock === 0 ? 'Out of stock now: press − to remove it' : `Only ${item.stock} left: lower the quantity`}</Short>
           )}
         </Details>
       </Product>
@@ -48,7 +47,6 @@ export function CartLine({ item, busy, onQuantityChange, onRemove }: Props) {
       {controls()}
       <TotalCell>
         <strong>{formatPrice(item.unitPrice * item.quantity)}</strong>
-        <Bin type="button" aria-label={`Remove ${item.name}`} title="Remove" disabled={busy} onClick={onRemove}><Icon name="trash" size={18} /></Bin>
       </TotalCell>
     </Line>
   );

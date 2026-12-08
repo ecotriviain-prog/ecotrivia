@@ -1,4 +1,4 @@
-import styled, { css } from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 import { media } from '@/theme';
 
 export const Section = styled.section`
@@ -53,84 +53,135 @@ export const Placeholder = styled.div`
   background: ${({ theme }) => theme.colors.surfaceContainer};
 `;
 
-const roundButton = css`
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.colors.surface}E6;
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadow.md};
-  cursor: pointer;
-  transition: background ${({ theme }) => theme.transition.fast}, transform ${({ theme }) => theme.transition.fast};
-
-  &:hover { background: ${({ theme }) => theme.colors.surface}; }
-  &:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+/** Frosted glass: readable over light and dark banners alike without hiding much of the picture. */
+const glass = css`
+  background: ${({ theme }) => theme.colors.surface}B3;
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: ${({ theme }) => theme.shadow.sm};
 `;
 
+/**
+ * Previous / next. Hidden until the pointer is over the banner (or a key reaches them), so they
+ * don't sit on the banner's own words; phones swipe instead.
+ */
 export const Arrow = styled.button<{ $side: 'left' | 'right' }>`
-  ${roundButton}
+  ${glass}
   position: absolute;
   top: 50%;
-  ${({ $side, theme }) => ($side === 'left' ? `left: ${theme.space.lg};` : `right: ${theme.space.lg};`)}
-  width: 48px;
-  height: 48px;
-  transform: translateY(-50%);
+  ${({ $side, theme }) => ($side === 'left' ? `left: ${theme.space.md};` : `right: ${theme.space.md};`)}
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  color: ${({ theme }) => theme.colors.text};
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(${({ $side }) => ($side === 'left' ? '-8px' : '8px')}, -50%);
+  transition: opacity ${({ theme }) => theme.transition.base}, transform ${({ theme }) => theme.transition.base}, background ${({ theme }) => theme.transition.fast};
 
-  &:active { transform: translateY(-50%) scale(0.95); }
+  ${Section}:hover &, &:focus-visible {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  &:hover { background: ${({ theme }) => theme.colors.surface}; }
+  &:active { transform: translate(0, -50%) scale(0.94); }
+  &:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
 
-  /* Phones swipe instead. */
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: translate(0, -50%);
+  }
+  /* Touch screens and phones swipe instead. */
+  @media (hover: none) { display: none; }
   ${media.sm} { display: none; }
 `;
 
+/** Pause + one pill per slide, small and frosted, at the bottom centre. */
 export const Controls = styled.div`
+  ${glass}
   position: absolute;
   left: 50%;
-  bottom: ${({ theme }) => theme.space.md};
+  bottom: ${({ theme }) => theme.space.sm};
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.xs};
-  padding: 6px ${({ theme }) => theme.space.sm};
+  gap: 2px;
+  padding: 0 ${({ theme }) => theme.space.xxs};
   border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.colors.surface}CC;
-  box-shadow: ${({ theme }) => theme.shadow.sm};
 
-  ${media.sm} { bottom: ${({ theme }) => theme.space.sm}; }
+  ${media.sm} { bottom: ${({ theme }) => theme.space.xs}; }
 `;
 
-/** Dot with a 32px tap area; the visible dot is drawn inside. */
+const fill = keyframes`
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+`;
+
+/** A 24px tap area holding the visible pill. */
 export const Dot = styled.button`
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   background: none;
   cursor: pointer;
 
-  &::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: ${({ theme }) => theme.radius.pill};
-    background: ${({ theme }) => theme.colors.outline};
-    transition: width ${({ theme }) => theme.transition.base}, background ${({ theme }) => theme.transition.base};
-  }
-  &[aria-current='true']::before { width: 22px; background: ${({ theme }) => theme.colors.primary}; }
+  &[aria-current='true'] { width: 34px; }
   &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; border-radius: ${({ theme }) => theme.radius.pill}; }
+`;
 
-  @media (prefers-reduced-motion: reduce) { &::before { transition: none; } }
+/** The visible dot; the current one stretches into a track that fills until the next banner. */
+export const Pip = styled.span<{ $current: boolean }>`
+  position: relative;
+  overflow: hidden;
+  width: ${({ $current }) => ($current ? '26px' : '7px')};
+  height: 7px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme, $current }) => ($current ? theme.colors.outline : theme.colors.outlineStrong)};
+  transition: width ${({ theme }) => theme.transition.base}, background ${({ theme }) => theme.transition.base};
+
+  ${Dot}:hover & { background: ${({ theme, $current }) => ($current ? theme.colors.outline : theme.colors.textSecondary)}; }
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+`;
+
+/** Progress across the current pill: runs for one autoplay interval, holds while paused, full when stopped. */
+export const Progress = styled.span<{ $ms: number; $state: 'running' | 'held' | 'off' }>`
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: ${({ theme }) => theme.colors.primary};
+  transform-origin: left;
+  ${({ $state, $ms }) => ($state === 'off'
+    ? css`transform: none;`
+    : css`
+      animation: ${fill} ${$ms}ms linear forwards;
+      animation-play-state: ${$state === 'running' ? 'running' : 'paused'};
+    `)}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transform: none;
+  }
 `;
 
 export const PauseButton = styled.button`
-  ${roundButton}
-  width: 28px;
-  height: 28px;
-  box-shadow: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: ${({ theme }) => theme.radius.pill};
   background: transparent;
   color: ${({ theme }) => theme.colors.textSecondary};
+  cursor: pointer;
 
   &:hover { color: ${({ theme }) => theme.colors.primary}; }
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; }
 `;

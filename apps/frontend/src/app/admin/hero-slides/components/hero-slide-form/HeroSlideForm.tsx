@@ -73,6 +73,8 @@ export function HeroSlideForm({ initial, onSubmit, onCancel }: Props) {
       <FormIntro>
         A banner needs two images with the text designed into them: a wide one for computers and tablets, and a tall
         one for phones. They are trimmed to shape and saved in several sizes, so every screen loads only what it needs.
+        Keep the words and buttons in the picture away from the bottom centre (the slide dots sit there) and the
+        left and right edges (arrows appear there on hover).
       </FormIntro>
 
       <Images>
