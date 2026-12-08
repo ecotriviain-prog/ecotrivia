@@ -8,12 +8,12 @@ import {
 } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Badge, BadgeTone, Button, FormError, Heading, Icon, IconButton, Loader, SearchInput, Select, StatusMessage, Switch, Text } from '@/components';
+import { BadgeTone, Button, FormError, Heading, Icon, IconButton, Loader, SearchInput, Select, StatusMessage, Switch, Text } from '@/components';
 import { PATHS } from '@/router/paths';
 import { adminCategoriesApi, adminProductsApi } from '@/services';
 import { Cell, EmptyRow, Muted, Table, TableWrap, Td, Th, Tr } from '../shared/AdminTable.style';
 import { HeaderActions, PageHeader, SearchBox, SegmentButton, Segmented, Stat, Stats, Toolbar, Wrapper } from '../shared/AdminUi.style';
-import { Filters, Money, NoPhoto, Pager, ProductName, StockText, Thumb } from './ProductsAdminPage.style';
+import { Filters, Money, NoPhoto, Pager, ProductName, ProductTable, StatusCell, StockText, Thumb } from './ProductsAdminPage.style';
 
 const PAGE_SIZE = 20;
 
@@ -203,16 +203,16 @@ export function ProductsAdminPage() {
 
       {data && (data.total > 0 || filtered) && (
         <TableWrap>
-          <Table>
+          <ProductTable>
             <thead>
               <tr>
                 <Th $width="80px">Photo</Th>
                 <Th>Product</Th>
-                <Th $width="180px">Category</Th>
-                <Th $width="150px" $align="right">Price</Th>
-                <Th $width="150px">Stock</Th>
-                <Th $width="120px">Status</Th>
-                <Th $width="200px" $align="right">Actions</Th>
+                <Th $width="130px">Category</Th>
+                <Th $width="96px" $align="right">Price</Th>
+                <Th $width="124px">Stock</Th>
+                <Th $width="150px">On store</Th>
+                <Th $width="160px" $align="right">Actions</Th>
               </tr>
             </thead>
             <tbody>
@@ -250,9 +250,8 @@ export function ProductsAdminPage() {
                       </StockText>
                       {tone === 'low' && <Muted><br />{r.lowStockCount} {r.lowStockCount === 1 ? 'option' : 'options'} running low</Muted>}
                     </Td>
-                    <Td data-keep><Badge $tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge></Td>
-                    <Td $align="right" data-keep>
-                      <Cell $align="right" $nowrap>
+                    <Td data-keep>
+                      <StatusCell $tone={r.status === 'ACTIVE' ? 'on' : r.status === 'ARCHIVED' ? 'archived' : 'off'}>
                         <Switch
                           checked={r.status === 'ACTIVE'}
                           onChange={(on) => toggleOnStore(r, on)}
@@ -260,6 +259,11 @@ export function ProductsAdminPage() {
                           aria-label={r.status === 'ACTIVE' ? `Hide ${r.name} from the store` : `Show ${r.name} on the store`}
                           title={r.status === 'ACTIVE' ? 'On the store: switch off to hide it' : 'Hidden: switch on to show it on the store'}
                         />
+                        {STATUS[r.status].label}
+                      </StatusCell>
+                    </Td>
+                    <Td $align="right" data-keep>
+                      <Cell $align="right" $nowrap>
                         {r.status === 'ACTIVE' && (
                           <IconButton icon="external" aria-label={`View ${r.name} on the store`} onClick={() => window.open(PATHS.product(r.slug), '_blank')} />
                         )}
@@ -271,7 +275,7 @@ export function ProductsAdminPage() {
                 );
               })}
             </tbody>
-          </Table>
+          </ProductTable>
         </TableWrap>
       )}
 

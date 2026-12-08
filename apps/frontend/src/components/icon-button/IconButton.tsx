@@ -16,7 +16,7 @@ export function IconButton({ icon, variant = 'ghost', size = 'md', count, type =
   return (
     <StyledIconButton type={type} $variant={variant} $size={size} {...rest}>
       <Icon name={icon} size={size === 'sm' ? 16 : 20} />
-      {!!count && <Count aria-hidden>{count > 99 ? '99+' : count}</Count>}
+      {!!count && <Count key={count} aria-hidden>{count > 99 ? '99+' : count}</Count>}
     </StyledIconButton>
   );
 }

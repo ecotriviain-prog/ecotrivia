@@ -1,5 +1,6 @@
 import styled from 'styled-components';
 import { textStyle } from '@/theme';
+import { Table } from '../shared/AdminTable.style';
 
 export const Filters = styled.div`
   display: flex;
@@ -68,4 +69,24 @@ export const Pager = styled.nav`
   gap: ${({ theme }) => theme.space.sm};
   ${textStyle('labelLg')}
   color: ${({ theme }) => theme.colors.textSecondary};
+`;
+
+/**
+ * Fixed column widths: the small columns get what they need and the product name gets
+ * all the rest, instead of the browser handing spare room to Category.
+ */
+export const ProductTable = styled(Table)`
+  table-layout: fixed;
+  /* Fixed columns add up to ~740px: leave the name at least ~260px before scrolling sideways. */
+  min-width: 1000px;
+`;
+
+/** The on/off switch with the status in words beside it. */
+export const StatusCell = styled.div<{ $tone: 'on' | 'off' | 'archived' }>`
+  ${textStyle('labelMd')}
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  white-space: nowrap;
+  color: ${({ theme, $tone }) => ($tone === 'on' ? theme.colors.primary : $tone === 'archived' ? theme.colors.textMuted : theme.colors.textSecondary)};
 `;

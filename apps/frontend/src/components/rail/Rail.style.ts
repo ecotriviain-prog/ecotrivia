@@ -1,4 +1,4 @@
-import styled, { css } from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 import { media } from '@/theme';
 import type { RailPerView } from './Rail';
 
@@ -38,7 +38,20 @@ export const Track = styled.ul<{ $per: RailPerView }>`
   }
 `;
 
+const rise = keyframes`
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+`;
+
+/** One card's place in the row; cards rise in one after another when the row fills. */
 export const Slot = styled.li`
+  animation: ${rise} 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  &:nth-child(2) { animation-delay: 60ms; }
+  &:nth-child(3) { animation-delay: 120ms; }
+  &:nth-child(4) { animation-delay: 180ms; }
+  &:nth-child(n + 5) { animation-delay: 240ms; }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+
   scroll-snap-align: start;
   min-width: 0;
   display: flex;

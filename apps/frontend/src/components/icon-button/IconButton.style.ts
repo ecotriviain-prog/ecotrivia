@@ -1,4 +1,4 @@
-import styled, { css, DefaultTheme } from 'styled-components';
+import styled, { css, DefaultTheme, keyframes } from 'styled-components';
 
 export type IconButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'tertiaryDeep' | 'danger' | 'inverted' | 'ghost';
 export type IconButtonSize = 'sm' | 'md' | 'lg';
@@ -34,7 +34,16 @@ export const StyledIconButton = styled.button<{ $variant: IconButtonVariant; $si
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 `;
 
+const pop = keyframes`
+  0% { transform: scale(0.4); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+`;
+
+/** The counter bubble; it pops each time the number changes (it's re-mounted per value). */
 export const Count = styled.span`
+  animation: ${pop} 380ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  @media (prefers-reduced-motion: reduce) { animation: none; }
   position: absolute;
   top: -6px;
   right: -6px;

@@ -28,6 +28,12 @@ export const Band = styled.section<{ $tone: HomeSectionTone; $bleed: boolean }>`
     padding: ${({ theme, $bleed }) => ($bleed ? `${theme.space.md} 0` : `${theme.space.xl} 0`)};
   }
 
+  /* Contents fade and rise in as the section scrolls into view (the band's colour stays put). */
+  @media (prefers-reduced-motion: no-preference) {
+    > * { transition: opacity 650ms ease, transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+    &[data-seen='false'] > * { opacity: 0; transform: translateY(28px); }
+  }
+
   /* Two bands of the same colour in a row read as one: don't stack both paddings (96px of nothing). */
   ${(['PLAIN', 'SOFT', 'BRAND', 'ACCENT'] as const).map((t) => `&[data-tone='${t}'] + &[data-tone='${t}']`).join(', ')} {
     padding-top: ${({ theme }) => theme.space.md};
