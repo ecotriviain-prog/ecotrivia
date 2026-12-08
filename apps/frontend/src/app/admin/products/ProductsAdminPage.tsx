@@ -122,6 +122,27 @@ export function ProductsAdminPage() {
     }
   };
 
+  /**
+   * The row's on/off switch: on puts the product on the store, off makes it a draft (hidden).
+   * The row changes at once; if the server refuses (no photo or price yet), it switches back.
+   */
+  const toggleOnStore = async (r: AdminProductRow, on: boolean) => {
+    const next: ProductStatus = on ? 'ACTIVE' : 'DRAFT';
+    const setRow = (s: ProductStatus) =>
+      setData((d) => d && { ...d, items: d.items.map((x) => (x.id === r.id ? { ...x, status: s } : x)) });
+    setBusyId(r.id);
+    setActionError(undefined);
+    setRow(next);
+    try {
+      await adminProductsApi.setStatus(r.id, next);
+    } catch (err) {
+      setRow(r.status);
+      setActionError(`“${r.name}”: ${(err as Error).message}`);
+    } finally {
+      setBusyId(undefined);
+    }
+  };
+
   const filtered = !!(search || categoryId || status || lowStock);
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
@@ -191,7 +212,7 @@ export function ProductsAdminPage() {
                 <Th $width="150px" $align="right">Price</Th>
                 <Th $width="150px">Stock</Th>
                 <Th $width="120px">Status</Th>
-                <Th $width="130px" $align="right">Actions</Th>
+                <Th $width="200px" $align="right">Actions</Th>
               </tr>
             </thead>
             <tbody>
@@ -232,6 +253,13 @@ export function ProductsAdminPage() {
                     <Td data-keep><Badge $tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge></Td>
                     <Td $align="right" data-keep>
                       <Cell $align="right" $nowrap>
+                        <Switch
+                          checked={r.status === 'ACTIVE'}
+                          onChange={(on) => toggleOnStore(r, on)}
+                          disabled={busyId === r.id}
+                          aria-label={r.status === 'ACTIVE' ? `Hide ${r.name} from the store` : `Show ${r.name} on the store`}
+                          title={r.status === 'ACTIVE' ? 'On the store: switch off to hide it' : 'Hidden: switch on to show it on the store'}
+                        />
                         {r.status === 'ACTIVE' && (
                           <IconButton icon="external" aria-label={`View ${r.name} on the store`} onClick={() => window.open(PATHS.product(r.slug), '_blank')} />
                         )}

@@ -1,6 +1,6 @@
 import type { HomeSectionTone } from '@ecotrivia/shared-utility';
 import { ReactNode, useId } from 'react';
-import { Container } from '@/components';
+import { Container, Icon } from '@/components';
 import { SmartLink } from './SmartLink';
 import { Band, Head, More, Subtitle, Title } from './SectionShell.style';
 
@@ -29,13 +29,13 @@ export function SectionShell({ tone, title, subtitle, more, children, bleed }: P
       {children}
       {more && (
         <More>
-          <SmartLink to={more.to}>{more.label}</SmartLink>
+          <SmartLink to={more.to}>{more.label}<Icon name="arrowRight" size={16} /></SmartLink>
         </More>
       )}
     </>
   );
   return (
-    <Band $tone={tone} $bleed={!!bleed} aria-labelledby={title ? id : undefined}>
+    <Band data-tone={tone} $tone={tone} $bleed={!!bleed} aria-labelledby={title ? id : undefined}>
       {bleed ? body : <Container>{body}</Container>}
     </Band>
   );
