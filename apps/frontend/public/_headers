@@ -1,0 +1,12 @@
+# Cloudflare Pages response headers.
+# Built JS/CSS file names carry a content hash: cache them for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The page itself always checks for a new version, so a deploy shows up straight away.
+/index.html
+  Cache-Control: no-cache
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

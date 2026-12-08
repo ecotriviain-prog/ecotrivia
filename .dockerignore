@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/.DS_Store
+**/coverage
+**/.vite
+apps/backend/src/generated
+apps/frontend
+!apps/frontend/package.json
+ugao
+.git
