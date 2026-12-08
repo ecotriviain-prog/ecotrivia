@@ -23,6 +23,11 @@ export const Bar = styled.div`
   border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   border-bottom: 1px solid ${({ theme }) => theme.colors.outlineVariant};
   margin-bottom: ${({ theme }) => theme.space.md};
+  /* Scrolled back into view after a filter change: stop below the sticky header. */
+  scroll-margin-top: calc(${({ theme }) => theme.layout.headerTotalHeight} + ${({ theme }) => theme.space.sm});
+
+  ${media.md} { scroll-margin-top: calc(64px + ${({ theme }) => theme.space.sm}); }
+  ${media.sm} { scroll-margin-top: calc(112px + ${({ theme }) => theme.space.sm}); }
 `;
 
 export const FilterButton = styled.button`
@@ -70,10 +75,11 @@ export const SortLabel = styled.label`
   }
 `;
 
-export const Pagination = styled.nav`
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: ${({ theme }) => theme.space.md};
-  margin-top: ${({ theme }) => theme.space.xl};
+/** The grid; faded and not clickable while the products for new filters load. */
+export const Results = styled.div<{ $stale: boolean }>`
+  opacity: ${({ $stale }) => ($stale ? 0.45 : 1)};
+  pointer-events: ${({ $stale }) => ($stale ? 'none' : 'auto')};
+  transition: opacity ${({ theme }) => theme.transition.base};
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
 `;

@@ -29,6 +29,7 @@ export * from './quantity-input';
 export * from './product-image';
 export * from './product-card';
 export * from './product-grid';
+export * from './load-more';
 export * from './rail';
 export * from './size-guide-table';
 // Chrome

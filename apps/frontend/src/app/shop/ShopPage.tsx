@@ -1,8 +1,8 @@
 import { COLLECTION_SECTION_PAGES, PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ecotrivia/shared-utility';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
-  Button, Container, Heading, Icon, IconButton, Loader, ProductCard, ProductGrid, Select, StatusMessage, Text,
+  Button, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
 } from '@/components';
 import { HomeSections } from '@/components/page-sections';
 import { useAsync } from '@/hooks/useAsync';
@@ -10,12 +10,21 @@ import { categoriesApi, productsApi } from '@/services';
 import { choiceCount, Choices, readChoices, readSort, writeChoices } from './choices';
 import { ActiveFilters } from './components/active-filters';
 import { FilterDrawer } from './components/filter-drawer';
-import { Bar, Dot, FilterButton, Page, Pagination, SortLabel, TitleBlock } from './ShopPage.style';
+import { Bar, Dot, FilterButton, Page, Results, SortLabel, TitleBlock } from './ShopPage.style';
+import { useProductFeed } from './useProductFeed';
+
+/** Skeleton cards on a first load, and at the end of the grid while the next page loads. */
+const FIRST_LOAD_SKELETONS = 8;
+const MORE_SKELETONS = 4;
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * A collection (all products, a category, a search or the sale), laid out like Ugaoo's:
  * title, a FILTER | Sort by bar, chips for the filters in use, then the grid.
  * Filters live in the URL (?min=&max=&stock=1&filter=light:Low light) so a filtered page can be shared.
+ * Products load a page at a time as the shopper scrolls; ?page=N records how far they got, so a
+ * refresh or shared link shows the same list, and Back from a product returns to the same spot.
  */
 export function ShopPage() {
   const [params, setParams] = useSearchParams();
@@ -26,31 +35,52 @@ export function ShopPage() {
   const search = params.get('search') ?? undefined;
   const sale = params.get('sale') === '1';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  // Everything that picks the products except the page: a change starts the list again.
+  const listKey = useMemo(() => {
+    const p = new URLSearchParams(qs);
+    p.delete('page');
+    return p.toString();
+  }, [qs]);
 
   // The collection the page was opened on: the drawer's "All" category returns here. Changes made
   // from this page (filters, sort, pages) carry state.inCollection; any other visit starts afresh.
   const location = useLocation();
   const [baseCategory, setBaseCategory] = useState(choices.category);
+  const inCollection = !!(location.state as { inCollection?: boolean } | null)?.inCollection;
   useEffect(() => {
-    if (!(location.state as { inCollection?: boolean } | null)?.inCollection) setBaseCategory(choices.category);
+    if (!inCollection) setBaseCategory(choices.category);
   }, [location.key]);
   const scope = useMemo(() => ({ category: baseCategory, search, sale: sale || undefined }), [baseCategory, search, sale]);
 
   const { data: categories } = useAsync(categoriesApi.list, []);
-  const { data, loading, error } = useAsync(
-    () => productsApi.list({
-      category: choices.category, search, sale: sale || undefined, sort, page,
-      minPrice: choices.min, maxPrice: choices.max, inStock: choices.inStock || undefined, filters: choices.filters,
-    }),
-    [qs],
-  );
+  const fetchPage = (p: number) => productsApi.list({
+    category: choices.category, search, sale: sale || undefined, sort, page: p,
+    minPrice: choices.min, maxPrice: choices.max, inStock: choices.inStock || undefined, filters: choices.filters,
+  });
+  // Keep ?page= in step with the list, without a new history entry or a jump.
+  const onPage = useCallback((p: number) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set('page', String(p));
+    return next;
+  }, { replace: true, preventScrollReset: true, state: { inCollection: true } }), [setParams]);
+  const { feed, shown, refreshing, error, retry, hasMore, loadingMore, moreError, loadMore } = useProductFeed({
+    key: listKey, fetchPage, startPage: page, keepPrevious: inCollection, onPage,
+  });
 
-  const go = (next: URLSearchParams) => setParams(next, { state: { inCollection: true } });
+  // After a filter or sort change, bring the top of the list back into view if it's above the screen.
+  const barRef = useRef<HTMLDivElement>(null);
+  const go = (next: URLSearchParams) => {
+    setParams(next, { state: { inCollection: true }, preventScrollReset: true });
+    const bar = barRef.current;
+    if (bar && bar.getBoundingClientRect().top < 0) {
+      bar.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+  };
   const apply = (c: Choices) => go(writeChoices(params, c));
   const set = (key: string, value?: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
-    if (key !== 'page') next.delete('page');
+    next.delete('page');
     go(next);
   };
 
@@ -62,7 +92,6 @@ export function ShopPage() {
     if (c) trail.unshift(c.name);
   }
   const title = search ? `Search: “${search}”` : activeCategory?.name ?? (sale ? 'Clearance Sale' : 'All products');
-  const totalPages = data ? Math.ceil(data.total / data.pageSize) : 1;
   const filtered = choiceCount(choices) > 0 || choices.category !== baseCategory;
 
   const sectionPage = baseCategory ? COLLECTION_SECTION_PAGES[baseCategory] : undefined;
@@ -73,14 +102,14 @@ export function ShopPage() {
         <TitleBlock>
           {trail.length > 0 && <Text tone="muted" variant="labelMd">{trail.join(' › ')}</Text>}
           <Heading level={1} variant="headlineLg">{title}</Heading>
-          {data && (
+          {feed && (
             <Text tone="muted" variant="bodySm">
-              {data.total} {data.total === 1 ? 'product' : 'products'}{sale && activeCategory && ' on sale'}
+              {feed.total} {feed.total === 1 ? 'product' : 'products'}{sale && activeCategory && ' on sale'}
             </Text>
           )}
         </TitleBlock>
 
-        <Bar>
+        <Bar ref={barRef}>
           <FilterButton type="button" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog"
             aria-label={filtered ? `Filter (${choiceCount(choices) || 1} in use)` : 'Filter'}>
             <Icon name="sliders" size={20} />
@@ -97,9 +126,13 @@ export function ShopPage() {
 
         <ActiveFilters choices={choices} onChange={apply} />
 
-        {loading && <Loader />}
-        {error && <StatusMessage tone="error" title="Something went wrong">{error.message}</StatusMessage>}
-        {data && !loading && data.items.length === 0 && (
+        {error && !shown && (
+          <StatusMessage tone="error" title="We couldn't load these products"
+            action={<Button variant="secondary" onClick={retry}>Try again</Button>}>
+            Check your connection and try again.
+          </StatusMessage>
+        )}
+        {feed && feed.items.length === 0 && (
           filtered ? (
             <StatusMessage icon="sliders" title="No products match these filters"
               action={<Button variant="secondary" onClick={() => apply({ category: baseCategory, inStock: false, filters: [] })}>Clear filters</Button>}>
@@ -113,16 +146,30 @@ export function ShopPage() {
             </StatusMessage>
           )
         )}
-        {data && !loading && (
-          <ProductGrid>{data.items.map((p, i) => <ProductCard key={p.id} product={p} eager={i < 4} />)}</ProductGrid>
+        {!shown && !error && (
+          <ProductGrid aria-busy="true" aria-label="Loading products">
+            {Array.from({ length: FIRST_LOAD_SKELETONS }, (_, i) => <ProductCardSkeleton key={i} />)}
+          </ProductGrid>
         )}
-
-        {totalPages > 1 && (
-          <Pagination aria-label="Pagination">
-            <IconButton icon="chevronLeft" variant="inverted" aria-label="Previous page" disabled={page <= 1} onClick={() => set('page', String(page - 1))} />
-            <Text variant="labelLg">Page {page} of {totalPages}</Text>
-            <IconButton icon="chevronRight" variant="inverted" aria-label="Next page" disabled={page >= totalPages} onClick={() => set('page', String(page + 1))} />
-          </Pagination>
+        {shown && shown.items.length > 0 && !(feed && !feed.items.length) && (
+          // While a new filter loads, the old products stay in place, faded, so nothing jumps.
+          <Results $stale={refreshing} aria-busy={refreshing || loadingMore}>
+            <ProductGrid>
+              {shown.items.map((p, i) => <ProductCard key={p.id} product={p} eager={i < 4} />)}
+              {loadingMore && Array.from({ length: MORE_SKELETONS }, (_, i) => <ProductCardSkeleton key={`more-${i}`} />)}
+            </ProductGrid>
+            {error && (
+              <StatusMessage tone="error" title="We couldn't update the list"
+                action={<Button variant="secondary" onClick={retry}>Try again</Button>}>
+                The products shown may not match your filters.
+              </StatusMessage>
+            )}
+          </Results>
+        )}
+        {/* Only for lists longer than one page: "Showing 4 of 4" says nothing new. */}
+        {feed && feed.total > feed.pageSize && (
+          <LoadMore shown={feed.items.length} total={feed.total} noun="product" hasMore={hasMore}
+            loading={loadingMore} error={moreError} onLoadMore={loadMore} />
         )}
       </Page>
 
