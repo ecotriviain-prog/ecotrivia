@@ -2,6 +2,7 @@
   "name": "ecotrivia",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "yarn@1.22.22",
   "description": "EcoTrivia \u2014 e-commerce store for garden accessories",
   "workspaces": [
     "apps/*",
