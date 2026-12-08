@@ -1,11 +1,12 @@
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, Container, Heading, Icon, Loader, StatusMessage, Text } from '@/components';
+import { Badge, Button, Container, Heading, Icon, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
 import { ordersApi } from '@/services';
-import { Actions, CheckMark, Receipt, Wrapper } from './OrderSuccessPage.style';
+import { Skeleton } from '@/components/skeleton';
+import { Actions, CheckMark, Receipt, ReceiptSkeleton, Wrapper } from './OrderSuccessPage.style';
 
 export function OrderSuccessPage() {
   const { orderId = '' } = useParams();
@@ -13,7 +14,18 @@ export function OrderSuccessPage() {
   const { user } = useAuth();
   const { data: order, loading, error } = useAsync(() => ordersApi.byId(orderId), [orderId]);
 
-  if (loading) return <Loader />;
+  if (loading) {
+    return (
+      <Container role="status" aria-label="Loading your order">
+        <Wrapper aria-hidden>
+          <Skeleton $width="80px" $height="80px" />
+          <Skeleton $width="min(100%, 420px)" $height="40px" />
+          <Skeleton $width="min(100%, 320px)" $height="20px" />
+          <ReceiptSkeleton $height="230px" />
+        </Wrapper>
+      </Container>
+    );
+  }
   if (error || !order) return <StatusMessage tone="error" title="We couldn't load this order" />;
 
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);

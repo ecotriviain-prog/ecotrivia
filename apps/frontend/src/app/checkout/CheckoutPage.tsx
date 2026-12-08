@@ -2,7 +2,7 @@ import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/s
 import { formatPrice, INDIAN_STATES } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Button, Container, Field, Icon, Input, Loader, PhoneInput, Select } from '@/components';
+import { Button, Container, Field, Icon, Input, PhoneInput, Select } from '@/components';
 import { useAuth, useAuthModal, useCart } from '@/context';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
@@ -11,6 +11,7 @@ import { CheckoutSummary, payable } from './components/checkout-summary';
 import { CouponField } from './components/coupon-field';
 import { DeliveryEstimate } from './components/delivery-estimate';
 import { GiftNote } from './components/gift-note';
+import { CheckoutSkeleton } from './components/checkout-skeleton';
 import {
   Aside, Check, Choice, Choices, Form, Layout, Problem, Section, SectionHead, Shipping, Small, SummaryBar, Three, Two,
 } from './CheckoutPage.style';
@@ -58,7 +59,7 @@ export function CheckoutPage() {
     }));
   }, [user]);
 
-  if (!cart) return <Loader />;
+  if (!cart) return <CheckoutSkeleton />;
   if (cart.items.length === 0) return <Navigate to={PATHS.cart} replace />;
 
   const set = (key: keyof ShippingAddress) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>

@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { Skeleton } from '@/components/skeleton';
 import { textStyle } from '@/theme';
 
 export const Wrapper = styled.div`
@@ -39,4 +40,10 @@ export const Actions = styled.div`
   flex-wrap: wrap;
   justify-content: center;
   gap: ${({ theme }) => theme.space.sm};
+`;
+
+/** The receipt panel's place while the order loads. */
+export const ReceiptSkeleton = styled(Skeleton)`
+  width: 100%;
+  border-radius: ${({ theme }) => theme.radius.lg};
 `;

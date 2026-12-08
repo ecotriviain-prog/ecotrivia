@@ -1,7 +1,8 @@
 import { ORDER_STATUS_LABEL, type OrderStatus } from '@ecotrivia/shared-utility';
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, BadgeTone, Button, Container, Heading, Loader, StatusMessage, Text } from '@/components';
+import { Skeleton } from '@/components/skeleton';
+import { Badge, BadgeTone, Button, Container, Heading, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
@@ -34,7 +35,18 @@ export function AccountPage() {
 
         <section>
           <Heading level={2} variant="headlineSm">Order history</Heading>
-          {loading && <Loader />}
+          {loading && (
+            <OrderList role="status" aria-label="Loading your orders">
+              {[0, 1, 2].map((i) => (
+                <OrderRow key={i} aria-hidden>
+                  <OrderId><Skeleton $width="min(100%, 260px)" $height="18px" /><Skeleton $width="90px" /></OrderId>
+                  <Skeleton $width="60px" />
+                  <Skeleton $width="70px" $height="18px" />
+                  <Skeleton $width="80px" $height="24px" />
+                </OrderRow>
+              ))}
+            </OrderList>
+          )}
           {error && <StatusMessage tone="error" title="Couldn't load orders">{error.message}</StatusMessage>}
           {orders?.length === 0 && (
             <StatusMessage

@@ -1,11 +1,12 @@
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Container, Loader, RecentlyViewed } from '@/components';
+import { Button, Container, RecentlyViewed } from '@/components';
 import { useCart } from '@/context';
 import { PATHS } from '@/router/paths';
 import { Columns, Empty, Head, Lines, Note, Page, Problem, ShopLink, Subtotal, Summary } from './CartPage.style';
 import { CartLine } from './components/cart-line';
+import { CartSkeleton } from './components/cart-skeleton';
 
 /** The full cart, laid out like Ugaoo's: a product / price / quantity / total table, subtotal, CHECKOUT, recently viewed. */
 export function CartPage() {
@@ -26,7 +27,7 @@ export function CartPage() {
     }
   };
 
-  if (!cart) return <Loader />;
+  if (!cart) return <Container><Page><CartSkeleton /></Page></Container>;
   const items = cart.items;
   const blocked = items.some((i) => i.stock !== undefined && i.stock < i.quantity);
   const freeOver = cart.freeDeliveryOver;

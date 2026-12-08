@@ -4,7 +4,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Container, FormError, Heading, Icon, Loader, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
+  Badge, Button, Container, FormError, Heading, Icon, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
   ProductShelf, RecentlyViewed,
 } from '@/components';
 import { useCart } from '@/context';
@@ -21,6 +21,7 @@ import { DeliveryCheck } from './components/delivery-check';
 import { FaqBlock } from './components/faq-block';
 import { Gallery } from './components/gallery';
 import { OffersBox } from './components/offers-box';
+import { ProductSkeleton } from './components/product-skeleton';
 import { ReasonsBand } from './components/reasons-band';
 import { ReviewsSection } from './components/reviews';
 import { FactsStrip } from './components/facts-strip';
@@ -53,7 +54,7 @@ export function ProductDetailsPage() {
   const { data: product, loading, error } = useQuery(`product:${slug}`, () => productsApi.bySlug(slug));
   const { data: related } = useQuery(`related:${slug}`, () => productsApi.related(slug).catch(() => []));
 
-  if (loading) return <Loader />;
+  if (loading) return <ProductSkeleton />;
   if (error || !product) return <NotFound />;
   return <ProductView key={product.id} product={product} related={related ?? []} />;
 }
