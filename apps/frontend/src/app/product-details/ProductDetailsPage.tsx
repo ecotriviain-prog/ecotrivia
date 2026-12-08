@@ -149,12 +149,25 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const handleAdd = async (thenCheckout = false) => {
     if (!variant) return;
     setAdding(true);
+    setNotice(undefined);
+    // Add to cart: the drawer opens at once with the line in it (a refusal shows there).
+    // Buy it now waits, so checkout never opens on a cart the server turned down.
+    if (!thenCheckout) openCart();
+    const photo = product.photos[variant.photoIndex ?? 0] ?? product.photos[0];
     try {
-      await addItem(variant.id, quantity);
-      if (thenCheckout) return navigate(PATHS.checkout);
-      openCart();
+      await addItem(variant.id, quantity, {
+        productId: product.id,
+        slug: product.slug,
+        name: product.name,
+        variantName: hasOptions ? variant.name : undefined,
+        unitPrice: variant.price,
+        compareAtPrice: variant.compareAtPrice,
+        stock: variant.stock,
+        imageUrl: photo?.variants[0]?.url,
+      });
+      if (thenCheckout) navigate(PATHS.checkout);
     } catch (e) {
-      setNotice({ ok: false, text: (e as Error).message });
+      if (thenCheckout) setNotice({ ok: false, text: (e as Error).message });
     } finally {
       setAdding(false);
     }

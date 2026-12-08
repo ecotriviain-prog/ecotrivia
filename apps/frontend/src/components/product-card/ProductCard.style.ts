@@ -189,11 +189,6 @@ export const Action = styled.button`
   }
 `;
 
-export const Problem = styled.p`
-  ${textStyle('bodySm')}
-  margin: ${({ theme }) => theme.space.xxs} 0 0;
-  color: ${({ theme }) => theme.colors.error};
-`;
 
 /** Read out by screen readers only (the rating chip sits inside the hidden photo link). */
 export const Hidden = styled.span`

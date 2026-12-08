@@ -7,7 +7,7 @@ import { Badge } from '../badge';
 import { Icon } from '../icon';
 import { ProductImage } from '../product-image';
 import {
-  Action, Body, Card, Corner, Footer, Hidden, HoverPhoto, MainPhoto, Media, Name, Price, Problem, RatingChip, Tagline,
+  Action, Body, Card, Corner, Footer, Hidden, HoverPhoto, MainPhoto, Media, Name, Price, RatingChip, Tagline,
 } from './ProductCard.style';
 
 /** Grid columns: 2 on phones, 3 on tablets, 4 on computers (see ProductGrid). */
@@ -21,7 +21,6 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
   const { addItem, openCart } = useCart();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string>();
   const href = PATHS.product(product.slug);
   const [main, hover] = product.photos;
   const hasRange = product.maxPrice > product.price;
@@ -31,15 +30,22 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
   const label = quickAdd ? 'Add to cart' : product.bulkOnly ? 'Get a quote' : 'View product';
   const onSale = product.compareAtPrice !== undefined && product.compareAtPrice > product.price;
 
+  // The drawer opens at once with the item in it; the server confirms behind (a refusal shows in the drawer).
   const handleClick = async () => {
     if (!quickAdd) return navigate(href);
     setAdding(true);
-    setError(undefined);
+    openCart();
     try {
-      await addItem(product.defaultVariantId!);
-      openCart();
-    } catch (err) {
-      setError((err as Error).message);
+      await addItem(product.defaultVariantId!, 1, {
+        productId: product.id,
+        slug: product.slug,
+        name: product.name,
+        unitPrice: product.price,
+        compareAtPrice: product.compareAtPrice,
+        imageUrl: main?.variants[0]?.url,
+      });
+    } catch {
+      // Shown in the cart drawer.
     } finally {
       setAdding(false);
     }
@@ -82,11 +88,10 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
             aria-label={`${label}: ${product.name}`}
             title={label}
           >
-            <span>{adding ? 'Adding…' : label}</span>
-            <Icon name={quickAdd ? 'bag' : 'arrowRight'} size={18} />
+            <span>{adding ? 'Added' : label}</span>
+            <Icon name={adding ? 'check' : quickAdd ? 'bag' : 'arrowRight'} size={18} />
           </Action>
         </Footer>
-        {error && <Problem role="alert">{error}</Problem>}
       </Body>
     </Card>
   );

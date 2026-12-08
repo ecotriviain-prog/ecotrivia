@@ -35,7 +35,7 @@ const PER_VIEW = { lg: 2.2, md: 2.2, sm: 2.2, xs: 1.7 };
  * Opened from the header bag and after Add to cart; closes when the page changes.
  */
 export function CartDrawer() {
-  const { cart, cartError, refresh, drawerOpen, closeCart, updateItem, removeItem } = useCart();
+  const { cart, cartError, refresh, pending, addError, drawerOpen, closeCart, updateItem, removeItem } = useCart();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [busy, setBusy] = useState<string>();
@@ -102,6 +102,7 @@ export function CartDrawer() {
         <LoadError title="We couldn't load your cart" error={cartError} onRetry={() => void refresh().catch(() => undefined)} />
       ) : items.length === 0 ? (
         <Empty>
+          {addError && <Problem role="alert">{addError}</Problem>}
           <p>Your cart is currently empty</p>
           <Button onClick={() => navigate(PATHS.shop)}>Return to shop</Button>
         </Empty>
@@ -115,13 +116,13 @@ export function CartDrawer() {
               <ProgressBar value={(cart.subtotal / freeOver) * 100} label="Progress to free delivery" />
             </FreeDelivery>
           )}
-          {error && <Problem role="alert">{error}</Problem>}
+          {(error || addError) && <Problem role="alert">{error ?? addError}</Problem>}
           <Lines>
             {items.map((item) => (
               <DrawerLine
                 key={item.variantId}
                 item={item}
-                busy={busy === item.variantId}
+                busy={busy === item.variantId || pending.has(item.variantId)}
                 onQuantity={(q) => run(item.variantId, () => updateItem(item.variantId, q))}
                 onRemove={() => run(item.variantId, () => removeItem(item.variantId))}
               />
