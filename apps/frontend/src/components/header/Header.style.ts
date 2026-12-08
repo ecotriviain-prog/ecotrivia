@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import styled from 'styled-components';
 import { media, textStyle } from '@/theme';
 import { IconButton } from '../icon-button';
@@ -47,6 +47,32 @@ export const SearchForm = styled.form`
   margin: 0 auto;
 
   ${media.sm} { display: none; }
+`;
+
+/**
+ * "Virtual store", right after the search bar: a soft green pill on wide screens,
+ * icon only on tablets; phones use the icon among the header icons instead.
+ */
+export const VirtualStoreLink = styled(Link)`
+  ${textStyle('labelLg')}
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  height: 44px;
+  padding: 0 ${({ theme }) => theme.space.md};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.secondaryContainer};
+  color: ${({ theme }) => theme.colors.onSecondaryContainer};
+  white-space: nowrap;
+  transition: background ${({ theme }) => theme.transition.fast}, transform ${({ theme }) => theme.transition.fast};
+
+  &:hover { background: ${({ theme }) => theme.colors.secondaryContainerHover}; }
+  &:active { transform: scale(0.97); }
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+
+  ${media.lg} { span { display: none; } padding: 0; width: 44px; justify-content: center; }
+  ${media.md} { display: none; }
 `;
 
 /** Phones: search gets its own full-width row under the logo. */

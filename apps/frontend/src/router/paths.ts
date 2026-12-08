@@ -4,6 +4,7 @@ export const PATHS = {
   category: (slug: string) => `/shop?category=${slug}`,
   product: (slug: string) => `/products/${slug}`,
   cart: '/cart',
+  virtualStore: '/virtual-store',
   photoCredits: '/photo-credits',
   gardenServices: '/garden-services',
   checkout: '/checkout',

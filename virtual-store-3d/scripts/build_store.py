@@ -1,0 +1,1715 @@
+"""
+The whole EcoTrivia store: the street outside, and a greenhouse laid out like a real shop, with an
+area per top-level category and a labelled table of sample items per subcategory.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P virtual-store-3d/scripts/build_store.py -- [--quick] [--shot NAME]
+
+Layout comes from virtual-store-3d/layout/categories.json (the shop's categories). Items on the tables are
+*samples* that fit the category, not the actual products. Writes export/store.blend, export/store_layout.json
+(tables, areas, spawn: for the website) and renders into renders/.
+Blender: Z up, metres; entrance at -Y (south), you walk in towards +Y; +X is on your right.
+"""
+import json
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+import build_main_hall as kit  # noqa: E402
+from build_main_hall import (  # noqa: E402
+    beam, box, collection, cylinder, glaze, glass_mat, hydrangea, link, place, pot_instance, potted, principled, quad,
+    stone_floor, stone_mat, text, textured, water_mat,
+)
+
+ROOT = kit.ROOT
+QUICK, SHOT = kit.QUICK, kit.SHOT
+random.seed(21)
+
+HW, HL = 13.0, 18.0          # half width (x), half length (y)
+EAVE, RIDGE = 4.8, 8.6
+DOOR_W = 4.0
+TABLE_W, TABLE_D, TABLE_H = 2.6, 1.2, 0.82
+DROP = 0.45                  # the street and forecourt sit this far below the shop floor: three steps up to the door
+LANDING = 2.0                # stone landing in front of the doors, under the canopy
+STEP_RISE, STEP_RUN, STEPS = 0.15, 0.42, 3   # three risers: landing → two steps → forecourt
+STEP_HALF = 10.0             # the steps run 20 m wide across the front
+STREET_Y = -HL - LANDING - (STEPS - 1) * STEP_RUN   # where the forecourt paving starts (foot of the steps)
+
+CATS = json.load(open(os.path.join(ROOT, 'layout', 'categories.json')))
+CHILDREN = {}
+for c in CATS:
+    CHILDREN.setdefault(c['parent'], []).append(c)
+NAME = {c['slug']: c['name'] for c in CATS}
+
+# Four areas round a central plaza; the aisle down the middle runs from the door to the green wall.
+AREAS = [
+    {'slug': 'plants', 'title': 'Plants', 'x': (-12.2, -2.6), 'y': (-13.0, 0.0)},
+    {'slug': 'pots', 'title': 'Pots & Planters', 'x': (2.6, 12.2), 'y': (-13.0, 0.0)},
+    {'slug': 'seeds', 'title': 'Seeds', 'x': (-12.2, -2.6), 'y': (7.0, 16.5)},
+    {'slug': 'plant-care', 'title': 'Plant Care', 'x': (2.6, 12.2), 'y': (7.0, 16.5)},
+]
+PLAZA_Y = 3.5
+
+
+# ── Materials ───────────────────────────────────────────────────────────────────────────────
+
+def make_mats():
+    m = {
+        'steel': principled('Steel', (0.025, 0.027, 0.028, 1), 0.42, 0.85),
+        'glass': glass_mat(),
+        'white': principled('WhiteRender', (0.86, 0.85, 0.82, 1), 0.8),
+        'floor': stone_floor(),
+        'ground': principled('Ground', (0.16, 0.22, 0.1, 1), 0.95),
+        'oak': textured('Oak', 'oak_veneer_01', tile=1.2, rough_mul=0.9),
+        'oak_dark': textured('OakDark', 'oak_veneer_01', tile=1.0, rough_mul=0.9, tint=(0.36, 0.22, 0.12, 1)),
+        'planks': textured('Planks', 'wood_planks', tile=1.4, rough_mul=0.85, tint=(0.62, 0.42, 0.26, 1)),
+        'pot_white': glaze('PotWhite', (0.78, 0.77, 0.73, 1)),
+        'pot_cream': glaze('PotCream', (0.72, 0.66, 0.56, 1)),
+        'pot_grey': glaze('PotGrey', (0.2, 0.21, 0.21, 1), rough=0.42),
+        'head_core': principled('HeadCore', (0.04, 0.07, 0.03, 1), 0.9),
+        'soil': principled('Soil', (0.06, 0.04, 0.03, 1), 1.0),
+        'led': principled('LED', (1, 0.8, 0.5, 1), 0.5, 0, (1, 0.72, 0.38, 1), 18),
+        'letters': principled('Letters', (1, 0.97, 0.9, 1), 0.4, 0, (1, 0.9, 0.72, 1), 14),
+        'leaf_glow': principled('LeafGlow', (0.3, 0.8, 0.1, 1), 0.4, 0, (0.35, 0.95, 0.08, 1), 9),
+        'cream': principled('Cream', (0.95, 0.9, 0.8, 1), 0.6),
+        'moss': principled('Moss', (0.05, 0.12, 0.03, 1), 1.0),
+        'neon': principled('Neon', (1, 0.6, 0.15, 1), 0.4, 0, (1, 0.5, 0.08, 1), 14),
+        'charcoal': principled('Charcoal', (0.03, 0.035, 0.035, 1), 0.5, 0.2),
+        'asphalt': principled('Asphalt', (0.035, 0.036, 0.038, 1), 0.92),
+        'paving': principled('Paving', (0.42, 0.4, 0.36, 1), 0.85),
+        'marking': principled('Marking', (0.85, 0.83, 0.76, 1), 0.7),
+        'kerb': principled('Kerb', (0.55, 0.53, 0.5, 1), 0.8),
+        'lamp': principled('LampGlow', (1, 0.95, 0.85, 1), 0.4, 0, (1, 0.85, 0.6, 1), 12),
+        # Shop front (entrance.png): dark metal roof, warm cedar soffits, walnut sign boards
+        'roof': principled('RoofMetal', (0.03, 0.032, 0.035, 1), 0.6, 0.15),
+        'cedar': textured('Cedar', 'wood_planks', tile=1.6, rough_mul=0.9, tint=(0.62, 0.36, 0.2, 1)),
+        'gable_wood': textured('GableWood', 'wood_planks', tile=2.2, rough_mul=0.85, tint=(0.46, 0.25, 0.13, 1)),
+        'pot_print': solid('PotPrint', (0.9, 0.9, 0.87), 0.5),
+        'pot_ink': solid('PotInk', (0.07, 0.075, 0.08), 0.45),
+        'pot_green_ink': solid('PotGreenInk', (0.03, 0.12, 0.06), 0.45),
+        'mark_taupe': solid('MarkTaupe', (0.3, 0.27, 0.23), 0.5),
+        'mark_light': solid('MarkLight', (0.62, 0.61, 0.58), 0.5),
+        'mark_cream': solid('MarkCream', (0.8, 0.7, 0.55), 0.75),
+        'mark_brass': solid('MarkBrass', (0.72, 0.52, 0.24), 0.32, 0.7),
+        'burn': solid('WoodBurn', (0.035, 0.02, 0.01), 0.85),
+        'tag_card': solid('TagCard', (0.62, 0.47, 0.3), 0.85),
+        'tag_ink': solid('TagInk', (0.04, 0.14, 0.07), 0.6),
+        'tag_string': solid('TagString', (0.75, 0.7, 0.6), 0.9),
+        'pot_gold': solid('PotGold', (0.78, 0.56, 0.22), 0.3, 0.6),
+        'sign_white': principled('SignWhite', (0.95, 0.95, 0.92, 1), 0.35, 0, (1, 0.97, 0.9, 1), 1.6),
+        'leaf': principled('LogoLeaf', (0.28, 0.72, 0.06, 1), 0.4, 0, (0.3, 0.78, 0.05, 1), 1.2),
+        'step_stone': stone_mat('StepStone', (0.3, 0.29, 0.27)),
+        'planter_dark': principled('PlanterDark', (0.085, 0.088, 0.092, 1), 0.38, 0.1),
+        'walnut': textured('Walnut', 'wood_planks', tile=2.0, rough_mul=0.8, tint=(0.06, 0.035, 0.022, 1)),
+        'boulder': stone_mat('Boulder', (0.4, 0.39, 0.37)),
+        'downlight': principled('Downlight', (1, 0.92, 0.8, 1), 0.3, 0, (1, 0.86, 0.62, 1), 40),
+    }
+    return m
+
+
+def solid(name, rgb, rough=0.5, metal=0.0):
+    return principled(name, (*rgb, 1), rough, metal)
+
+
+# ── Painted labels (packets, sacks) as real images, so they survive the web export ────────────
+
+def make_image(name, w, h, paint):
+    a = np.ones((h, w, 4), dtype=np.float32)
+    yy, xx = np.mgrid[0:h, 0:w]
+    paint(a, xx / w, yy / h)   # coordinates 0..1, y up
+    img = bpy.data.images.new(name, w, h)
+    img.pixels.foreach_set(a.ravel())
+    img.pack()
+    return img
+
+
+def image_mat(name, img, rough=0.55):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    t = nt.nodes.new('ShaderNodeTexImage')
+    t.image = img
+    nt.links.new(t.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = rough
+    return m
+
+
+def packet_image(kind, k):
+    """A seed packet front: coloured background, white top band, and a picture for its kind."""
+    rnd = random.Random(f'{kind}{k}')
+    bg = {'flower': [(0.78, 0.2, 0.42), (0.95, 0.72, 0.1), (0.5, 0.25, 0.7)], 'vegetable': [(0.2, 0.5, 0.18), (0.75, 0.15, 0.1), (0.9, 0.55, 0.1)],
+          'herb': [(0.25, 0.45, 0.2), (0.55, 0.65, 0.3)], 'fruit': [(0.95, 0.5, 0.12), (0.8, 0.12, 0.2)], 'tree': [(0.3, 0.42, 0.22), (0.5, 0.6, 0.3)]}[kind]
+    col = bg[k % len(bg)]
+
+    def paint(a, x, y):
+        a[..., 0], a[..., 1], a[..., 2] = col
+        band = y > 0.78
+        a[band, :3] = (0.97, 0.96, 0.92)
+        stripe = (y > 0.84) & (y < 0.9) & (x > 0.12) & (x < 0.88)
+        a[stripe, :3] = (0.15, 0.25, 0.15)
+        cx, cy = 0.5, 0.42
+        if kind == 'flower':
+            for p in range(6):
+                ang = p * math.tau / 6
+                d = ((x - cx - 0.16 * math.cos(ang)) / 0.13) ** 2 + ((y - cy - 0.11 * math.sin(ang)) / 0.09) ** 2
+                a[d < 1, :3] = (1.0, 0.95, 0.97) if k % 2 else (1.0, 0.85, 0.2)
+            a[((x - cx) / 0.07) ** 2 + ((y - cy) / 0.05) ** 2 < 1, :3] = (0.95, 0.65, 0.05)
+        elif kind in ('vegetable', 'fruit'):
+            a[((x - cx) / 0.24) ** 2 + ((y - cy) / 0.17) ** 2 < 1, :3] = (0.85, 0.12, 0.08) if k % 2 == 0 else (0.98, 0.55, 0.1)
+            a[((x - cx) / 0.08) ** 2 + ((y - cy - 0.17) / 0.04) ** 2 < 1, :3] = (0.2, 0.55, 0.15)
+        else:
+            for p in range(5):
+                ang = rnd.uniform(0, math.tau)
+                ex, ey = cx + 0.18 * math.cos(ang), cy + 0.12 * math.sin(ang)
+                a[((x - ex) / 0.1) ** 2 + ((y - ey) / 0.05) ** 2 < 1, :3] = (0.28, 0.62, 0.2)
+        bottom = y < 0.12
+        a[bottom, :3] = (0.97, 0.96, 0.92)
+    return make_image(f'Packet_{kind}_{k}', 96, 144, paint)
+
+
+def sack_image(kind):
+    col = {'mix': (0.35, 0.22, 0.12), 'fert': (0.18, 0.42, 0.2), 'cocopeat': (0.55, 0.38, 0.2), 'bark': (0.25, 0.18, 0.12)}[kind]
+
+    def paint(a, x, y):
+        a[..., 0], a[..., 1], a[..., 2] = col
+        lab = (x > 0.12) & (x < 0.88) & (y > 0.3) & (y < 0.72)
+        a[lab, :3] = (0.95, 0.93, 0.86)
+        a[lab & (y > 0.58) & (y < 0.66), :3] = (0.2, 0.35, 0.15)
+        a[lab & (((x - 0.5) / 0.14) ** 2 + ((y - 0.44) / 0.08) ** 2 < 1), :3] = (0.3, 0.55, 0.2)
+    return make_image(f'Sack_{kind}', 96, 128, paint)
+
+
+# ── Reusable props, made once and placed as instances ─────────────────────────────────────────
+
+def proto(name, objs, height=None, width=None):
+    """Turn freshly built objects into a library piece (base centred on the origin) usable with place()."""
+    bpy.context.view_layer.update()  # so freshly scaled/moved objects report their real size and place
+    c = collection(f'v_{name}_0', kit.LIB)
+    pts = [o.matrix_world @ Vector(v) for o in objs if o.type == 'MESH' for v in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    base = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    for o in objs:
+        link(o, c)
+        o.location -= base
+    c['height'] = height or (hi.z - lo.z)
+    c['width'] = width or max(hi.x - lo.x, hi.y - lo.y)
+    kit.VARIANTS.setdefault(name, []).append(c)
+    return c
+
+
+def brand_mark(text_size=1.0, font='Arial Rounded Bold.ttf'):
+    """The EcoTrivia mark as flat 2D triangles (u right, v up): two leaves over the name. Returns (verts, faces)."""
+    tmp = bpy.data.collections.new('tmp_mark')
+    bpy.context.scene.collection.children.link(tmp)
+    cu = bpy.data.curves.new('MarkText', 'FONT')
+    cu.body = 'EcoTrivia'
+    cu.font = bpy.data.fonts.load(os.path.join(kit.FONTS, font), check_existing=True)
+    cu.size = text_size
+    cu.align_x = 'CENTER'
+    cu.resolution_u = 4
+    o = bpy.data.objects.new('MarkText', cu)
+    tmp.objects.link(o)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    top = max(v.co.y for v in bm.verts)
+    # Two leaves from one stem, as on the gable sign (logo()), sitting above the name
+    size = 1.1 * text_size
+    for length, width, dx, tilt in ((0.62, 0.34, -0.04, -38), (0.74, 0.4, 0.04, 34)):
+        a = math.radians(tilt)
+        pts = []
+        for i in range(17):
+            t = i / 16
+            pts.append((math.sin(math.pi * t) ** 0.85 * width * size / 2, t * length * size))
+        outline = pts + [(-x, y) for x, y in reversed(pts[1:-1])]
+        vs = []
+        for x, z in outline:
+            vs.append(bm.verts.new((dx * size + x * math.cos(a) + z * math.sin(a), top + 0.12 * text_size - x * math.sin(a) + z * math.cos(a), 0)))
+        bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    verts = [(v.co.x, v.co.y) for v in bm.verts]
+    bm.verts.index_update()
+    faces = [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    bpy.data.objects.remove(o)
+    bpy.data.curves.remove(cu)
+    bpy.data.meshes.remove(me)
+    bpy.data.collections.remove(tmp)
+    return verts, faces
+
+
+def brand_pot(base, style, mat, radius_at, width=1.45, centre=0.47, stretch=1.375, facets=None, knots=()):
+    """A copy of pot style `base` with the EcoTrivia mark printed round its front (local -Y).
+
+    radius_at(z) is the outer wall radius of the unit pot at height z; pots are scaled taller than wide
+    (about `stretch`), so the mark is squashed by that much to look right once placed. For a pot with flat
+    sides (`facets` sides, sharp `knots` heights in its profile) the print is cut along every edge and laid
+    onto the flat faces, and the pot is turned so a face, not a corner, looks forward."""
+    src = kit.POTS[base]
+    # Copy the base pot into a new library collection
+    c = kit.collection(f'v_pot_{style}', kit.LIB)
+    pot = src.objects[0].copy()
+    pot.name = f'pot_{style}'
+    c.objects.link(pot)
+    for k in ('height', 'width', 'soil'):
+        c[k] = src[k]
+    kit.POTS[style] = c
+    if facets:
+        pot.rotation_euler.z = math.pi / facets  # corners at half + j*2*half, so the front (-90°) is mid-face
+    c.objects.link(wrapped_mark(f'PotLogo_{style}', mat, radius_at, width, centre, stretch, facets, knots))
+    return c
+
+
+def wrapped_mark(name, mat, radius_at, width, centre, stretch=1.0, facets=None, knots=(), gap=0.012):
+    """The mark wrapped round a pot wall facing -Y: radius_at(z) gives the wall, `stretch` undoes a taller-than-wide
+    scale, and for a pot with `facets` flat sides (corners at half + j*2*half) the print is cut on every edge and
+    `knots` height and laid onto the faces."""
+    verts, faces = brand_mark()
+    us = [u for u, v in verts]
+    vs = [v for u, v in verts]
+    k = width / (max(us) - min(us))
+    uc, vc = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
+    out = []
+    for u, v in verts:
+        z = centre + (v - vc) * k / stretch
+        r = radius_at(z) + gap
+        th = (u - uc) * k / r
+        out.append((r * math.sin(th), -r * math.cos(th), z))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(out, [], faces)
+    if facets:
+        half = math.pi / facets
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        for j in range(facets):
+            a = half + j * 2 * half
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0),
+                                   plane_no=(-math.sin(a), math.cos(a), 0))
+        for z in knots:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1))
+        for vt in bm.verts:
+            phi = math.atan2(vt.co.y, vt.co.x)
+            psi = (phi - half) % (2 * half)
+            r = radius_at(vt.co.z) * math.cos(half) / math.cos(psi - half) + gap
+            vt.co.x, vt.co.y = r * math.cos(phi), r * math.sin(phi)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+    me.materials.append(mat)
+    return bpy.data.objects.new(name, me)
+
+
+def brand_asset(asset, name, mat, width_frac=0.6, centre_frac=0.45):
+    """Copies of a downloaded pot model (every variant) with the mark round its front; the wall radius is read
+    from the model itself. Placed as `name` with place()."""
+    out = []
+    for src in kit.VARIANTS[asset]:
+        c = kit.collection(f'v_{name}_{len(out)}', kit.LIB)
+        pts = []
+        for o in src.all_objects:
+            c.objects.link(o)
+            if o.type == 'MESH':
+                mw = o.matrix_basis if o.parent is None else o.matrix_world  # library pieces are not evaluated, so world matrices can be stale
+                pts += [mw @ v.co for v in o.data.vertices]
+        for key in src.keys():
+            c[key] = src[key]
+        P = np.array([(p.x, p.y, p.z) for p in pts])
+        rad = np.hypot(P[:, 0], P[:, 1])
+        lo, hi = P[:, 2].min(), P[:, 2].max()
+        bins = np.linspace(lo, hi, 41)
+        idx = np.clip(np.digitize(P[:, 2], bins) - 1, 0, 39)
+        full = [b for b in range(40) if (idx == b).any()]  # the model has few rings: skip heights with no vertices
+        wall = np.array([rad[idx == b].max() for b in full])
+        mids = ((bins[:-1] + bins[1:]) / 2)[full]
+
+        def radius_at(z, mids=mids, wall=wall):
+            return float(np.interp(z, mids, wall))
+        H = hi - lo
+        zc = lo + centre_frac * H
+        c.objects.link(wrapped_mark(f'PotLogo_{name}', mat, radius_at, width_frac * 2 * radius_at(zc), zc, gap=0.006 * H))
+        out.append(c)
+    kit.VARIANTS[name] = out
+
+
+def tmp_coll():
+    """Scratch collection for pieces that proto() moves into the library."""
+    c = bpy.data.collections.get('tmp_parts') or kit.collection('tmp_parts')
+    return c
+
+
+def flat_mark(name, centre, width, mat, coll, turn=0.0):
+    """The EcoTrivia mark lying flat on an upright face, facing -Y (turned `turn` about Z), centred on `centre`."""
+    verts, faces = brand_mark()
+    us = [u for u, v in verts]
+    vs = [v for u, v in verts]
+    k = width / (max(us) - min(us))
+    uc, vc = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([((u - uc) * k, 0, (v - vc) * k) for u, v in verts], [], faces)
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    o.location = centre
+    o.rotation_euler.z = turn
+    coll.objects.link(o)
+    return o
+
+
+def instance_bounds(e):
+    """World-space box (lo, hi) of a placed library piece."""
+    bpy.context.view_layer.update()
+    pts = [e.matrix_world @ o.matrix_world @ Vector(v) for o in e.instance_collection.all_objects if o.type == 'MESH' for v in o.bound_box]
+    return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
+            Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
+
+
+def front_face(origin):
+    """First surface hit looking +Y from `origin` (instances included): (hit, location)."""
+    bpy.context.view_layer.update()
+    hit, at, *_ = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), origin, Vector((0, 1, 0)))
+    return hit, at
+
+
+def basket_tag(e, m, coll):
+    """A small kraft card hung from the front rim of a basket, printed with the mark."""
+    lo, hi = instance_bounds(e)
+    x = (lo.x + hi.x) / 2
+    y = lo.y - 0.006  # baskets are widest at the rim, so the box front is the rim (a ray would slip through the weave)
+    z = hi.z - 0.042
+    beam('TagString', (x, y + 0.012, hi.z + 0.004), (x, y, z + 0.024), 0.003, m['tag_string'], coll)
+    card = box('BasketTag', (0.07, 0.003, 0.048), (x, y, z), m['tag_card'], coll)
+    flat_mark('TagLogo', (x, y - 0.002, z), 0.052, m['tag_ink'], coll)
+    return card
+
+
+def lathe(name, profile, mat, steps=32, smooth=True):
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    verts = [bm.verts.new((r, 0, z)) for r, z in profile]
+    edges = [bm.edges.new((verts[k], verts[k + 1])) for k in range(len(verts) - 1)]
+    bmesh.ops.spin(bm, geom=verts + edges, cent=(0, 0, 0), axis=(0, 0, 1), angle=math.tau, steps=steps, use_merge=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def flat_quad(name, w, h, mat, thick=0.0):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 0, h), (-w / 2, 0, h)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new()
+    for i, co in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv.data[i].uv = co
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if thick:
+        sol = o.modifiers.new('Thick', 'SOLIDIFY')
+        sol.thickness = thick
+    return o
+
+
+def make_props(m):
+    tmp = bpy.context.scene.collection
+    # Seed packets
+    for kind in ('flower', 'vegetable', 'herb', 'fruit', 'tree'):
+        for k in range(4):
+            mat = image_mat(f'PacketMat_{kind}_{k}', packet_image(kind, k), 0.45)
+            proto(f'packet_{kind}', [flat_quad(f'packet_{kind}_{k}', 0.095, 0.145, mat, 0.004)])
+    # Sacks of potting mix, fertiliser, cocopeat, bark
+    for kind in ('mix', 'fert', 'cocopeat', 'bark'):
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        sack = bpy.context.object
+        sack.scale = (0.4, 0.17, 0.58)
+        bpy.ops.object.transform_apply(scale=True)
+        bev = sack.modifiers.new('Round', 'BEVEL')
+        bev.width, bev.segments = 0.06, 4
+        sack.modifiers.new('Soft', 'SUBSURF').levels = 1
+        sack.data.materials.append(solid(f'Sack_{kind}', {'mix': (0.33, 0.2, 0.11), 'fert': (0.16, 0.38, 0.18), 'cocopeat': (0.5, 0.34, 0.18), 'bark': (0.22, 0.16, 0.1)}[kind], 0.75))
+        bpy.ops.object.shade_smooth()
+        label = flat_quad(f'sack_label_{kind}', 0.36, 0.46, image_mat(f'SackLabel_{kind}', sack_image(kind)))
+        label.location = (0, -0.092, -0.25)
+        proto(f'sack_{kind}', [sack, label])
+    # Spray bottles and small bottles
+    for i, rgb in enumerate([(0.12, 0.45, 0.2), (0.85, 0.85, 0.82), (0.15, 0.35, 0.7)]):
+        body = lathe(f'spray_{i}', [(0, 0), (0.045, 0), (0.05, 0.01), (0.05, 0.17), (0.035, 0.2), (0.018, 0.22), (0.018, 0.24), (0, 0.24)], solid(f'Spray_{i}', rgb, 0.3))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.02, 0.27))
+        head = bpy.context.object
+        head.scale = (0.03, 0.07, 0.05)
+        head.data.materials.append(m['charcoal'])
+        proto('spray_bottle', [body, head])
+        bottle = lathe(f'bottle_{i}', [(0, 0), (0.035, 0), (0.037, 0.01), (0.037, 0.12), (0.016, 0.16), (0.016, 0.18), (0, 0.18)], solid(f'Bottle_{i}', rgb, 0.25))
+        cap = lathe(f'cap_{i}', [(0, 0.175), (0.018, 0.175), (0.018, 0.205), (0, 0.205)], m['charcoal'])
+        proto('bottle', [bottle, cap])
+    # Hand tools: trowel, fork, secateurs
+    wood = solid('ToolHandle', (0.45, 0.25, 0.1), 0.5)
+    metal = solid('ToolSteel', (0.55, 0.57, 0.6), 0.3, 0.9)
+    for tool in ('trowel', 'fork', 'pruner'):
+        parts = []
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.016, depth=0.13, location=(0, 0, 0.065), rotation=(math.pi / 2, 0, 0))
+        parts.append(bpy.context.object)
+        parts[-1].data.materials.append(wood)
+        if tool == 'trowel':
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0.14, 0.065))
+            blade = bpy.context.object
+            blade.scale = (0.045, 0.09, 0.008)
+            blade.data.materials.append(metal)
+            parts.append(blade)
+        elif tool == 'fork':
+            for dx in (-0.025, 0, 0.025):
+                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.005, depth=0.13, location=(dx, 0.13, 0.065), rotation=(math.pi / 2, 0, 0))
+                parts.append(bpy.context.object)
+                parts[-1].data.materials.append(metal)
+        else:
+            for dx, ang in ((-0.01, 0.25), (0.01, -0.25)):
+                bpy.ops.mesh.primitive_cube_add(size=1, location=(dx, 0.12, 0.065), rotation=(0, 0, ang))
+                b = bpy.context.object
+                b.scale = (0.012, 0.11, 0.006)
+                b.data.materials.append(metal)
+                parts.append(b)
+        proto(f'tool_{tool}', parts)
+    # Gift boxes with ribbon
+    for i, (box_rgb, rib_rgb) in enumerate([((0.85, 0.12, 0.18), (0.95, 0.85, 0.5)), ((0.15, 0.35, 0.2), (0.9, 0.75, 0.3)),
+                                            ((0.92, 0.9, 0.85), (0.2, 0.45, 0.25)), ((0.55, 0.4, 0.25), (0.95, 0.95, 0.9))]):
+        s = random.uniform(0.18, 0.3)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, s / 2))
+        b = bpy.context.object
+        b.scale = (s, s * 0.85, s)
+        b.data.materials.append(solid(f'Gift_{i}', box_rgb, 0.45))
+        rib = solid(f'Ribbon_{i}', rib_rgb, 0.3, 0.2)
+        parts = [b]
+        for sx, sy in ((s * 1.01, 0.025), (0.025, s * 0.86)):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, s / 2))
+            r = bpy.context.object
+            r.scale = (sx, sy, s * 1.01)
+            r.data.materials.append(rib)
+            parts.append(r)
+        for ang in (0.6, -0.6):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.035, minor_radius=0.01, location=(0, 0, s + 0.02), rotation=(math.pi / 2, 0, ang))
+            t = bpy.context.object
+            t.data.materials.append(rib)
+            parts.append(t)
+        parts.append(flat_mark(f'GiftLogo_{i}', (s * 0.25, -s * 0.425 - 0.002, s * 0.3), s * 0.36, rib, tmp_coll()))
+        proto('gift_box', parts)
+    # Kraft gift bag
+    bag = lathe('bag', [(0, 0), (0.12, 0), (0.12, 0.3), (0, 0.3)], solid('Kraft', (0.6, 0.45, 0.28), 0.8), steps=4, smooth=False)
+    bag.data.transform(Matrix.Rotation(math.pi / 4, 4, 'Z'))  # turn the square first, then flatten: a box, not a diamond
+    bag.scale = (1, 0.55, 1)
+    bpy.context.view_layer.update()
+    front = min((bag.matrix_world @ v.co).y for v in bag.data.vertices)
+    proto('gift_bag', [bag, flat_mark('BagLogo', (0, front - 0.002, 0.17), 0.13, m['tag_ink'], tmp_coll())])
+    # Pots by type
+    kit.make_pot_style('plastic_green', solid('PlasticGreen', (0.1, 0.32, 0.14), 0.35), m['soil'],
+                       [(0, 0), (0.8, 0), (0.98, 0.9), (1.04, 0.92), (1.04, 1.0), (0.96, 1.0), (0.9, 0.88), (0, 0.88)])
+    kit.make_pot_style('plastic_black', solid('PlasticBlack', (0.03, 0.03, 0.03), 0.4), m['soil'],
+                       [(0, 0), (0.8, 0), (0.98, 0.9), (1.04, 0.92), (1.04, 1.0), (0.96, 1.0), (0.9, 0.88), (0, 0.88)])
+    kit.make_pot_style('plastic_terra', solid('PlasticTerra', (0.55, 0.22, 0.1), 0.35), m['soil'],
+                       [(0, 0), (0.8, 0), (0.98, 0.9), (1.04, 0.92), (1.04, 1.0), (0.96, 1.0), (0.9, 0.88), (0, 0.88)])
+    # The same plastic pots with a white EcoTrivia print on the front (pot_logo)
+    for name in ('plastic_green', 'plastic_black', 'plastic_terra'):
+        brand_pot(name, f'{name}_brand', m['pot_print'], lambda z: 0.8 + 0.2 * z)
+    ridged = [(0, 0), (0.78, 0), (0.84, 0.12), (0.8, 0.24), (0.9, 0.36), (0.85, 0.5), (0.95, 0.62), (0.9, 0.76), (1.0, 0.9), (1.0, 1.0), (0.92, 1.0), (0.88, 0.9), (0, 0.9)]
+    for name, rgb in (('print_mint', (0.55, 0.85, 0.75)), ('print_peach', (0.95, 0.65, 0.5)), ('print_lilac', (0.7, 0.6, 0.9))):
+        kit.make_pot_style(name, solid(f'PLA_{name}', rgb, 0.45), m['soil'], ridged, steps=8, smooth=False)
+        # and with the mark printed in deep green across its flat faces and ridges
+        outer = ridged[1:10]
+
+        def ridge_r(z, outer=outer):
+            for (r0, z0), (r1, z1) in zip(outer, outer[1:]):
+                if z <= z1:
+                    return r0 + (r1 - r0) * max(z - z0, 0) / (z1 - z0)
+            return outer[-1][0]
+        brand_pot(name, f'{name}_brand', m['pot_green_ink'], ridge_r, width=1.3, facets=8, knots=[zz for rr, zz in outer[1:-1]])
+    straight = [(0, 0), (0.92, 0), (0.95, 0.03), (0.95, 1.0), (0.9, 1.0), (0.9, 0.9), (0, 0.9)]
+    kit.make_pot_style('metal_brass', solid('Brass', (0.75, 0.55, 0.25), 0.25, 1.0), m['soil'], straight)
+    kit.make_pot_style('metal_black', solid('BlackMetal', (0.04, 0.04, 0.045), 0.35, 0.9), m['soil'], straight)
+    # Ceramic and metal planters with the EcoTrivia print: charcoal on the ceramics and brass (grey shows light on the web), gold on black metal
+    ceramic = lambda z: 0.82 + 0.13 * min(max(z - 0.12, 0) / 0.7, 1)  # noqa: E731  wall radius of kit.POT_PROFILE
+    for name, ink in (('white', 'pot_ink'), ('cream', 'pot_ink'), ('grey', 'pot_ink')):
+        brand_pot(name, f'{name}_brand', m[ink], ceramic, width=1.35)
+    for name, ink in (('metal_brass', 'pot_ink'), ('metal_black', 'pot_gold')):
+        brand_pot(name, f'{name}_brand', m[ink], lambda z: 0.95, width=1.45)
+    # Plants all over the store sit in pots with a smaller, softer mark (step 4)
+    for name, ink in (('white', 'mark_taupe'), ('cream', 'mark_taupe'), ('grey', 'mark_light')):
+        brand_pot(name, f'{name}_mark', m[ink], ceramic, width=0.9, centre=0.5)
+        kit.MARK[name] = f'{name}_mark'
+    brand_asset('planter_pot_clay', 'planter_pot_clay_mark', m['mark_cream'])
+    kit.MARK['terracotta'] = 'terracotta_mark'
+    # Wooden plant stand (three legs, a ring)
+    legs = []
+    for k in range(3):
+        a = k * math.tau / 3
+        legs.append(beam('StandLeg', (math.cos(a) * 0.2, math.sin(a) * 0.2, 0), (math.cos(a) * 0.13, math.sin(a) * 0.13, 0.62), 0.03, m['oak_dark'], tmp))
+    ring = cylinder('StandTop', 0.17, 0.03, (0, 0, 0.6), m['oak_dark'], tmp, verts=24)
+    proto('plant_stand', legs + [ring])
+    # Seedling tray: black tray of cells with little sprouts drawn as green dabs
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.03))
+    tray = bpy.context.object
+    tray.scale = (0.5, 0.28, 0.06)
+    tray.data.materials.append(m['charcoal'])
+    sprouts = []
+    for i in range(8):
+        for j in range(4):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=0.018, location=(-0.21 + i * 0.06, -0.09 + j * 0.06, 0.075))
+            sp = bpy.context.object
+            sp.scale = (1, 1, 0.6)
+            sp.data.materials.append(solid('Sprout', (0.25, 0.6, 0.15), 0.6))
+            sprouts.append(sp)
+    proto('seedling_tray', [tray] + sprouts)
+    # Hydroponic unit: white box with planting holes
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.09))
+    hyd = bpy.context.object
+    hyd.scale = (0.6, 0.25, 0.18)
+    hyd.data.materials.append(glaze('HydroWhite', (0.85, 0.86, 0.85, 1), 0.3))
+    holes = []
+    for i in range(4):
+        holes.append(cylinder('Hole', 0.04, 0.005, (-0.21 + i * 0.14, 0, 0.18), m['charcoal'], tmp, verts=16))
+    proto('hydro_unit', [hyd] + holes)
+    # Bowl of pebbles
+    bowl = lathe('PebbleBowl', [(0, 0), (0.12, 0), (0.2, 0.06), (0.22, 0.08), (0.2, 0.08), (0.18, 0.065), (0, 0.065)], m['pot_grey'])
+    pebbles = []
+    for i in range(26):
+        a, d = random.uniform(0, math.tau), random.uniform(0, 0.16)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.025, location=(math.cos(a) * d, math.sin(a) * d, 0.075))
+        pb = bpy.context.object
+        pb.scale = (1, random.uniform(0.7, 1), 0.6)
+        pb.data.materials.append(solid('Pebble', (0.82, 0.8, 0.76) if i % 3 else (0.15, 0.15, 0.14), 0.4))
+        pebbles.append(pb)
+    proto('pebble_bowl', [bowl] + pebbles)
+    # Kettle barbecue
+    grill = []
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.3, location=(0, 0, 0.75))
+    k = bpy.context.object
+    k.scale = (1, 1, 0.85)
+    k.data.materials.append(principled('Enamel', (0.02, 0.02, 0.02, 1), 0.25, 0.3))
+    grill.append(k)
+    for a in (0, 2.1, 4.2):
+        grill.append(beam('GrillLeg', (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.6), (math.cos(a) * 0.3, math.sin(a) * 0.3, 0), 0.025, m['steel'], tmp))
+    proto('bbq', grill)
+    # Mini gazebo (a pergola sample on the floor)
+    gz = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            gz.append(beam('GazeboPost', (sx * 1.0, sy * 1.0, 0), (sx * 1.0, sy * 1.0, 2.2), 0.09, m['oak_dark'], tmp))
+    for sy in (-1, 1):
+        gz.append(beam('GazeboBeam', (-1.15, sy * 1.0, 2.2), (1.15, sy * 1.0, 2.2), 0.08, m['oak_dark'], tmp))
+    for k2 in range(7):
+        x = -0.9 + k2 * 0.3
+        gz.append(beam('GazeboSlat', (x, -1.15, 2.3), (x, 1.15, 2.3), 0.05, m['oak'], tmp))
+    proto('gazebo', gz)
+    # Toolbox
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.1))
+    tb = bpy.context.object
+    tb.scale = (0.45, 0.2, 0.2)
+    tb.data.materials.append(solid('ToolboxGreen', (0.12, 0.38, 0.18), 0.4, 0.3))
+    handle = beam('ToolboxHandle', (-0.12, 0, 0.2), (0.12, 0, 0.2), 0.02, m['charcoal'], tmp)
+    proto('toolbox', [tb, handle])
+    # Bulb (teardrop)
+    bulb = lathe('Bulb', [(0, 0), (0.025, 0.005), (0.03, 0.025), (0.02, 0.05), (0.006, 0.065), (0, 0.07)], solid('BulbSkin', (0.55, 0.38, 0.22), 0.8), steps=12)
+    proto('bulb', [bulb])
+    # Hose reel
+    reel = []
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.18, minor_radius=0.04, location=(0, 0, 0.3), rotation=(math.pi / 2, 0, 0))
+    reel.append(bpy.context.object)
+    reel[-1].data.materials.append(solid('Hose', (0.15, 0.45, 0.15), 0.4))
+    for sx in (-0.1, 0.1):
+        reel.append(beam('ReelLeg', (sx, -0.08, 0), (sx, 0, 0.3), 0.025, m['charcoal'], tmp))
+    proto('hose_reel', reel)
+    # Cardboard cartons (stock under the tables) and an open kraft tray
+    kraft = solid('Carton', (0.55, 0.4, 0.24), 0.85)
+    tape = solid('Tape', (0.7, 0.58, 0.38), 0.4)
+    for w, d, h in ((0.42, 0.3, 0.26), (0.34, 0.28, 0.2)):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, h / 2))
+        cb = bpy.context.object
+        cb.scale = (w, d, h)
+        cb.data.materials.append(kraft)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, h / 2))
+        tp = bpy.context.object
+        tp.scale = (0.06, d * 1.01, h * 1.01)
+        tp.data.materials.append(tape)
+        proto('carton', [cb, tp])
+    tray = lathe('KraftTray', [(0, 0), (0.15, 0), (0.15, 0.06), (0.14, 0.06), (0.14, 0.01), (0, 0.01)], kraft, steps=4, smooth=False)
+    tray.rotation_euler = (0, 0, math.pi / 4)
+    tray.scale = (1.4, 0.75, 1)
+    proto('tray', [tray])
+    # Orange fruit (for fruit plants)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.03)
+    fr = bpy.context.object
+    fr.data.materials.append(solid('Fruit', (0.95, 0.45, 0.05), 0.4))
+    proto('fruit', [fr])
+    bpy.context.view_layer.layer_collection.children['LIB'].exclude = True
+
+
+# ── Building ────────────────────────────────────────────────────────────────────────────────
+
+def building(m):
+    c = collection('Building')
+    steel, glass = m['steel'], m['glass']
+    box('Floor', (HW * 2, HL * 2, 0.1), (0, 0, -0.05), m['floor'], c)
+    box('Ground', (240, 240, 0.1), (0, 0, -0.16 - DROP), m['ground'], c)
+    # Base walls, glass walls, gables, roof
+    for side in (-1, 1):
+        box(f'Base_{side}', (0.18, HL * 2, 0.45), (side * HW, 0, 0.225), m['white'], c)
+        quad(f'Wall_{side}', [(side * HW, -HL, 0.45), (side * HW, HL, 0.45), (side * HW, HL, EAVE), (side * HW, -HL, EAVE)], glass, c)
+        quad(f'Roof_{side}', [(side * HW, -HL, EAVE), (side * HW, HL, EAVE), (0, HL, RIDGE), (0, -HL, RIDGE)], glass, c)
+    box('Base_back', (HW * 2, 0.18, 0.45), (0, HL, 0.225), m['white'], c)
+    quad('Wall_back', [(-HW, HL, 0.45), (HW, HL, 0.45), (HW, HL, EAVE), (-HW, HL, EAVE)], glass, c)
+    # Front: base and glass either side of the doors, glass above them
+    for side in (-1, 1):
+        x0, x1 = side * DOOR_W / 2, side * HW
+        box(f'Base_front_{side}', (abs(x1 - x0), 0.18, 0.45), ((x0 + x1) / 2, -HL, 0.225), m['white'], c)
+    # (front glass, its gable and frames: shopfront())
+    for end in (1,):
+        me = bpy.data.meshes.new('Gable')
+        me.from_pydata([(-HW, end * HL, EAVE), (HW, end * HL, EAVE), (0, end * HL, RIDGE)], [], [(0, 1, 2)])
+        g = bpy.data.objects.new(f'Gable_{end}', me)
+        g.data.materials.append(glass)
+        c.objects.link(g)
+    # Steel frame
+    bays = 12
+    for i in range(bays + 1):
+        y = -HL + i * (2 * HL / bays)
+        for side in (-1, 1):
+            beam('Column', (side * HW, y, 0), (side * HW, y, EAVE), 0.14, steel, c)
+            beam('Rafter', (side * HW, y, EAVE), (0, y, RIDGE), 0.12, steel, c)
+            if i < bays:
+                for k in (1, 2):
+                    yy = y + k * (2 * HL / bays) / 3
+                    beam('Mullion', (side * HW, yy, 0.45), (side * HW, yy, EAVE), 0.04, steel, c)
+                    beam('RoofBar', (side * HW, yy, EAVE), (0, yy, RIDGE), 0.04, steel, c)
+    beam('Ridge', (0, -HL, RIDGE), (0, HL, RIDGE), 0.14, steel, c)
+    for side in (-1, 1):
+        beam('Eave', (side * HW, -HL, EAVE), (side * HW, HL, EAVE), 0.14, steel, c)
+        for t in (0.25, 0.5, 0.75):
+            z = EAVE + (RIDGE - EAVE) * t
+            x = side * HW * (1 - t)
+            beam('Purlin', (x, -HL, z), (x, HL, z), 0.07, steel, c)
+    for end in (1,):
+        for k in range(1, 12):
+            x = -HW + k * (2 * HW / 12)
+            beam('EndMullion', (x, end * HL, 0.45), (x, end * HL, EAVE), 0.045, steel, c)
+    for y in (-HL + 2 * (2 * HL / bays), 0, HL - 2 * (2 * HL / bays)):
+        beam('Tie', (-HW, y, EAVE), (HW, y, EAVE), 0.09, steel, c)
+    # Door frame and open sliding doors (pushed aside)
+    for x in (-DOOR_W / 2, DOOR_W / 2):
+        beam('DoorPost', (x, -HL, 0), (x, -HL, 3.0), 0.1, steel, c)
+    beam('DoorHead', (-DOOR_W / 2, -HL, 3.0), (DOOR_W / 2, -HL, 3.0), 0.12, steel, c)
+    for side in (-1, 1):
+        quad(f'Door_{side}', [(side * (DOOR_W / 2 + 0.05), -HL - 0.08, 0.02), (side * (DOOR_W / 2 + DOOR_W / 2), -HL - 0.08, 0.02),
+                              (side * DOOR_W, -HL - 0.08, 2.95), (side * (DOOR_W / 2 + 0.05), -HL - 0.08, 2.95)], glass, c)
+    return c
+
+
+def facade(m):
+    """Entrance (entrance.png): stone landing and lit steps, wood canopy on black posts,
+    framed glass doors slid open, big round planters with ferns either side."""
+    c = collection('Facade')
+    stone = m['step_stone']
+    front = -HL
+    edge = front - LANDING
+    # Landing and the steps below it: solid blocks down to the forecourt
+    box('Landing', (STEP_HALF * 2, LANDING, DROP + 0.05), (0, front - LANDING / 2, -(DROP + 0.05) / 2), stone, c)
+    for k in range(1, STEPS):
+        top = -k * STEP_RISE
+        y_out = edge - k * STEP_RUN
+        box('EntryStep', (STEP_HALF * 2, STEP_RUN, top + DROP + 0.05), (0, y_out + STEP_RUN / 2, (top - DROP - 0.05) / 2), stone, c)
+    # A warm LED strip tucked under each step edge
+    for k in range(STEPS):
+        box('StepLED', (STEP_HALF * 2 - 0.2, 0.02, 0.03), (0, edge - k * STEP_RUN + 0.012, -k * STEP_RISE - 0.045), m['led'], c)
+    # Stone plinth along the front either side of the steps (under the glass and the wings)
+    for s in (-1, 1):
+        x0, x1 = s * STEP_HALF, s * (HW + 6.8)
+        box(f'Plinth_front_{s}', (abs(x1 - x0), 0.3, DROP + 0.05), ((x0 + x1) / 2, front - 0.15, -(DROP + 0.05) / 2), stone, c)
+    # Foundation under the greenhouse and the wings (the ground outside is lower than the shop floor)
+    box('Foundation', (HW * 2 + 0.2, HL * 2, DROP + 0.2), (0, 0, -(DROP + 0.2) / 2 - 0.02), stone, c)
+    for s in (-1, 1):
+        box(f'Foundation_wing_{s}', (6.7, 5.1, DROP + 0.2), (s * (HW + 3.35), front + 2.55, -(DROP + 0.2) / 2 - 0.02), stone, c)
+    # Canopy over the doors: dark slab, cedar underneath, downlights, two black posts
+    cw, cd, cz = 10.0, 2.3, 3.55
+    slab('CanopyRoof', [(-cw / 2, front - cd, cz + 0.42), (cw / 2, front - cd, cz + 0.42), (cw / 2, front, cz + 0.42), (-cw / 2, front, cz + 0.42)],
+         0.42, m['roof'], m['cedar'], c)
+    for x in (-cw / 2 + 0.35, cw / 2 - 0.35):
+        beam('CanopyPost', (x, front - cd + 0.3, 0), (x, front - cd + 0.3, cz), 0.2, m['charcoal'], c)
+    downlights([(x, front - cd / 2 + dy, cz) for x in (-3.3, -1.1, 1.1, 3.3) for dy in (-0.45, 0.45)], m, c)
+    # Glass doors: black frame round the opening and round each leaf; leaves slid open
+    fy = front - 0.05
+    for x in (-DOOR_W / 2, DOOR_W / 2):
+        beam('DoorFrame', (x, fy, 0), (x, fy, 3.0), 0.14, m['charcoal'], c)
+    beam('DoorFrame', (-DOOR_W / 2, fy, 3.0), (DOOR_W / 2, fy, 3.0), 0.16, m['charcoal'], c)
+    for s in (-1, 1):
+        xa, xb = s * (DOOR_W / 2 + 0.05), s * DOOR_W
+        ly = front - 0.12
+        for a, b in [((xa, ly, 0.03), (xb, ly, 0.03)), ((xa, ly, 2.92), (xb, ly, 2.92)),
+                     ((xa, ly, 0.03), (xa, ly, 2.92)), ((xb, ly, 0.03), (xb, ly, 2.92))]:
+            beam('DoorLeaf', a, b, 0.07, m['charcoal'], c)
+        beam('DoorHandle', (xa + s * 0.12, ly - 0.05, 0.9), (xa + s * 0.12, ly - 0.05, 1.5), 0.03, m['steel'], c)
+    # Big round dark planters with full ferns, either side of the door
+    profile = [(0.0, 0.0), (0.34, 0.0), (0.46, 0.08), (0.56, 0.3), (0.6, 0.62), (0.62, 0.7), (0.56, 0.7), (0.52, 0.62), (0.0, 0.62)]
+    for s in (-1, 1):
+        x, y = s * 3.4, front - 1.05
+        pot = lathe('EntrancePot', profile, m['planter_dark'], steps=48)
+        bm = bmesh.new()
+        bm.from_mesh(pot.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])   # spun faces can come out facing inwards
+        bm.to_mesh(pot.data)
+        bm.free()
+        pot.location = (x, y, 0)
+        link(pot, c)
+        wall = lambda z: float(np.interp(z, [0.08, 0.3, 0.62], [0.46, 0.56, 0.6]))  # noqa: E731
+        mark = wrapped_mark('EntranceLogo', m['mark_brass'], wall, 0.62, 0.36, gap=0.006)
+        mark.location = (x, y, 0)
+        link(mark, c)
+        cylinder('EntranceSoil', 0.53, 0.02, (x, y, 0.6), m['soil'], c, verts=32)
+        # A full crown: one tall in the middle, four round the rim leaning out
+        place('fern_02', (x, y, 0.6), c, height=1.35, rot=0.0)
+        for k in range(4):
+            a = k * math.tau / 4 + 0.4
+            place('fern_02', (x + math.cos(a) * 0.32, y + math.sin(a) * 0.32, 0.62), c, height=1.05, rot=a)
+    return c
+
+
+# ── Shop front (Docs/virtual-store-reference/entrance.png) ──────────────────────────────────
+PAV_DEPTH = 6.0            # the front pavilion covers the first 6 m of the greenhouse
+PAV_OVER, PAV_SIDE = 1.4, 0.8   # roof overhang at the front and past the side walls
+PAV_EAVE, PAV_PITCH = 5.0, 0.42  # eave height at the overhang edge; rise per metre
+ROOF_T = 0.32              # roof thickness: the dark fascia band you see from the street
+WING_W, WING_D, WING_H = 6.5, 5.0, 4.3   # glass wings either side, flat roofs
+GLASS_FRONT = -HL
+
+
+def pav_top(x):
+    return PAV_EAVE + (HW + PAV_SIDE - abs(x)) * PAV_PITCH
+
+
+def pav_under(x):
+    return pav_top(x) - ROOF_T
+
+
+def slab(name, top, thick, top_mat, under_mat, coll):
+    """A roof panel: four top corners, pushed down by `thick`. Top and edges dark metal, underside wood."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    t = [bm.verts.new(Vector(p)) for p in top]
+    b = [bm.verts.new(Vector(p) - Vector((0, 0, thick))) for p in top]
+    faces = [bm.faces.new(t), bm.faces.new(list(reversed(b)))]
+    for i in range(4):
+        j = (i + 1) % 4
+        faces.append(bm.faces.new([t[j], t[i], b[i], b[j]]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        f.material_index = 1 if f.normal.z < -0.5 else 0
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    o.data.materials.append(top_mat)
+    o.data.materials.append(under_mat)
+    coll.objects.link(o)
+    return o
+
+
+def leaf(name, length, width, loc, tilt, mat, coll):
+    """A flat, pointed leaf (the logo), facing the street."""
+    pts = []
+    n = 14
+    for k in range(n + 1):
+        t = k / n
+        pts.append((math.sin(math.pi * t) ** 0.85 * width / 2, t * length))
+    outline = pts + [(-x, y) for x, y in reversed(pts[1:-1])]
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, y)) for x, y in outline]
+    f = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.05
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    o.location = loc
+    o.rotation_euler = (0, tilt, 0)
+    o.data.materials.append(mat)
+    coll.objects.link(o)
+    return o
+
+
+def logo(x, z, y, size, m, coll):
+    """Two bright leaves from one stem, like the EcoTrivia mark."""
+    leaf('LogoLeaf', 0.62 * size, 0.34 * size, (x - 0.04 * size, y, z), math.radians(-38), m['leaf'], coll)
+    leaf('LogoLeaf', 0.74 * size, 0.4 * size, (x + 0.04 * size, y, z), math.radians(34), m['leaf'], coll)
+
+
+def downlights(points, m, coll, tilt=0.0):
+    for (x, y, z) in points:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.075, depth=0.03, location=(x, y, z - 0.012),
+                                            rotation=(0, tilt if x >= 0 else -tilt, 0))
+        o = bpy.context.object
+        o.name = 'Downlight'
+        o.data.materials.append(m['downlight'])
+        link(o, coll)
+
+
+def shopfront(m):
+    """The street face: tall dark gable roof over the first bay, glass front, walnut sign, glass wings."""
+    c = collection('Shopfront')
+    y0, y1 = GLASS_FRONT - PAV_OVER, GLASS_FRONT + PAV_DEPTH
+    ridge = pav_top(0)
+    # Roof: two sloping panels and a ridge cap
+    for s in (-1, 1):
+        xe = s * (HW + PAV_SIDE)
+        slab(f'PavRoof_{s}', [(xe, y0, PAV_EAVE), (xe, y1, PAV_EAVE), (0, y1, ridge), (0, y0, ridge)], ROOF_T, m['roof'], m['cedar'], c)
+    beam('RidgeCap', (0, y0, ridge + 0.02), (0, y1, ridge + 0.02), 0.22, m['roof'], c)
+    # Back of the pavilion: close the gap between its roof and the greenhouse roof behind it
+    for s in (-1, 1):
+        quad(f'PavBack_{s}', [(0, y1, RIDGE), (s * HW, y1, EAVE), (s * HW, y1, pav_under(HW)), (0, y1, pav_under(0))], m['roof'], c)
+    # Glass front up into the gable, with the doorway left open
+    xs = DOOR_W / 2
+    for s in (-1, 1):
+        quad(f'Front_{s}', [(s * xs, GLASS_FRONT, 0.45), (s * HW, GLASS_FRONT, 0.45), (s * HW, GLASS_FRONT, pav_under(HW)),
+                            (s * xs, GLASS_FRONT, pav_under(xs))], m['glass'], c)
+    me = bpy.data.meshes.new('FrontTop')
+    me.from_pydata([(-xs, GLASS_FRONT, 3.0), (xs, GLASS_FRONT, 3.0), (xs, GLASS_FRONT, pav_under(xs)),
+                    (0, GLASS_FRONT, pav_under(0)), (-xs, GLASS_FRONT, pav_under(xs))], [], [(0, 1, 2, 3, 4)])
+    o = bpy.data.objects.new('FrontTop', me)
+    o.data.materials.append(m['glass'])
+    c.objects.link(o)
+    # Black frames: verticals every 1.3 m, transoms at door height and at the eave line, posts at the corners
+    fy = GLASS_FRONT - 0.04
+    k = 0
+    while True:
+        x = xs + k * 1.3
+        if x > HW - 0.1:
+            break
+        for s in (-1, 1):
+            beam('FrontMullion', (s * x, fy, 0.45), (s * x, fy, pav_under(x)), 0.07, m['charcoal'], c)
+        k += 1
+    for x in [i * 1.0 for i in range(-1, 2)]:
+        if x:
+            beam('FrontMullion', (x, fy, 3.0), (x, fy, pav_under(x)), 0.07, m['charcoal'], c)
+    for z in (3.0, PAV_EAVE):
+        for s in (-1, 1):
+            x_end = HW if z < pav_under(HW) else HW - (z - pav_under(HW)) / PAV_PITCH
+            beam('FrontTransom', (s * (xs if z == 3.0 else 0), fy, z), (s * x_end, fy, z), 0.08, m['charcoal'], c)
+    for x in (-HW, -7.0, 7.0, HW):
+        beam('FrontPost', (x, fy - 0.06, 0), (x, fy - 0.06, pav_under(x) + 0.02), 0.26, m['charcoal'], c)
+    # Walnut plank sign in the gable: leaf logo, name, tagline (entrance.png)
+    pw, ph, pz = 7.4, 3.0, 6.75
+    py = GLASS_FRONT - 0.32
+    boards = 11
+    for i in range(boards):
+        bz = pz - ph / 2 + (i + 0.5) * ph / boards
+        box('GableBoard', (pw, 0.22, ph / boards - 0.018), (0, py, bz), m['gable_wood'], c)
+    box('GableBacker', (pw - 0.1, 0.1, ph - 0.05), (0, py + 0.1, pz), m['charcoal'], c)
+    face = py - 0.12
+    logo(0, pz + 0.62, face - 0.02, 1.1, m, c)
+    text('GableName', 'EcoTrivia', 'Arial Rounded Bold.ttf', 1.05, (0, face - 0.03, pz - 0.05), (math.radians(90), 0, 0), m['sign_white'], c, extrude=0.03)
+    text('GableTagline', 'Grow • Decorate • Breathe', 'Arial Rounded Bold.ttf', 0.4, (0, face - 0.03, pz - 0.95), (math.radians(90), 0, 0), m['sign_white'], c, extrude=0.015)
+    # Downlights in the cedar soffit along the front overhang
+    pts = []
+    for s in (-1, 1):
+        for k in range(1, 9):
+            x = s * k * 1.6
+            if abs(x) < HW + PAV_SIDE - 0.3:
+                pts.append((x, GLASS_FRONT - PAV_OVER / 2, pav_under(x)))
+    downlights(pts, m, c, tilt=math.atan(PAV_PITCH))
+    # Wings: lower glass rooms either side, flat roofs with cedar soffits, plants inside
+    for s in (-1, 1):
+        xa, xb = s * HW, s * (HW + WING_W)
+        lo, hi = min(xa, xb), max(xa, xb)
+        mid = (xa + xb) / 2
+        box(f'WingFloor_{s}', (WING_W, WING_D, 0.1), (mid, GLASS_FRONT + WING_D / 2, -0.05), m['floor'], c)
+        rx0, rx1 = lo - (0.0 if s > 0 else 0.6), hi + (0.6 if s > 0 else 0.0)
+        slab(f'WingRoof_{s}', [(rx0, GLASS_FRONT - 1.8, WING_H + 0.36), (rx1, GLASS_FRONT - 1.8, WING_H + 0.36),
+                               (rx1, GLASS_FRONT + WING_D + 0.3, WING_H + 0.36), (rx0, GLASS_FRONT + WING_D + 0.3, WING_H + 0.36)],
+             0.36, m['roof'], m['cedar'], c)
+        box(f'Base_wing_{s}', (WING_W, 0.18, 0.45), (mid, GLASS_FRONT, 0.225), m['white'], c)
+        quad(f'WingFront_{s}', [(xa, GLASS_FRONT, 0.45), (xb, GLASS_FRONT, 0.45), (xb, GLASS_FRONT, WING_H), (xa, GLASS_FRONT, WING_H)], m['glass'], c)
+        box(f'Base_wingside_{s}', (0.18, WING_D, 0.45), (xb, GLASS_FRONT + WING_D / 2, 0.225), m['white'], c)
+        quad(f'WingSide_{s}', [(xb, GLASS_FRONT, 0.45), (xb, GLASS_FRONT + WING_D, 0.45), (xb, GLASS_FRONT + WING_D, WING_H), (xb, GLASS_FRONT, WING_H)], m['glass'], c)
+        box(f'WingBack_{s}', (WING_W, 0.16, WING_H), (mid, GLASS_FRONT + WING_D, WING_H / 2), m['charcoal'], c)
+        for k in range(1, 5):
+            x = xa + s * k * WING_W / 5
+            beam('FrontMullion', (x, fy, 0.45), (x, fy, WING_H), 0.07, m['charcoal'], c)
+        beam('FrontTransom', (xa, fy, 3.0), (xb, fy, 3.0), 0.08, m['charcoal'], c)
+        beam('FrontPost', (xb, fy - 0.06, 0), (xb, fy - 0.06, WING_H), 0.26, m['charcoal'], c)
+        beam('WingPost', (xb + s * 0.3, GLASS_FRONT - 1.6, 0), (xb + s * 0.3, GLASS_FRONT - 1.6, WING_H), 0.2, m['charcoal'], c)
+        downlights([(mid + s * d, GLASS_FRONT - 0.9, WING_H) for d in (-2.2, 0, 2.2)], m, c)
+        # A table of plants and big floor plants, seen through the glass
+        fill_table('indoor-plants' if s < 0 else 'hanging-plants', mid, GLASS_FRONT + 3.0, m, c)
+        for d in (-2.4, 2.4):
+            place('potted_plant_02', (mid + d, GLASS_FRONT + 1.0, 0), c, height=random.uniform(1.3, 1.7))
+    return c
+
+
+# ── Left wing: stacked-stone wall with the logo, tropical planter bed, uplights (entrance.png) ──
+
+def stacked_stone_image(name, metres=2.0, px=1024, seed=7):
+    """Stacked natural stone: courses of thin, long stones in greys and warm browns, dark joints.
+    A real picture (not Blender nodes), so the website shows it too. Covers `metres` × `metres`."""
+    rng = np.random.default_rng(seed)
+    ppm = px / metres
+    a = np.empty((px, px, 3), np.float32)
+    a[:] = (0.06, 0.055, 0.05)
+    y = 0
+    while y < px:
+        rh = int(rng.uniform(0.05, 0.13) * ppm)
+        x = -int(rng.uniform(0, 0.3) * ppm)
+        while x < px:
+            sw = int(rng.uniform(0.18, 0.6) * ppm)
+            tone = rng.uniform(0.14, 0.42) ** 1.1
+            warm = rng.uniform(-0.02, 0.08)
+            col = np.array([tone + warm, tone + warm * 0.55, tone - warm * 0.3], np.float32)
+            x0, x1, y0, y1 = max(x + 3, 0), min(x + sw - 3, px), y + 3, min(y + rh - 3, px)
+            if x1 > x0 and y1 > y0:
+                patch = col + rng.normal(0, 0.03, (y1 - y0, x1 - x0, 1)).astype(np.float32)
+                patch *= np.linspace(1.08, 0.82, y1 - y0, dtype=np.float32)[:, None, None]  # rounded faces
+                a[y0:y1, x0:x1] = patch
+            x += sw
+        y += rh
+    img = bpy.data.images.new(name, px, px)
+    rgba = np.concatenate([np.clip(a, 0, 1), np.ones((px, px, 1), np.float32)], axis=2)
+    img.pixels.foreach_set(rgba[::-1].ravel())
+    img.pack()
+    return img
+
+
+def uv_world(o, metres):
+    """UVs from world position, so a picture repeats every `metres` on every face whatever the box size."""
+    me = o.data
+    uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
+    mw = o.matrix_world
+    for poly in me.polygons:
+        n = poly.normal
+        for li in poly.loop_indices:
+            co = mw @ me.vertices[me.loops[li].vertex_index].co
+            if abs(n.y) >= max(abs(n.x), abs(n.z)):
+                uv.data[li].uv = (co.x / metres, co.z / metres)
+            elif abs(n.x) >= abs(n.z):
+                uv.data[li].uv = (co.y / metres, co.z / metres)
+            else:
+                uv.data[li].uv = (co.x / metres, co.y / metres)
+
+
+def left_wing(m):
+    c = collection('LeftWing')
+    stone = image_mat('StackedStone', stacked_stone_image('StackedStone'), rough=0.88)
+    cap = m['step_stone']
+    front = -HL
+    outer = -(HW + WING_W)
+    # Tall stone wall across the left of the wing front, black post where it meets the glass
+    wx0, wx1 = outer, outer + 4.2
+    wall = box('StoneWall', (wx1 - wx0, 0.45, WING_H + DROP), ((wx0 + wx1) / 2, front - 0.25, (WING_H - DROP) / 2), stone, c)
+    uv_world(wall, 2.0)
+    beam('WallPost', (wx1 + 0.12, front - 0.3, -DROP), (wx1 + 0.12, front - 0.3, WING_H), 0.24, m['charcoal'], c)
+    face = front - 0.25 - 0.225 - 0.03
+    cx = (wx0 + wx1) / 2
+    logo(cx, 3.15, face, 1.0, m, c)
+    text('WallName', 'EcoTrivia', 'Arial Rounded Bold.ttf', 0.82, (cx, face - 0.01, 2.4), (math.radians(90), 0, 0), m['sign_white'], c, extrude=0.03)
+    # Raised stone bed along the wing front, from the wall's corner to the steps
+    bx0, bx1 = outer - 0.4, -STEP_HALF - 0.2
+    by0, by1 = front - 1.85, front - 0.48
+    bed = box('PlanterBed', (bx1 - bx0, by1 - by0, 0.6), ((bx0 + bx1) / 2, (by0 + by1) / 2, -DROP + 0.3), stone, c)
+    uv_world(bed, 2.0)
+    box('BedSoil', (bx1 - bx0 - 0.24, by1 - by0 - 0.24, 0.02), ((bx0 + bx1) / 2, (by0 + by1) / 2, -DROP + 0.6), m['soil'], c)
+    box('BedCap', (bx1 - bx0 + 0.06, 0.2, 0.06), ((bx0 + bx1) / 2, by0 + 0.08, -DROP + 0.62), cap, c)
+    for x in (bx0 + 0.08, bx1 - 0.08):
+        box('BedCap', (0.2, by1 - by0, 0.06), (x, (by0 + by1) / 2, -DROP + 0.62), cap, c)
+    # Tropical planting: tall broad leaves at the back, anthuriums and calatheas, low grasses in front
+    rnd = random.Random(31)
+    soil = -DROP + 0.61
+    rows = [
+        (by1 - 0.3, 0.85, [('fern_02', 1.6, 2.1), ('calathea_orbifolia_01', 1.1, 1.4), ('fern_02', 1.5, 1.9), ('anthurium_botany_01', 1.0, 1.3)]),
+        (by1 - 0.72, 0.7, [('anthurium_botany_01', 0.7, 0.95), ('calathea_orbifolia_01', 0.6, 0.85), ('fern_02', 0.8, 1.0)]),
+        (by0 + 0.32, 0.5, [('grass_medium_02', 0.3, 0.45), ('periwinkle_plant', 0.28, 0.38)]),
+    ]
+    for y, gap, kinds in rows:
+        x = bx0 + 0.45
+        k = 0
+        while x < bx1 - 0.3:
+            asset, h0, h1 = kinds[k % len(kinds)]
+            place(asset, (x + rnd.uniform(-0.12, 0.12), y + rnd.uniform(-0.08, 0.08), soil), c,
+                  height=rnd.uniform(h0, h1), rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+            x += gap * rnd.uniform(0.85, 1.15)
+            k += 1
+    # Warm uplights in the bed: a glowing fitting you can see, and a real light up into the leaves and the wall
+    for k in range(6):
+        x = bx0 + 0.9 + k * (bx1 - bx0 - 1.8) / 5
+        y = by0 + 0.55
+        cylinder('Uplight', 0.06, 0.05, (x, y, soil - 0.01), m['downlight'], c, verts=16)
+        light = bpy.data.lights.new('Uplight', 'SPOT')
+        light.energy = 70
+        light.color = (1.0, 0.74, 0.45)
+        light.spot_size = math.radians(70)
+        light.spot_blend = 0.6
+        light.shadow_soft_size = 0.05
+        lo = bpy.data.objects.new('Uplight', light)
+        lo.location = (x, y, soil + 0.06)
+        lo.rotation_euler = (math.pi - 0.3, 0, 0)  # up, leaning back towards the wall
+        c.objects.link(lo)
+    return c
+
+
+# ── Right wing: store directory board, flower bed, boulder, street lamp (entrance.png) ──────
+
+def icon(kind, x, z, y, m, coll, size=0.22):
+    """Small white line-style pictograms for the directory board, built from flat pieces."""
+    mat = m['sign_white']
+    r = size / 2
+    if kind == 'plants':
+        leaf('Icon', size * 0.7, size * 0.42, (x - 0.02 * size, y, z - r), math.radians(-35), mat, coll)
+        leaf('Icon', size * 0.8, size * 0.46, (x + 0.02 * size, y, z - r), math.radians(32), mat, coll)
+    elif kind == 'pots':
+        me = bpy.data.meshes.new('Icon')
+        me.from_pydata([(x - r * 0.7, y, z - r), (x + r * 0.7, y, z - r), (x + r, y, z + r * 0.45), (x - r, y, z + r * 0.45)], [], [(0, 1, 2, 3)])
+        o = bpy.data.objects.new('Icon', me)
+        o.data.materials.append(mat)
+        coll.objects.link(o)
+        box('Icon', (size * 1.1, 0.02, size * 0.16), (x, y, z + r * 0.6), mat, coll)
+    elif kind == 'seeds':
+        for dx, dz, a in ((-0.3, -0.25, 20), (0.3, -0.3, -25), (0.0, 0.2, 5)):
+            leaf('Icon', size * 0.45, size * 0.3, (x + dx * size, y, z + dz * size), math.radians(a), mat, coll)
+    elif kind == 'care':  # a water drop: a pointed leaf, tip up
+        leaf('Icon', size * 0.95, size * 0.62, (x, y, z - r * 0.95), 0.0, mat, coll)
+    elif kind == 'gift':
+        box('Icon', (size * 0.95, 0.02, size * 0.75), (x, y, z - r * 0.2), mat, coll)
+        box('Icon', (size * 1.05, 0.03, size * 0.18), (x, y - 0.012, z + r * 0.25), m['charcoal'], coll)
+        box('Icon', (size * 0.14, 0.03, size * 0.8), (x, y - 0.012, z - r * 0.2), m['charcoal'], coll)
+        leaf('Icon', size * 0.3, size * 0.2, (x - 0.02, y, z + r * 0.35), math.radians(-60), mat, coll)
+        leaf('Icon', size * 0.3, size * 0.2, (x + 0.02, y, z + r * 0.35), math.radians(60), mat, coll)
+    elif kind == 'corporate':  # briefcase
+        box('Icon', (size, 0.02, size * 0.68), (x, y, z - r * 0.2), mat, coll)
+        box('Icon', (size * 0.42, 0.02, size * 0.08), (x, y, z + r * 0.42), mat, coll)
+        for dx in (-0.17, 0.17):
+            box('Icon', (size * 0.08, 0.02, size * 0.2), (x + dx * size, y, z + r * 0.3), mat, coll)
+
+
+def bed_bloom(loc, colour, height, coll, m, rnd):
+    """A hydrangea planted straight in the bed (no pot): leafy bush with mop-head flowers on top."""
+    top = Vector(loc)
+    for k in range(6):
+        a = k * math.tau / 6 + rnd.uniform(-0.3, 0.3)
+        d = 0.05 if k % 2 else 0.12
+        place('periwinkle_plant', top + Vector((math.cos(a) * d, math.sin(a) * d, 0)), coll,
+              height=height * rnd.uniform(0.66, 0.84), rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+    place('calathea_orbifolia_01', top, coll, height=height * 0.62, rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+    for k in range(rnd.randint(3, 5)):
+        a = rnd.uniform(0, math.tau)
+        d = rnd.uniform(0.04, 0.14)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rnd.uniform(0.09, 0.13),
+                                              location=top + Vector((math.cos(a) * d, math.sin(a) * d, height * rnd.uniform(0.68, 0.86))))
+        head = bpy.context.object
+        head.scale = (1, 1, 0.85)
+        head.data.materials.append(m['head_core'])
+        mod = head.modifiers.new('Florets', 'NODES')
+        mod.node_group = kit.FLORET_GROUPS[colour]
+        link(head, coll)
+
+
+def boulder(name, loc, size, mat, coll, seed=3):
+    rng = np.random.default_rng(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0, location=(0, 0, 0))
+    o = bpy.context.object
+    o.name = name
+    for v in o.data.vertices:
+        n = v.co.normalized()
+        bump = (1 + 0.16 * math.sin(3.1 * n.x + 1.7) * math.cos(2.3 * n.y) + 0.1 * math.sin(5.3 * n.z + 0.4 * n.x)
+                + rng.uniform(-0.05, 0.05))
+        flat = max(n.z, -0.2) if n.z < 0 else n.z * (0.85 + 0.15 * abs(n.x))   # flatter top, sits on the ground
+        v.co = Vector((n.x * size[0], n.y * size[1], flat * size[2])) * bump
+    o.location = loc
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(mat)
+    return link(o, coll)
+
+
+def right_wing(m):
+    c = collection('RightWing')
+    stone = bpy.data.materials.get('StackedStone')
+    front = -HL
+    rnd = random.Random(47)
+    # Directory board: dark walnut, the store's areas with icons, beside the pavilion's corner post
+    dx0, dx1 = HW + 0.45, HW + 2.75
+    dz0, dz1 = -DROP, 3.85
+    dy = front - 0.42
+    planks = 12
+    for i in range(planks):
+        z = dz0 + (i + 0.5) * (dz1 - dz0) / planks
+        box('DirectoryBoard', (dx1 - dx0, 0.16, (dz1 - dz0) / planks - 0.012), ((dx0 + dx1) / 2, dy, z), m['walnut'], c)
+    box('DirectoryBack', (dx1 - dx0 - 0.08, 0.06, dz1 - dz0 - 0.05), ((dx0 + dx1) / 2, dy + 0.08, (dz0 + dz1) / 2), m['charcoal'], c)
+    beam('DirectoryFrame', (dx0 - 0.04, dy, dz1 + 0.04), (dx1 + 0.04, dy, dz1 + 0.04), 0.1, m['charcoal'], c)
+    face = dy - 0.09
+    entries = [('plants', 'Plants'), ('pots', 'Pots & Planters'), ('seeds', 'Seeds'), ('care', 'Plant Care'),
+               ('gift', 'Gifting'), ('corporate', 'Corporate Gifts')]
+    for k, (kind, label) in enumerate(entries):
+        z = 3.3 - k * 0.5
+        icon(kind, dx0 + 0.32, z, face, m, c)
+        text('DirectoryLabel', label, 'Arial Rounded Bold.ttf', 0.2, (dx0 + 0.58, face - 0.01, z), (math.radians(90), 0, 0),
+             m['sign_white'], c, extrude=0.008, align='LEFT')
+    # Low stone flower bed from the steps to the wing's corner
+    bx0, bx1 = STEP_HALF + 0.2, HW + WING_W + 0.4
+    by0, by1 = front - 1.85, front - 0.55
+    bed = box('FlowerBed', (bx1 - bx0, by1 - by0, 0.45), ((bx0 + bx1) / 2, (by0 + by1) / 2, -DROP + 0.225), stone, c)
+    uv_world(bed, 2.0)
+    soil = -DROP + 0.46
+    box('FlowerSoil', (bx1 - bx0 - 0.24, by1 - by0 - 0.24, 0.02), ((bx0 + bx1) / 2, (by0 + by1) / 2, soil - 0.01), m['soil'], c)
+    box('FlowerBedCap', (bx1 - bx0 + 0.06, 0.2, 0.06), ((bx0 + bx1) / 2, by0 + 0.08, soil + 0.01), m['step_stone'], c)
+    for x in (bx0 + 0.08, bx1 - 0.08):
+        box('FlowerBedCap', (0.2, by1 - by0, 0.06), (x, (by0 + by1) / 2, soil + 0.01), m['step_stone'], c)
+    # Blooms in drifts of colour, greenery between, low grass along the front
+    drifts = ['pink', 'pink', 'magenta', 'white', 'purple', 'pink', 'magenta', 'white']
+    x = bx0 + 0.45
+    k = 0
+    while x < bx1 - 0.35:
+        colour = drifts[(k // 3) % len(drifts)]
+        for y in (by1 - 0.35, by0 + 0.62):
+            bed_bloom((x + rnd.uniform(-0.1, 0.1), y + rnd.uniform(-0.06, 0.06), soil), colour, rnd.uniform(0.55, 0.75), c, m, rnd)
+        place('grass_medium_02', (x, by0 + 0.25, soil), c, height=rnd.uniform(0.28, 0.4), rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+        x += rnd.uniform(0.5, 0.62)
+        k += 1
+    # A big pale boulder at the end of the bed, on the forecourt
+    boulder('Boulder', (HW + WING_W + 0.3, front - 2.55, -DROP + 0.12), (0.95, 0.7, 0.62), m['boulder'], c)
+    # One modern street lamp at the corner (replaces the two old ones)
+    lx, ly = 14.8, STREET_Y - 1.2   # inside the view from across the road, in front of the flower bed
+    beam('LampPost', (lx, ly, -DROP), (lx, ly, 5.6), 0.14, m['charcoal'], c)
+    beam('LampArm', (lx, ly, 5.6), (lx - 1.3, ly, 5.6), 0.1, m['charcoal'], c)
+    box('LampHousing', (0.95, 0.3, 0.1), (lx - 1.45, ly, 5.6), m['charcoal'], c)
+    box('LampHead', (0.85, 0.24, 0.02), (lx - 1.45, ly, 5.54), m['lamp'], c)
+    return c
+
+
+# ── Framing trees and golden-hour light (entrance.png) ───────────────────────────────────────
+FRAME_TREES = [(-13.5, STREET_Y - 4.6, 11.5), (15.8, STREET_Y - 4.4, 10.5)]   # x, y, height: either side of the view
+
+
+def frame_trees(m):
+    """Two big trees on the pavement framing the shop front from across the road. Real 3D on the website
+    (unlike the far-off trees, which are painted into the sky), each in a planting pit in the paving."""
+    c = collection('FrameTrees')
+    for k, (x, y, h) in enumerate(FRAME_TREES):
+        box('TreePit', (1.5, 1.5, 0.03), (x, y, -DROP + 0.025), m['soil'], c)
+        for dx, dy, w, d in ((0, 0.78, 1.62, 0.06), (0, -0.78, 1.62, 0.06), (0.78, 0, 0.06, 1.62), (-0.78, 0, 0.06, 1.62)):
+            box('TreePitEdge', (w, d, 0.05), (x + dx, y + dy, -DROP + 0.03), m['charcoal'], c)
+        place('island_tree_02', (x, y, -DROP + 0.02), c, height=h, rot=1.2 + k * 2.4, variant=k)
+
+
+def golden_hour():
+    """Low warm sun from the front-left: it rakes across the shop front and throws tree shadows over the road."""
+    sun = bpy.data.objects['Sun']
+    elev, turn = math.radians(19), math.radians(-58)
+    sun.rotation_euler = (math.pi / 2 - elev, 0, turn)
+    sun.data.color = (1.0, 0.62, 0.32)
+    sun.data.energy = 4.4
+    sky = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'TEX_SKY')
+    try:
+        sky.sun_elevation = elev
+        sky.sun_rotation = turn + math.pi
+    except Exception:
+        pass
+
+
+def street(m):
+    """Forecourt paving up to the building, kerb, road with markings, far pavement, street lamps.
+    All DROP below the shop floor: three steps lead up to the doors."""
+    c = collection('Street')
+    y0 = STREET_Y
+    pv0, pv1 = y0 - 6.0, -HL - 0.3          # paving from the kerb right up to the building's plinth
+    box('Pavement', (120, pv1 - pv0, 0.12), (0, (pv0 + pv1) / 2, -0.04 - DROP), m['paving'], c)
+    for k in range(-30, 31):  # paving joints
+        box('Joint', (0.02, pv1 - pv0, 0.005), (k * 1.2, (pv0 + pv1) / 2, 0.025 - DROP), m['kerb'], c)
+    box('Kerb', (120, 0.3, 0.2), (0, y0 - 6.0, -DROP), m['kerb'], c)
+    box('Road', (120, 9.0, 0.1), (0, y0 - 10.6, -0.09 - DROP), m['asphalt'], c)
+    for k in range(-20, 21):
+        box('Dash', (2.4, 0.14, 0.01), (k * 5.0, y0 - 10.6, -0.035 - DROP), m['marking'], c)
+    for side in (-1, 1):
+        box('EdgeLine', (120, 0.12, 0.01), (0, y0 - 10.6 + side * 4.1, -0.035 - DROP), m['marking'], c)
+    box('FarPavement', (120, 4.0, 0.12), (0, y0 - 17.1, -0.04 - DROP), m['paving'], c)
+    # (street lamp: right_wing())
+    return c
+
+
+# ── Tables and their samples ───────────────────────────────────────────────────────────────
+
+def table(cx, cy, m, coll, low=False):
+    """Two-tier oak display table on black steel legs (or a low platform for big things)."""
+    if low:
+        box('Platform', (TABLE_W, TABLE_D + 0.4, 0.18), (cx, cy, 0.09), m['oak'], coll)
+        return 0.18
+    box('TableTop', (TABLE_W, TABLE_D, 0.05), (cx, cy, TABLE_H), m['oak'], coll)
+    box('TableShelf', (TABLE_W - 0.1, TABLE_D - 0.1, 0.03), (cx, cy, 0.22), m['oak'], coll)
+    box('TableRiser', (TABLE_W - 0.2, TABLE_D * 0.42, 0.24), (cx, cy + TABLE_D * 0.26, TABLE_H + 0.145), m['oak'], coll)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            beam('TableLeg', (cx + sx * (TABLE_W / 2 - 0.06), cy + sy * (TABLE_D / 2 - 0.06), 0),
+                 (cx + sx * (TABLE_W / 2 - 0.06), cy + sy * (TABLE_D / 2 - 0.06), TABLE_H - 0.02), 0.045, m['steel'], coll)
+    return TABLE_H + 0.025
+
+
+def label_sign(cx, cy, title, m, coll, row=0):
+    """A small oak sign on two posts at the back of the table, facing the entrance. Signs further back
+    stand taller, so from the aisle each one shows above the one in front."""
+    y = cy + TABLE_D / 2 + 0.05
+    z = 1.78 + row * 0.26
+    for sx in (-0.75, 0.75):
+        beam('SignPost', (cx + sx, y, 0), (cx + sx, y, z + 0.19), 0.04, m['steel'], coll)
+    box('SignBoard', (1.85, 0.05, 0.4), (cx, y, z), m['oak_dark'], coll)
+    size = 0.19 if len(title) < 18 else 0.16 if len(title) < 24 else 0.13
+    text('Label', title, 'Trebuchet MS Bold.ttf', size, (cx, y - 0.03, z), (math.radians(90), 0, 0), m['cream'], coll, extrude=0.004)
+
+
+def grid(cx, cy, top, cols, rows, w=TABLE_W - 0.4, d=TABLE_D - 0.35, front=True):
+    """Spots across the table top in rows (front rows only when riser behind)."""
+    pts = []
+    for r in range(rows):
+        for k in range(cols):
+            x = cx - w / 2 + (k + 0.5) * w / cols + random.uniform(-0.03, 0.03)
+            y = cy - d / 2 + (r + 0.5) * (d * (0.55 if front else 1)) / rows
+            pts.append(Vector((x, y, top)))
+    return pts
+
+
+def riser(cx, cy, top, cols):
+    """Spots along the raised back step."""
+    return [Vector((cx - (TABLE_W - 0.5) / 2 + (k + 0.5) * (TABLE_W - 0.5) / cols, cy + TABLE_D * 0.26, top + 0.265)) for k in range(cols)]
+
+
+def stock_shelf(slug, cx, cy, m, c):
+    """Extra stock on the lower shelf, the way a shop keeps it: what fits the table."""
+    z = 0.235
+    xs = [cx - TABLE_W / 2 + 0.35 + k * ((TABLE_W - 0.7) / 3) for k in range(4)]
+    parent = next((t['parent'] for t in CATS if t['slug'] == slug), None)
+    for x in xs:
+        if parent == 'plants' or slug == 'shop-by-location':
+            potted((x, cy, z), c, random.choice(['potted_plant_04', 'calathea_orbifolia_01', 'fern_02']), 0.3, pot_r=0.11,
+                   pot=random.choice(['white', 'grey', 'terracotta']), mats=m)
+        elif parent == 'pots':
+            style = random.choice(['white', 'grey', 'cream', 'plastic_green', 'plastic_black', 'print_mint', 'metal_black'])
+            for k in range(3):  # same-size stack, the outer (bottom) pot printed and facing the aisle
+                pot_instance(style + '_brand' if k == 0 else style, (x, cy, z + k * 0.05), 0.15, c,
+                             rot=((x * 7.31) % 0.7) - 0.35 if k == 0 else None, tall=1.375)
+        elif slug == 'potting-mix-fertilizers':
+            place(random.choice(['sack_mix', 'sack_fert', 'sack_cocopeat']), (x, cy, z), c, height=0.42, rot=random.uniform(-0.2, 0.2))
+        elif parent == 'seeds':
+            place('carton', (x, cy, z), c, rot=random.uniform(-0.1, 0.1))
+        elif slug in ('watering-tools',):
+            place('watering_can_metal_01', (x, cy, z), c, width=0.4)
+        else:
+            place('carton', (x, cy, z), c, rot=random.uniform(-0.1, 0.1))
+
+
+def fill_table(slug, cx, cy, m, c):
+    """Sample items that look right for the category."""
+    low = slug in ('xl-plants', 'plant-stands', 'gazebos', 'barbeque-grills', 'fruit-plants')
+    top = table(cx, cy, m, c, low=low)
+    if not low:
+        stock_shelf(slug, cx, cy, m, c)
+    R = random.uniform
+
+    def plants_on(kinds, pots, hmin, hmax, pr=0.13, cols=5):
+        for p in grid(cx, cy, top, cols, 2):
+            potted(p, c, random.choice(kinds), R(hmin, hmax), pot_r=pr, pot=random.choice(pots), mats=m)
+        for p in riser(cx, cy, top, cols - 1):
+            potted(p, c, random.choice(kinds), R(hmin, hmax) * 1.1, pot_r=pr, pot=random.choice(pots), mats=m)
+
+    def packets(kind):
+        # A three-step wooden stand across the back, each step lined with packets leaning back
+        for step in range(3):
+            sy = cy + TABLE_D * 0.05 + step * 0.17
+            sz = top + step * 0.13
+            box('PacketStep', (TABLE_W - 0.25, 0.17, 0.13 + step * 0.13), (cx, sy, top + (0.13 + step * 0.13) / 2), m['oak'], c)
+            for k in range(11):
+                e = place(f'packet_{kind}', (cx - 1.13 + k * 0.226, sy - 0.03, sz + 0.13), c, height=0.2, rot=math.radians(random.uniform(-3, 3)))
+                e.rotation_euler.x = math.radians(-12)
+        # Kraft trays of packets standing upright at the front
+        for k in range(4):
+            tx = cx - 0.9 + k * 0.6
+            place('tray', (tx, cy - 0.38, top), c, rot=0)
+            for j in range(5):
+                e = place(f'packet_{kind}', (tx - 0.12 + j * 0.06, cy - 0.38, top + 0.012), c, height=0.17, rot=0)
+                e.rotation_euler.x = math.radians(-18)
+
+    if slug == 'indoor-plants':
+        plants_on(['potted_plant_02', 'calathea_orbifolia_01', 'anthurium_botany_01', 'potted_plant_04'], ['white', 'cream', 'grey'], 0.38, 0.55)
+    elif slug == 'low-light-plants':
+        plants_on(['fern_02', 'calathea_orbifolia_01', 'potted_plant_04'], ['grey', 'white'], 0.35, 0.5)
+    elif slug == 'xl-plants':
+        for k, x in enumerate((-0.85, 0, 0.85)):
+            place('potted_plant_01', (cx + x, cy, top), c, height=R(1.4, 1.8))
+    elif slug == 'plant-bundles':
+        for k in range(3):
+            bx = cx - 0.8 + k * 0.8
+            place('wooden_crate_01', (bx, cy - 0.15, top), c, width=0.7, rot=0)
+            for dx in (-0.18, 0, 0.18):
+                potted((bx + dx, cy - 0.15, top + 0.3), c, random.choice(['potted_plant_04', 'calathea_orbifolia_01']), 0.32, pot_r=0.08, pot='white', mats=m)
+    elif slug == 'cacti-succulents':
+        for p in grid(cx, cy, top, 7, 2) + riser(cx, cy, top, 6):
+            potted(p, c, random.choice(['cheiridopsis_succulent', 'crystalline_iceplant', 'othonna_cerarioides']), R(0.12, 0.25), pot_r=0.08, pot='terracotta', mats=m)
+    elif slug == 'hanging-plants':
+        beam('HangBar', (cx - 1.2, cy, 2.3), (cx + 1.2, cy, 2.3), 0.05, m['oak_dark'], c)
+        for sx in (-1.2, 1.2):
+            beam('HangPost', (cx + sx, cy, top), (cx + sx, cy, 2.3), 0.05, m['oak_dark'], c)
+        for k in range(4):
+            x = cx - 0.9 + k * 0.6
+            beam('Rope', (x, cy, 1.6), (x, cy, 2.3), 0.008, m['steel'], c)
+            potted((x, cy, 1.45), c, random.choice(['periwinkle_plant', 'fern_02']), 0.6, pot_r=0.13, pot='white', mats=m)
+        plants_on(['periwinkle_plant', 'fern_02'], ['white'], 0.35, 0.45, cols=4)
+    elif slug == 'fruit-plants':
+        for x in (-0.8, 0.0, 0.8):
+            potted((cx + x, cy, top), c, 'potted_plant_01', R(1.0, 1.3), pot_r=0.28, pot='terracotta', mats=m)
+            for k in range(7):
+                a = R(0, math.tau)
+                place('fruit', (cx + x + math.cos(a) * R(0.12, 0.25), cy + math.sin(a) * R(0.12, 0.25), top + R(0.75, 1.1)), c)
+    elif slug == 'shop-by-location':
+        plants_on(['potted_plant_02', 'fern_02', 'potted_plant_04', 'calathea_orbifolia_01'], ['white', 'cream'], 0.4, 0.6, cols=4)
+    elif slug in ('flower-seeds', 'vegetable-seeds', 'herb-seeds', 'fruit-seeds', 'tree-grass-seeds'):
+        packets({'flower-seeds': 'flower', 'vegetable-seeds': 'vegetable', 'herb-seeds': 'herb', 'fruit-seeds': 'fruit', 'tree-grass-seeds': 'tree'}[slug])
+        if slug == 'tree-grass-seeds':
+            potted((cx + 1.05, cy - 0.3, top), c, 'pine_sapling_small', 0.5, pot_r=0.1, pot='terracotta', mats=m)
+            potted((cx - 1.05, cy - 0.3, top), c, 'grass_medium_02', 0.3, pot_r=0.1, pot='terracotta', mats=m)
+    elif slug == 'tiger-lily-bulbs':
+        for k in range(3):
+            bx = cx - 0.8 + k * 0.8
+            place('wooden_crate_01', (bx, cy - 0.1, top), c, width=0.7, rot=0)
+            for j in range(14):
+                place('bulb', (bx + R(-0.25, 0.25), cy - 0.1 + R(-0.12, 0.12), top + 0.3), c, height=R(0.06, 0.08))
+    elif slug == 'plastic-pots':
+        for p in grid(cx, cy, top, 5, 2) + riser(cx, cy, top, 4):
+            s = random.choice(['plastic_green', 'plastic_black', 'plastic_terra'])
+            size = None
+            for k in range(random.randint(1, 3)):  # small stacks of same-size pots; the outer (bottom) one shows the print, facing the aisle
+                r = R(0.11, 0.14)
+                size = size or r
+                pot_instance(s + '_brand' if k == 0 else s, p + Vector((0, 0, k * 0.05)), size, c,
+                             rot=R(-0.3, 0.3) if k == 0 else None, tall=1.375)
+    elif slug == 'ceramic-pots':
+        for p in grid(cx, cy, top, 5, 2) + riser(cx, cy, top, 4):
+            pot_instance(random.choice(['white', 'cream', 'grey']) + '_brand', p, R(0.11, 0.17), c, rot=R(-0.3, 0.3))
+    elif slug == 'metal-planters':
+        for p in grid(cx, cy, top, 4, 2) + riser(cx, cy, top, 3):
+            potted(p, c, 'calathea_orbifolia_01', 0.35, pot_r=R(0.12, 0.16), pot=random.choice(['metal_brass', 'metal_black']) + '_brand',
+                   mats=m, rot=R(-0.3, 0.3))
+    elif slug == '3d-printed-pots':
+        for p in grid(cx, cy, top, 5, 2) + riser(cx, cy, top, 4):
+            potted(p, c, random.choice(['potted_plant_04', 'cheiridopsis_succulent']), 0.22, pot_r=R(0.09, 0.13),
+                   pot=random.choice(['print_mint', 'print_peach', 'print_lilac']) + '_brand', mats=m, rot=R(-0.3, 0.3))
+    elif slug == 'wooden-planters':
+        for k, x in enumerate((-0.65, 0.65)):
+            e = place(random.choice(['planter_box_01', 'planter_box_02']), (cx + x, cy - 0.1, top), c, width=1.15, rot=0)
+            lo, hi = instance_bounds(e)  # the mark burned into the front boards (found by a ray, the corner posts stick out further)
+            mx, mz = (lo.x + hi.x) / 2, lo.z + (hi.z - lo.z) * 0.45
+            hit, at = front_face(Vector((mx, lo.y - 0.5, mz)))
+            flat_mark('BurnedLogo', (mx, (at.y if hit else lo.y) - 0.002, mz), 0.38, m['burn'], c)
+            for j in range(3):
+                place('fern_02', (cx + x - 0.35 + j * 0.35, cy - 0.1, top + e['top'] * 0.85), c, height=0.35)
+    elif slug == 'hydroponic-planters':
+        for x in (-0.65, 0.65):
+            place('hydro_unit', (cx + x, cy - 0.1, top), c, rot=0)
+            for j in range(4):
+                place('calathea_orbifolia_01', (cx + x - 0.21 + j * 0.14, cy - 0.1, top + 0.18), c, height=0.22)
+    elif slug == 'hanging-planters':
+        beam('HangBar', (cx - 1.2, cy, 2.3), (cx + 1.2, cy, 2.3), 0.05, m['oak_dark'], c)
+        for sx in (-1.2, 1.2):
+            beam('HangPost', (cx + sx, cy, top), (cx + sx, cy, 2.3), 0.05, m['oak_dark'], c)
+        for k in range(4):
+            x = cx - 0.9 + k * 0.6
+            beam('Rope', (x, cy, 1.55), (x, cy, 2.3), 0.008, m['steel'], c)
+            soil = pot_instance(random.choice(['white', 'print_mint', 'metal_brass']) + '_brand', (x, cy, 1.45), 0.13, c, rot=((x * 7.31) % 0.7) - 0.35)
+            # A full, low fern in each, spilling over the rim (variant and turn fixed: no random draws, layout unchanged)
+            place('fern_02', (x, cy, 1.45 + soil - 0.03), c, height=0.3, rot=k * 1.3, variant=k)
+    elif slug == 'seedling-trays':
+        for p in grid(cx, cy, top, 3, 2) + riser(cx, cy, top, 3):
+            place('seedling_tray', p, c, rot=0)
+    elif slug == 'basket-planters':
+        for p in grid(cx, cy, top, 4, 2) + riser(cx, cy, top, 3):
+            e = place(random.choice(['wicker_basket_01', 'wicker_basket_02']), p, c, width=R(0.3, 0.38))
+            basket_tag(e, m, c)
+            place(random.choice(['fern_02', 'calathea_orbifolia_01']), p + Vector((0, 0, e['top'] * 0.7)), c, height=0.35)
+    elif slug == 'plant-stands':
+        for x in (-0.8, 0.0, 0.8):
+            e = place('plant_stand', (cx + x, cy, top), c, height=R(0.55, 0.75))
+            potted((cx + x, cy, top + e['top']), c, random.choice(['potted_plant_02', 'calathea_orbifolia_01']), 0.5, pot_r=0.14, pot='white', mats=m)
+    elif slug == 'potting-mix-fertilizers':
+        for k in range(5):
+            place(random.choice(['sack_mix', 'sack_fert', 'sack_cocopeat', 'sack_bark']), (cx - 1.0 + k * 0.5, cy - 0.2, top), c, rot=R(-0.15, 0.15))
+        for k in range(4):
+            place(random.choice(['sack_mix', 'sack_fert']), (cx - 0.75 + k * 0.5, cy + 0.3, 0.24), c, rot=R(-0.2, 0.2), height=0.45)
+    elif slug == 'garden-tools':
+        box('Pegboard', (TABLE_W - 0.2, 0.04, 0.9), (cx, cy + TABLE_D / 2 - 0.05, top + 0.55), m['oak'], c)
+        for row in range(2):
+            for k in range(10):
+                e = place(['tool_trowel', 'tool_fork', 'tool_pruner'][(k + row) % 3], (cx - 1.08 + k * 0.24, cy + TABLE_D / 2 - 0.1, top + 0.35 + row * 0.38), c, width=random.uniform(0.28, 0.34), rot=0)
+                e.rotation_euler = (math.radians(90), 0, 0)
+        for p in grid(cx, cy, top, 8, 2):
+            place(random.choice(['tool_trowel', 'tool_fork', 'tool_pruner']), p, c, width=random.uniform(0.28, 0.34), rot=random.uniform(-0.4, 0.4))
+    elif slug == 'watering-tools':
+        for p in grid(cx, cy, top, 4, 1):
+            place('watering_can_metal_01', p, c, width=R(0.4, 0.46))
+        place('hose_reel', (cx + 0.8, cy + 0.3, top + 0.24), c, rot=0)
+        for p in riser(cx, cy, top, 3)[:2]:
+            place('spray_bottle', p, c)
+    elif slug in ('garden-decor', 'pebbles'):
+        for p in grid(cx, cy, top, 4, 2):
+            place('pebble_bowl', p, c, width=random.uniform(0.4, 0.48))
+        for p in riser(cx, cy, top, 4):
+            potted(p, c, random.choice(['cheiridopsis_succulent', 'crystalline_iceplant']), 0.18, pot_r=0.11, pot='grey', mats=m)
+    elif slug == 'gazebos':
+        place('gazebo', (cx, cy, top), c, rot=0, height=2.35)
+    elif slug == 'barbeque-grills':
+        for x in (-0.7, 0.7):
+            place('bbq', (cx + x, cy, top), c)
+    elif slug == 'pest-control':
+        for p in grid(cx, cy, top, 9, 2) + riser(cx, cy, top, 8):
+            place(random.choice(['spray_bottle', 'spray_bottle', 'bottle']), p, c, height=random.uniform(0.24, 0.3))
+    elif slug == 'ecotrivia-tools':
+        box('Pegboard', (TABLE_W - 0.2, 0.04, 0.9), (cx, cy + TABLE_D / 2 - 0.05, top + 0.55), m['oak'], c)
+        for k in range(10):
+            e = place(['tool_trowel', 'tool_fork', 'tool_pruner'][k % 3], (cx - 1.08 + k * 0.24, cy + TABLE_D / 2 - 0.1, top + 0.55), c, width=random.uniform(0.28, 0.34), rot=0)
+            e.rotation_euler = (math.radians(90), 0, 0)
+        for x in (-0.75, 0.0, 0.75):
+            place('toolbox', (cx + x, cy - 0.25, top), c, rot=0)
+    elif slug == 'corporate-gifts':
+        for p in grid(cx, cy, top, 5, 2):
+            e = place(random.choice(['gift_box', 'gift_bag']), p, c)
+            e.rotation_euler.z = ((p.x * 7.31) % 0.7) - 0.35  # printed front towards the aisle
+        for p in riser(cx, cy, top, 4):
+            potted(p, c, 'cheiridopsis_succulent', 0.2, pot_r=0.09, pot='white', mats=m)
+    else:
+        plants_on(['potted_plant_04', 'calathea_orbifolia_01'], ['white'], 0.3, 0.45)
+
+
+def area_sign(area, m):
+    """A big hanging sign over each area, readable from the entrance."""
+    c = collection(f'AreaSign_{area["slug"]}')
+    cx = sum(area['x']) / 2
+    cy = area['y'][0] + 0.6
+    box('AreaBoard', (4.2, 0.1, 0.9), (cx, cy, 4.1), m['oak_dark'], c)
+    for sx in (-1.8, 1.8):
+        beam('AreaCable', (cx + sx, cy, 4.55), (cx + sx, cy, EAVE + (RIDGE - EAVE) * (1 - abs(cx + sx) / HW)), 0.012, m['steel'], c)
+    text('AreaTitle', area['title'], 'Trebuchet MS Bold.ttf', 0.46, (cx, cy - 0.06, 4.1), (math.radians(90), 0, 0), m['cream'], c, extrude=0.006)
+
+
+def layout_tables(m):
+    """One table per subcategory, two columns per area, front to back; returns the list for the website."""
+    tables = []
+    for area in AREAS:
+        c = collection(f'Area_{area["slug"]}')
+        area_sign(area, m)
+        subs = []
+        for s in CHILDREN.get(area['slug'], []):
+            # Sub-groups with their own children (Shop by Location, Garden Decor) are one table each,
+            # except garden decor's big items (gazebo, BBQ), which get their own.
+            subs.append(s)
+            if s['slug'] == 'garden-decor':
+                subs += [k for k in CHILDREN.get('garden-decor', []) if k['slug'] in ('gazebos', 'barbeque-grills')]
+        rows = math.ceil(len(subs) / 2)
+        (x0, x1), (y0, y1) = area['x'], area['y']
+        cols = (x0 + 1.9, x1 - 1.9)
+        step = (y1 - y0 - 1.4) / max(rows - 1, 1) if rows > 1 else 0
+        for i, s in enumerate(subs):
+            col, row = i // rows, i % rows
+            cx, cy = cols[col], y0 + 1.2 + row * step
+            fill_table(s['slug'], cx, cy, m, c)
+            label_sign(cx, cy, s['name'], m, c, row)
+            tables.append({'slug': s['slug'], 'name': s['name'], 'parent': area['slug'], 'parentName': area['title'],
+                           'count': s['count'], 'x': cx, 'y': cy})
+    return tables
+
+
+def plaza(m):
+    """Centre of the store: the round Gifting display, and a Corporate Gifts table beside it."""
+    c = collection('Plaza')
+    x, y = 0.0, PLAZA_Y
+    cylinder('Step', 2.55, 0.12, (x, y, 0), m['oak'], c)
+    cylinder('Tier1', 2.25, 0.5, (x, y, 0.12), m['oak'], c)
+    cylinder('Tier2', 1.4, 0.55, (x, y, 0.62), m['oak'], c)
+    cylinder('Core', 0.7, 0.5, (x, y, 1.17), m['oak'], c)
+    for r, z in ((2.27, 0.6), (1.42, 1.15)):
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.018, location=(x, y, z))
+        t = bpy.context.object
+        t.data.materials.append(m['led'])
+        link(t, c)
+    for ring_r, z, n in ((1.88, 0.62, 14), (1.08, 1.17, 8)):
+        for i in range(n):
+            a = i / n * math.tau
+            p = (x + math.cos(a) * ring_r, y + math.sin(a) * ring_r, z)
+            if i % 2:
+                hydrangea(p, c, m, height=0.6)
+            else:
+                e = place('gift_box', p, c, height=random.uniform(0.22, 0.32))
+                e.rotation_euler.z = a + math.pi / 2  # printed front facing out from the display
+    for i in range(3):
+        hydrangea((x + (i - 1) * 0.35, y, 1.67), c, m, height=0.7)
+    # Hanging sign over the display
+    box('GiftSign', (3.0, 0.1, 0.7), (x, y - 0.4, 4.0), m['oak_dark'], c)
+    text('GiftTitle', 'Gifting', 'Trebuchet MS Bold.ttf', 0.42, (x, y - 0.46, 4.0), (math.radians(90), 0, 0), m['cream'], c, extrude=0.006)
+    for sx in (-1.3, 1.3):
+        beam('GiftCable', (x + sx, y - 0.4, 4.35), (x + sx, y - 0.4, RIDGE - 0.3), 0.012, m['steel'], c)
+    # Corporate gifts table to the left of the display
+    cx, cy = -6.8, PLAZA_Y
+    fill_table('corporate-gifts', cx, cy, m, c)
+    label_sign(cx, cy, NAME.get('corporate-gifts', 'Corporate Gifts'), m, c)
+    return [{'slug': 'gifting', 'name': NAME.get('gifting', 'Gifting'), 'parent': None, 'parentName': None, 'count': 0, 'x': x, 'y': y, 'round': True},
+            {'slug': 'corporate-gifts', 'name': NAME.get('corporate-gifts', 'Corporate Gifts'), 'parent': None, 'parentName': None, 'count': 0, 'x': cx, 'y': cy}]
+
+
+def back_wall(m):
+    """Living green wall with the neon script at the end of the main aisle; fountain and chair to the right."""
+    c = collection('BackWall')
+    y = HL - 0.25
+    x0, x1, z0, z1 = -4.0, 4.0, 0.45, 4.2
+    box('WallBacking', (x1 - x0, 0.1, z1 - z0), ((x0 + x1) / 2, y + 0.05, (z0 + z1) / 2), m['moss'], c)
+    xx = x0 + 0.15
+    while xx < x1:
+        zz = z0 + 0.15
+        while zz < z1:
+            e = place(random.choice(['fern_02', 'calathea_orbifolia_01', 'periwinkle_plant', 'anthurium_botany_01']),
+                      (xx + random.uniform(-0.06, 0.06), y - 0.02, zz + random.uniform(-0.06, 0.06)), c, height=random.uniform(0.38, 0.55))
+            e.rotation_euler = (math.radians(90 + random.uniform(-15, 15)), 0, random.uniform(0, math.tau))
+            zz += 0.32
+        xx += 0.32
+    for i, word in enumerate(('Greener', 'Happier', 'You')):
+        text(f'Neon_{i}', word, 'Brush Script.ttf', 0.95, (-0.6 + i * 0.55, y - 0.34, 3.4 - i * 0.72), (math.radians(90), 0, 0), m['neon'], c, extrude=0.02)
+    # Fountain and chair, right of the green wall
+    stone, rock, water = stone_mat('Stone', (0.2, 0.19, 0.17)), stone_mat('Rock', (0.16, 0.15, 0.13)), water_mat()
+    fx, fy = 6.6, PLAZA_Y
+    cylinder('Basin', 1.05, 0.48, (fx, fy, 0), stone, c, verts=64)
+    cylinder('BasinWater', 0.93, 0.02, (fx, fy, 0.42), water, c, verts=64)
+    cylinder('Pedestal', 0.16, 0.95, (fx, fy, 0.4), stone, c, verts=32, r2=0.22)
+    cylinder('TopBowl', 0.42, 0.14, (fx, fy, 1.3), stone, c, verts=48, r2=0.24)
+    cylinder('TopWater', 0.37, 0.015, (fx, fy, 1.41), water, c, verts=48)
+    for k in range(10):
+        a = k / 10 * math.tau + 0.2
+        place(random.choice(['fern_02', 'calathea_orbifolia_01']), (fx + math.cos(a) * 1.4, fy + math.sin(a) * 1.4, 0), c, height=random.uniform(0.45, 0.7))
+    place('mid_century_lounge_chair', (fx + 2.2, fy - 1.0, 0), c, rot=math.radians(200), height=0.82)
+
+
+def lamps_and_greenery(m):
+    c = collection('Lamps')
+    for y in (-10.0, -3.0, PLAZA_Y, 10.0):
+        for x in (-7.4, 0, 7.4):
+            place('hanging_industrial_lamp', (x, y, 6.6), c, rot=0)
+            light = bpy.data.lights.new('LampLight', 'POINT')
+            light.energy, light.color, light.shadow_soft_size = 140, (1.0, 0.82, 0.6), 0.15
+            lo = bpy.data.objects.new('LampLight', light)
+            lo.location = (x, y, 5.15)
+            c.objects.link(lo)
+            beam('LampCord', (x, y, 6.6), (x, y, EAVE + (RIDGE - EAVE) * (1 - abs(x) / HW)), 0.01, m['steel'], c)
+    # Hanging baskets along the roof
+    for side in (-1, 1):
+        for t in (0.3, 0.6):
+            zr = EAVE + (RIDGE - EAVE) * t
+            xr = side * HW * (1 - t)
+            yy = -HL + 1.5
+            while yy < HL - 1.0:
+                bz = zr - random.uniform(0.8, 1.3)
+                beam('BasketCord', (xr, yy, bz + 0.25), (xr, yy, zr), 0.006, m['steel'], c)
+                pot_instance('terracotta_mark', (xr, yy, bz), 0.2, c, rot=((yy * 3.17) % 0.7) - 0.35)
+                place(random.choice(['fern_02', 'calathea_orbifolia_01', 'periwinkle_plant']), (xr, yy, bz + 0.15), c, height=random.uniform(0.75, 1.0))
+                yy += random.uniform(1.8, 2.6)
+    # Big floor plants inside the entrance and along the walls
+    for loc in ((-3.5, -16.4), (3.5, -16.4), (-12.0, -15.5), (12.0, -15.5), (-12.0, 17.0), (12.0, 17.0), (-12.0, 4.0), (12.0, 4.0)):
+        place('potted_plant_01', (*loc, 0), c, height=random.uniform(1.5, 1.9))
+
+
+def trees_outside():
+    """Trees round the building (render; on the web they are painted into the background)."""
+    c = collection('Outside')
+    for k in range(70):
+        a = random.uniform(0, math.tau)
+        d = random.uniform(20, 55)
+        x, y = math.cos(a) * d, math.sin(a) * d * 1.2
+        if abs(x) < HW + 4 and abs(y) < HL + 4:
+            continue
+        if -HL - 22 < y < -HL - 1 and abs(x) < 60:
+            continue  # keep the street clear
+        place(random.choice(['island_tree_02', 'tree_small_02']), (x, y, -0.1 - DROP), c, height=random.uniform(7, 12))
+    for k in range(50):
+        side = random.choice([-1, 1])
+        x, y = side * (HW + random.uniform(1.2, 4)), random.uniform(-HL + 1, HL)
+        place('shrub_02', (x, y, -0.1 - DROP), c, height=random.uniform(0.9, 1.8))
+
+
+def cameras():
+    shots = {
+        'street': ((0.0, -HL - 21.0, 1.7), (0, -HL, 4.6), 19),
+        'entrance': ((0.0, -HL + 1.0, 1.62), (0, 3, 2.2), 18),
+        'front_inside': ((0.0, -HL + 10.0, 1.7), (0, -HL, 5.0), 16),
+        'doorway': ((2.5, -HL - 9.0, 1.2), (0, -HL, 1.8), 24),
+        'left_wing': ((-9.0, -HL - 11.0, 1.3), (-16.0, -HL, 1.9), 26),
+        'right_wing': ((8.0, -HL - 11.0, 1.3), (16.0, -HL, 1.9), 26),
+        'plants': ((-1.0, -14.0, 1.62), (-8.0, -6.0, 1.2), 20),
+        'pots': ((1.0, -14.0, 1.62), (8.0, -6.0, 1.2), 20),
+        'seeds': ((-1.0, 5.0, 1.62), (-8.0, 11.0, 1.2), 20),
+        'care': ((1.0, 5.0, 1.62), (8.0, 11.0, 1.2), 20),
+    }
+    cams = {}
+    for name, (loc, target, lens) in shots.items():
+        cam = bpy.data.cameras.new(name)
+        cam.lens = lens
+        o = bpy.data.objects.new(f'Cam_{name}', cam)
+        o.location = loc
+        o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        bpy.context.scene.collection.objects.link(o)
+        cams[name] = o
+    return cams
+
+
+def main():
+    kit.reset()
+    m = make_mats()
+    kit.FLORETS = bpy.data.textures.new('Florets', 'VORONOI')
+    kit.load_library(['potted_plant_01', 'potted_plant_02', 'potted_plant_04', 'calathea_orbifolia_01', 'anthurium_botany_01', 'fern_02',
+                      'periwinkle_plant', 'hanging_industrial_lamp', 'watering_can_metal_01', 'wooden_crate_01', 'planter_pot_clay',
+                      'island_tree_02', 'tree_small_02', 'shrub_02', 'mid_century_lounge_chair', 'wicker_basket_01', 'wicker_basket_02',
+                      'cheiridopsis_succulent', 'crystalline_iceplant', 'othonna_cerarioides', 'planter_box_01', 'planter_box_02',
+                      'pine_sapling_small', 'grass_medium_02'])
+    kit.make_pots(m)
+    kit.make_florets()
+    make_props(m)
+    kit.world_and_sun()
+    golden_hour()
+    building(m)
+    shopfront(m)
+    facade(m)
+    left_wing(m)
+    right_wing(m)
+    frame_trees(m)
+    street(m)
+    tables = layout_tables(m)
+    tables += plaza(m)
+    back_wall(m)
+    lamps_and_greenery(m)
+    trees_outside()
+    cams = cameras()
+    os.makedirs(os.path.join(ROOT, 'export'), exist_ok=True)
+    layout = {'building': {'halfWidth': HW, 'halfLength': HL, 'door': DOOR_W, 'wingWidth': WING_W, 'wingDepth': WING_D}, 'tables': tables,
+              'table': {'w': TABLE_W, 'd': TABLE_D}, 'plaza': [0, PLAZA_Y], 'street': STREET_Y,
+              'trees': [[x, y] for x, y, _ in FRAME_TREES],
+              'steps': {'landing': LANDING, 'run': STEP_RUN, 'count': STEPS, 'drop': DROP, 'half': STEP_HALF}}
+    json.dump(layout, open(os.path.join(ROOT, 'export', 'store_layout.json'), 'w'), indent=1)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'export', 'store.blend'))
+    print('STORE tables', len(tables))
+    os.makedirs(os.path.join(ROOT, 'renders'), exist_ok=True)
+    for name, cam in cams.items():
+        if SHOT not in ('all', name):
+            continue
+        bpy.context.scene.camera = cam
+        bpy.context.scene.render.filepath = os.path.join(ROOT, 'renders', f'store_{name}{"_quick" if QUICK else ""}.png')
+        bpy.ops.render.render(write_still=True)
+        print('RENDERED', bpy.context.scene.render.filepath)
+
+
+main()

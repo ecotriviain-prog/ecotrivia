@@ -6,6 +6,7 @@ import { PATHS } from '@/router/paths';
 import { BRAND_NAME, BrandLogo } from '../brand-logo';
 import { Button } from '../button';
 import { Container } from '../container';
+import { Icon } from '../icon';
 import { IconButton } from '../icon-button';
 import { MainMenu } from '../main-menu';
 import { MenuDrawer } from '../menu-drawer';
@@ -21,6 +22,7 @@ import {
   MobileSearch,
   SearchForm,
   Top,
+  VirtualStoreLink,
 } from './Header.style';
 
 /**
@@ -87,6 +89,11 @@ export function Header() {
             {searchField}
           </SearchForm>
 
+          <VirtualStoreLink to={PATHS.virtualStore} aria-label="Virtual store: walk through the shop in 3D" title="Walk through the shop in 3D">
+            <Icon name="box" size={18} />
+            <span>Virtual store</span>
+          </VirtualStoreLink>
+
           <DesktopActions>
             <NavPill>
               <IconButton
@@ -111,6 +118,7 @@ export function Header() {
           </DesktopActions>
 
           <CompactActions>
+            <IconButton icon="box" aria-label="Virtual store" onClick={() => navigate(PATHS.virtualStore)} />
             <IconButton icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
             <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
           </CompactActions>

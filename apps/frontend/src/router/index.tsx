@@ -51,6 +51,14 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    // The 3D virtual store: full screen with its own top bar, so outside the storefront layout.
+    // Three.js only downloads when someone opens it.
+    path: '/virtual-store',
+    lazy: page(() => import('@/app/virtual-store'), (m) => m.Hall3DPage),
+    errorElement: <RouteError />,
+    HydrateFallback: Blank,
+  },
+  {
     // Admin sign-in dialog (email → one-time code). Outside the guard so it can be reached signed-out.
     path: '/admin/login',
     lazy: page(() => import('@/app/admin/login'), (m) => m.AdminLoginPage),

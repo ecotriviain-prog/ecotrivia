@@ -3,6 +3,12 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The 3D store's model, sky light and decoder: cached for a day (re-checked after that).
+/store3d/*
+  Cache-Control: public, max-age=86400
+/draco/*
+  Cache-Control: public, max-age=2592000
+
 # The page itself always checks for a new version, so a deploy shows up straight away.
 /index.html
   Cache-Control: no-cache

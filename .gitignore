@@ -12,3 +12,11 @@ apps/backend/src/generated/
 
 # Ugaoo reference screenshots (their photos, local only)
 ugao/
+
+# Python caches (virtual-store-3d build scripts)
+__pycache__/
+*.pyc
+
+# Virtual store: the first hall's model and sky, no longer loaded by the site (rebuilt by the scripts if needed)
+apps/frontend/public/store3d/main_hall.*
+apps/frontend/public/store3d/sky.hdr

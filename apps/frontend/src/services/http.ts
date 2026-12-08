@@ -1,9 +1,13 @@
 import { getToken } from '@clerk/react';
-import type { ApiError } from '@ecotrivia/shared-utility';
+import { API_PREFIX, type ApiError } from '@ecotrivia/shared-utility';
 
 // Development: '/api' (Vite passes it to the local backend). Production: the backend's full address,
 // e.g. https://ecotrivia-api.onrender.com/api, set as VITE_API_URL when the site is built.
-const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+// Either form works: "https://api.example.com" or "https://api.example.com/api".
+const BASE_URL = (() => {
+  const url = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+  return url.endsWith(`/${API_PREFIX}`) ? url : `${url}/${API_PREFIX}`;
+})();
 
 /** The API's message(s); nested field paths like "shippingAddress." are dropped from validation messages. */
 const errorText = (err: ApiError | null) =>

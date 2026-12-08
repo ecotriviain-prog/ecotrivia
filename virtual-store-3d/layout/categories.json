@@ -1,0 +1,260 @@
+[
+ {
+  "slug": "balcony-plants",
+  "name": "Balcony",
+  "parent": "shop-by-location",
+  "count": 1
+ },
+ {
+  "slug": "ecotrivia-tools",
+  "name": "EcoTrivia Tools",
+  "parent": "plant-care",
+  "count": 0
+ },
+ {
+  "slug": "flower-seeds",
+  "name": "Flower Seeds",
+  "parent": "seeds",
+  "count": 43
+ },
+ {
+  "slug": "gazebos",
+  "name": "Gazebo",
+  "parent": "garden-decor",
+  "count": 0
+ },
+ {
+  "slug": "indoor-plants",
+  "name": "Indoor Plants",
+  "parent": "plants",
+  "count": 46
+ },
+ {
+  "slug": "plants",
+  "name": "Plants",
+  "parent": null,
+  "count": 171
+ },
+ {
+  "slug": "plastic-pots",
+  "name": "Plastic Pots",
+  "parent": "pots",
+  "count": 38
+ },
+ {
+  "slug": "ceramic-pots",
+  "name": "Ceramic Pots",
+  "parent": "pots",
+  "count": 74
+ },
+ {
+  "slug": "pebbles",
+  "name": "Pebbles",
+  "parent": "garden-decor",
+  "count": 7
+ },
+ {
+  "slug": "potting-mix-fertilizers",
+  "name": "Potting Mix & Fertilizers",
+  "parent": "plant-care",
+  "count": 52
+ },
+ {
+  "slug": "seeds",
+  "name": "Seeds",
+  "parent": null,
+  "count": 166
+ },
+ {
+  "slug": "vegetable-seeds",
+  "name": "Vegetable Seeds",
+  "parent": "seeds",
+  "count": 65
+ },
+ {
+  "slug": "workspace-plants",
+  "name": "Workspace",
+  "parent": "shop-by-location",
+  "count": 1
+ },
+ {
+  "slug": "xl-plants",
+  "name": "XL Plants",
+  "parent": "plants",
+  "count": 25
+ },
+ {
+  "slug": "barbeque-grills",
+  "name": "Barbeque Grills",
+  "parent": "garden-decor",
+  "count": 4
+ },
+ {
+  "slug": "plant-bundles",
+  "name": "Bundles",
+  "parent": "plants",
+  "count": 0
+ },
+ {
+  "slug": "garden-tools",
+  "name": "Garden Tools",
+  "parent": "plant-care",
+  "count": 56
+ },
+ {
+  "slug": "herb-seeds",
+  "name": "Herb Seeds",
+  "parent": "seeds",
+  "count": 14
+ },
+ {
+  "slug": "living-room-plants",
+  "name": "Living Room",
+  "parent": "shop-by-location",
+  "count": 2
+ },
+ {
+  "slug": "metal-planters",
+  "name": "Metal Planters",
+  "parent": "pots",
+  "count": 7
+ },
+ {
+  "slug": "pots",
+  "name": "Pots",
+  "parent": null,
+  "count": 174
+ },
+ {
+  "slug": "3d-printed-pots",
+  "name": "3D Printed Pots",
+  "parent": "pots",
+  "count": 7
+ },
+ {
+  "slug": "bedroom-plants",
+  "name": "Bedroom",
+  "parent": "shop-by-location",
+  "count": 0
+ },
+ {
+  "slug": "fruit-seeds",
+  "name": "Fruit Seeds",
+  "parent": "seeds",
+  "count": 3
+ },
+ {
+  "slug": "low-light-plants",
+  "name": "Low Light Plants",
+  "parent": "plants",
+  "count": 40
+ },
+ {
+  "slug": "plant-care",
+  "name": "Plant Care",
+  "parent": null,
+  "count": 209
+ },
+ {
+  "slug": "watering-tools",
+  "name": "Watering Tools and Accessories",
+  "parent": "plant-care",
+  "count": 56
+ },
+ {
+  "slug": "cacti-succulents",
+  "name": "Cacti and Succulents",
+  "parent": "plants",
+  "count": 17
+ },
+ {
+  "slug": "garden-decor",
+  "name": "Garden Decor & Accessories",
+  "parent": "plant-care",
+  "count": 17
+ },
+ {
+  "slug": "gifting",
+  "name": "Gifting",
+  "parent": null,
+  "count": 0
+ },
+ {
+  "slug": "tree-grass-seeds",
+  "name": "Tree & Grass Seeds",
+  "parent": "seeds",
+  "count": 20
+ },
+ {
+  "slug": "wooden-planters",
+  "name": "Wooden Planters",
+  "parent": "pots",
+  "count": 3
+ },
+ {
+  "slug": "corporate-gifts",
+  "name": "Corporate Gifts",
+  "parent": null,
+  "count": 6
+ },
+ {
+  "slug": "hanging-plants",
+  "name": "Hanging Plants",
+  "parent": "plants",
+  "count": 14
+ },
+ {
+  "slug": "hydroponic-planters",
+  "name": "Hydroponic Planter",
+  "parent": "pots",
+  "count": 2
+ },
+ {
+  "slug": "pest-control",
+  "name": "Pest Control",
+  "parent": "plant-care",
+  "count": 22
+ },
+ {
+  "slug": "tiger-lily-bulbs",
+  "name": "Tiger Lily Bulbs",
+  "parent": "seeds",
+  "count": 19
+ },
+ {
+  "slug": "fruit-plants",
+  "name": "Fruit Plants",
+  "parent": "plants",
+  "count": 12
+ },
+ {
+  "slug": "hanging-planters",
+  "name": "Hanging Planters",
+  "parent": "pots",
+  "count": 3
+ },
+ {
+  "slug": "seedling-trays",
+  "name": "Seedling Trays",
+  "parent": "pots",
+  "count": 3
+ },
+ {
+  "slug": "shop-by-location",
+  "name": "Shop by Location",
+  "parent": "plants",
+  "count": 4
+ },
+ {
+  "slug": "basket-planters",
+  "name": "Basket Planters",
+  "parent": "pots",
+  "count": 16
+ },
+ {
+  "slug": "plant-stands",
+  "name": "Plant Stands",
+  "parent": "pots",
+  "count": 21
+ }
+]

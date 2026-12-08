@@ -42,6 +42,9 @@ export class MediaController {
       'X-Content-Type-Options': 'nosniff',
       // Images are shown on the storefront origin, which differs from the API's in development.
       'Cross-Origin-Resource-Policy': 'cross-origin',
+      // Public images: any page may draw them, e.g. as textures in the 3D virtual store. One fixed value,
+      // so a cached copy works whichever page asked for it first.
+      'Access-Control-Allow-Origin': '*',
       ...(file.contentLength !== undefined && { 'Content-Length': String(file.contentLength) }),
       ...(file.etag && { ETag: file.etag }),
     });
