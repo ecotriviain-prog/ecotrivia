@@ -13,6 +13,20 @@ export default defineConfig({
       ),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change far less often than our code: separate files stay cached across deploys.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@clerk')) return 'clerk';
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'react';
+          if (/node_modules\/(styled-components|@emotion|stylis|shallowequal)\//.test(id)) return 'styled';
+          return 'vendor';
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     strictPort: true,

@@ -41,3 +41,4 @@ export * from './footer';
 export * from './newsletter-form';
 export * from './whatsapp-button';
 export * from './hero-carousel';
+export * from './nav-progress';

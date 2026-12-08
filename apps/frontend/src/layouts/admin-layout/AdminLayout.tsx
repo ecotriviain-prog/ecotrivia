@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { clearProductFeeds } from '@/app/shop/useProductFeed';
 import { invalidateQueries } from '@/hooks/useQuery';
-import { BrandLogo, Icon, Text } from '@/components';
+import { BrandLogo, Icon, NavProgress, Text } from '@/components';
 import { useAuth } from '@/context';
 import { PATHS } from '@/router/paths';
 import { ADMIN_NAV } from './adminNav';
@@ -35,6 +35,7 @@ export function AdminLayout() {
 
   return (
     <Shell>
+      <NavProgress />
       <Sidebar>
         <Brand to={PATHS.admin}>
           <BrandLogo variant="mark" height={40} />
