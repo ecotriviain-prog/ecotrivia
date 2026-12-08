@@ -2,13 +2,12 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { media, textStyle } from '@/theme';
 
+/** Sits straight under the hero (or the promise bar): one stacked block at the top of the page. */
 export const Band = styled.nav`
-  margin-top: ${({ theme }) => theme.space.lg};
   background: ${({ theme }) => theme.colors.primaryStrong};
   padding: ${({ theme }) => theme.space.lg} 0;
 
   ${media.sm} {
-    margin-top: ${({ theme }) => theme.space.md};
     padding: ${({ theme }) => theme.space.md} 0;
   }
 `;
