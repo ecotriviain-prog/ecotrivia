@@ -3,6 +3,8 @@ import { media } from '@/theme';
 
 export const Section = styled.section`
   position: relative;
+  /* Full width even inside a flex column, where auto margins would shrink it to its content. */
+  width: 100%;
   max-width: 1920px;
   margin: 0 auto;
   background: ${({ theme }) => theme.colors.surfaceContainer};
@@ -45,6 +47,7 @@ export const Slide = styled.div`
 /** Space held while the slides load, so the page doesn't jump. */
 export const Placeholder = styled.div`
   ${frame}
+  width: 100%;
   max-width: 1920px;
   margin: 0 auto;
   background: ${({ theme }) => theme.colors.surfaceContainer};

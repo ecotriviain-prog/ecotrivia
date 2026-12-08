@@ -26,7 +26,7 @@ export function HomePage() {
       )}
       <TrustStrip />
       <CategoryBand />
-      <HomeSections />
+      <HomeSections placeholder />
       <Newsletter />
     </Page>
   );

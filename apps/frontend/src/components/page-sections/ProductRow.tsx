@@ -1,7 +1,8 @@
 import type { HomeSection, Product } from '@ecotrivia/shared-utility';
 import { useCallback } from 'react';
-import { ProductCard, Rail } from '@/components';
+import { ProductCard, ProductCardSkeleton, Rail } from '@/components';
 import { useAsync } from '@/hooks/useAsync';
+import { useInView } from '@/hooks/useInView';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { SectionShell } from './shared/SectionShell';
@@ -26,12 +27,19 @@ function sourceOf(s: HomeSection): { load: () => Promise<Product[]>; more: strin
   }
 }
 
-/** PRODUCTS: a sliding row of product cards with "View all" under it. */
+/** Enough skeleton cards to fill the row on a wide screen. */
+const SKELETONS = 5;
+
+/**
+ * PRODUCTS: a sliding row of product cards with "View all" under it.
+ * The products load only as the row nears the screen; until then it holds its place with skeleton cards.
+ */
 export function ProductRow({ section }: { section: HomeSection }) {
   const { load, more } = sourceOf(section);
   // Refetch only when the section itself changes.
   const fetcher = useCallback(load, [section.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data, error } = useAsync(fetcher, []);
+  const [near, inView] = useInView<HTMLDivElement>();
+  const { data, error } = useAsync(async () => (inView ? fetcher() : undefined), [fetcher, inView]);
   // In-stock first (keeping each group's order), then trimmed to the row's size.
   const products = data && [...data.filter((p) => p.inStock), ...data.filter((p) => !p.inStock)].slice(0, section.config.limit ?? 8);
 
@@ -40,9 +48,13 @@ export function ProductRow({ section }: { section: HomeSection }) {
 
   return (
     <SectionShell tone={section.tone} title={section.title} subtitle={section.subtitle} more={{ to: more, label: 'View all' }}>
-      <Rail label={section.title ?? 'Products'}>
-        {(products ?? []).map((p) => <ProductCard key={p.id} product={p} />)}
-      </Rail>
+      <div ref={near} aria-busy={!products}>
+        <Rail label={section.title ?? 'Products'}>
+          {products
+            ? products.map((p) => <ProductCard key={p.id} product={p} />)
+            : Array.from({ length: Math.min(SKELETONS, section.config.limit ?? 8) }, (_, i) => <ProductCardSkeleton key={i} />)}
+        </Rail>
+      </div>
     </SectionShell>
   );
 }

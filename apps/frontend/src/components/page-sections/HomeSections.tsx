@@ -12,6 +12,7 @@ import { HelpBlock } from './HelpBlock';
 import { LogoStrip } from './LogoStrip';
 import { ProductRow } from './ProductRow';
 import { ReviewRail } from './ReviewRail';
+import { SectionSkeleton } from './SectionSkeleton';
 import { SplitBlock } from './SplitBlock';
 import { StepsBlock } from './StepsBlock';
 import { StoreFinder } from './StoreFinder';
@@ -36,12 +37,20 @@ const BY_KIND: Record<HomeSectionKind, ComponentType<{ section: HomeSection }>> 
  * The sections built in /admin/home-sections for one page, in their order: the home page, or a
  * product type's pages. Nothing shows until the admin adds some.
  */
-export function HomeSections({ page = 'HOME', onLoaded }: { page?: HomeSectionPage; onLoaded?: (count: number) => void }) {
-  const { data: sections } = useAsync(async () => {
+interface Props {
+  page?: HomeSectionPage;
+  onLoaded?: (count: number) => void;
+  /** Show a skeleton section while the list loads: for pages that almost always have sections (home). */
+  placeholder?: boolean;
+}
+
+export function HomeSections({ page = 'HOME', onLoaded, placeholder }: Props) {
+  const { data: sections, loading } = useAsync(async () => {
     const list = await homeSectionsApi.list(page);
     onLoaded?.(list.length);
     return list;
   }, [page]);
+  if (loading && placeholder) return <SectionSkeleton />;
   return (
     <>
       {sections?.map((s) => {
