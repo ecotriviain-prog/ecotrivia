@@ -53,6 +53,13 @@ export class CreateCategoryDto implements CategoryInput {
   @IsBoolean()
   isActive?: boolean;
 
+  /** An uploaded square ("tile") photo; null removes the category's own photo. */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  imageId?: string | null;
+
   /** null = same as the parent category. */
   @IsOptional()
   @Transform(emptyToNull)

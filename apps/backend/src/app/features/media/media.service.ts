@@ -137,7 +137,7 @@ export class MediaService {
     if (!isUuid(id)) return false;
     const row = await this.prisma.mediaAsset.findUnique({
       where: { id },
-      include: { _count: { select: { heroDesktop: true, heroMobile: true, productImages: true, homeImages: true, homeMobileImages: true, reviewPhotos: true } } },
+      include: { _count: { select: { heroDesktop: true, heroMobile: true, categoryImages: true, productImages: true, homeImages: true, homeMobileImages: true, reviewPhotos: true } } },
     });
     if (!row || Object.values(row._count).some((n) => n > 0)) return false;
     await this.prisma.mediaAsset.delete({ where: { id } });

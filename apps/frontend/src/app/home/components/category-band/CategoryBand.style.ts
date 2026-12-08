@@ -53,23 +53,44 @@ export const Tile = styled(Link)`
   }
 `;
 
+/** The round picture: a photo with a white ring, or the category's emoji when it has no photo. */
 export const Circle = styled.span`
   width: 96px;
   height: 96px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   font-size: 2.6rem;
+  border: 3px solid ${({ theme }) => theme.colors.surface};
   border-radius: ${({ theme }) => theme.radius.pill};
   background: ${({ theme }) => theme.colors.surface};
-  transition: transform ${({ theme }) => theme.transition.fast};
+  box-shadow: ${({ theme }) => theme.shadow.md};
+  transition: transform ${({ theme }) => theme.transition.base}, border-color ${({ theme }) => theme.transition.base};
 
-  a:hover & {
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 400ms ease;
+  }
+
+  a:hover &, a:focus-visible & {
     transform: translateY(-3px);
+    border-color: ${({ theme }) => theme.colors.secondary};
+  }
+  a:hover & img, a:focus-visible & img { transform: scale(1.08); }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    img { transition: none; }
+    a:hover &, a:focus-visible & { transform: none; }
+    a:hover & img, a:focus-visible & img { transform: none; }
   }
 
   ${media.sm} {
     width: 68px;
     height: 68px;
     font-size: 1.9rem;
+    border-width: 2px;
   }
 `;

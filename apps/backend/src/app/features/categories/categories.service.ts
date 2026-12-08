@@ -9,6 +9,7 @@ import {
   slugify,
 } from '@ecotrivia/shared-utility';
 import type { CategorySummary } from '../../../generated/prisma/client';
+import { MediaService } from '../media/media.service';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
@@ -20,19 +21,34 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
  */
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaService,
+  ) {}
 
   // ── Store ────────────────────────────────────────────────────────────────
 
   async findAll(): Promise<Category[]> {
     const rows = await this.prisma.categorySummary.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
-    return rows.map(toCategory);
+    // Categories side by side (same parent) shouldn't show the same product photo, e.g. Plants and
+    // Gifting both listing the same palm: each takes the first candidate its earlier siblings haven't.
+    const taken = new Map<string, Set<string>>();
+    return rows.map((r) => {
+      const siblings = taken.get(r.parentId ?? '') ?? new Set<string>();
+      taken.set(r.parentId ?? '', siblings);
+      const choices = r.imageId ? [] : ((r.photoChoices ?? []) as unknown as StoredPhoto[]);
+      const photo = r.imageId
+        ? (r.imageVariants as unknown as StoredPhoto | null)
+        : (choices.find((c) => !siblings.has(photoKey(c))) ?? choices[0] ?? null);
+      if (photo) siblings.add(photoKey(photo));
+      return this.toCategory(r, photo);
+    });
   }
 
   async findBySlug(slug: string): Promise<Category> {
     const row = await this.prisma.categorySummary.findUnique({ where: { slug } });
     if (!row) throw new NotFoundException(`Category "${slug}" not found`);
-    return toCategory(row);
+    return this.toCategory(row, row.imageVariants as unknown as StoredPhoto | null);
   }
 
   /** The category plus every visible category below it: what "shop this category" should list. */
@@ -68,7 +84,7 @@ export class CategoriesService {
   async listAll(): Promise<AdminCategory[]> {
     const rows = await this.prisma.category.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { _count: { select: { products: true, children: true } } },
+      include: { _count: { select: { products: true, children: true } }, image: true },
     });
     return rows.map((r) => ({
       id: r.id,
@@ -82,6 +98,7 @@ export class CategoriesService {
       productCount: r._count.products,
       childCount: r._count.children,
       productType: r.productType,
+      image: r.image ? this.media.toAsset(r.image) : null,
     }));
   }
 
@@ -90,6 +107,7 @@ export class CategoriesService {
     await this.assertValidParent(null, parentId);
     const slug = dto.slug || slugify(dto.name);
     await this.assertSlugFree(slug);
+    if (dto.imageId) await this.assertImage(dto.imageId);
     const last = await this.prisma.category.aggregate({ where: { parentId }, _max: { sortOrder: true } });
     const row = await this.prisma.category.create({
       data: {
@@ -100,6 +118,7 @@ export class CategoriesService {
         parentId,
         isActive: dto.isActive ?? true,
         productType: dto.productType ?? null,
+        imageId: dto.imageId ?? null,
         sortOrder: (last._max.sortOrder ?? -1) + 1,
       },
     });
@@ -110,6 +129,7 @@ export class CategoriesService {
     const row = await this.findRow(id);
     if (dto.parentId !== undefined) await this.assertValidParent(id, dto.parentId ?? null);
     if (dto.slug && dto.slug !== row.slug) await this.assertSlugFree(dto.slug);
+    if (dto.imageId) await this.assertImage(dto.imageId);
     const moving = dto.parentId !== undefined && (dto.parentId ?? null) !== row.parentId;
     if (moving || (dto.productType !== undefined && (dto.productType ?? null) !== row.productType)) {
       await this.assertTypesStillFit(id, {
@@ -132,9 +152,12 @@ export class CategoriesService {
         parentId: dto.parentId === undefined ? undefined : dto.parentId,
         isActive: dto.isActive,
         productType: dto.productType === undefined ? undefined : (dto.productType ?? null),
+        imageId: dto.imageId === undefined ? undefined : dto.imageId,
         sortOrder,
       },
     });
+    // A replaced or removed photo is no longer used anywhere: remove its files.
+    if (dto.imageId !== undefined && row.imageId && row.imageId !== dto.imageId) await this.media.removeIfUnused(row.imageId);
     return this.adminById(id);
   }
 
@@ -150,7 +173,8 @@ export class CategoriesService {
         `${products} product${products === 1 ? ' is' : 's are'} in this category. Move them first, or hide the category instead.`,
       );
     }
-    await this.prisma.category.delete({ where: { id } });
+    const { imageId } = await this.prisma.category.delete({ where: { id } });
+    if (imageId) await this.media.removeIfUnused(imageId);
   }
 
   /** Re-orders the children of one parent (null = top level). `ids` must list all of them. */
@@ -210,6 +234,27 @@ export class CategoriesService {
     return row;
   }
 
+  /** The photo must exist and be a square "tile" upload. */
+  private async assertImage(id: string) {
+    const row = isUuid(id) ? await this.prisma.mediaAsset.findUnique({ where: { id }, select: { kind: true } }) : null;
+    if (!row) throw new BadRequestException('That photo was not found. Upload it again.');
+    if (row.kind !== 'tile') throw new BadRequestException('Wrong kind of image: upload a square category photo');
+  }
+
+  private toCategory(row: CategorySummary, photo: StoredPhoto | null): Category {
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      icon: row.icon,
+      parentId: row.parentId ?? undefined,
+      parentSlug: row.parentSlug ?? undefined,
+      productCount: row.productCount,
+      ...(photo?.length ? { image: this.media.urlsFor(photo) } : {}),
+    };
+  }
+
   private async assertSlugFree(slug: string) {
     if (await this.prisma.category.findUnique({ where: { slug } })) {
       throw new ConflictException(`The link name "${slug}" is already used by another category`);
@@ -247,13 +292,6 @@ export class CategoriesService {
   }
 }
 
-const toCategory = (row: CategorySummary): Category => ({
-  id: row.id,
-  slug: row.slug,
-  name: row.name,
-  description: row.description,
-  icon: row.icon,
-  parentId: row.parentId ?? undefined,
-  parentSlug: row.parentSlug ?? undefined,
-  productCount: row.productCount,
-});
+/** A photo's stored sizes as the view returns them: [{ width, height, key }], smallest first. */
+type StoredPhoto = { width: number; height: number; key: string }[];
+const photoKey = (photo: StoredPhoto) => photo[0]?.key ?? '';

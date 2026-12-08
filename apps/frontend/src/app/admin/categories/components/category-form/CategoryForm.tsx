@@ -2,16 +2,19 @@ import {
   AdminCategory,
   CATEGORY_MAX_DEPTH,
   CategoryInput,
+  MediaAsset,
   effectiveProductType,
   PRODUCT_TYPE_SPECS,
   PRODUCT_TYPES,
   ProductType,
   slugify,
 } from '@ecotrivia/shared-utility';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch, TextArea } from '@/components';
+import { adminMediaApi } from '@/services';
+import { ImageSlot } from '../../../hero-slides/components/image-slot';
 import { Form, FormActions, FormIntro, FormTitle, Hint } from '../../../shared/AdminUi.style';
-import { SlugPreview } from './CategoryForm.style';
+import { PhotoHelp, PhotoRow, SlugPreview } from './CategoryForm.style';
 
 interface Props {
   /** Present when editing. */
@@ -33,8 +36,25 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const [parent, setParent] = useState<string>(initial?.parentId ?? parentId ?? '');
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [productType, setProductType] = useState<ProductType | ''>(initial?.productType ?? '');
+  const [image, setImage] = useState<MediaAsset | null>(initial?.image ?? null);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+
+  // Photos uploaded here but not saved: deleted if the form closes without saving.
+  const pending = useRef(new Set<string>());
+  const saved = useRef(false);
+  useEffect(
+    () => () => {
+      if (!saved.current) pending.current.forEach((id) => adminMediaApi.discard(id).catch(() => undefined));
+    },
+    [],
+  );
+  /** A new upload (or removal) replaces the photo; an unsaved earlier upload is dropped right away. */
+  const changeImage = (next: MediaAsset | null) => {
+    if (image && pending.current.delete(image.id)) adminMediaApi.discard(image.id).catch(() => undefined);
+    if (next) pending.current.add(next.id);
+    setImage(next);
+  };
 
   const effectiveSlug = slugTouched ? slug : slugify(name);
   // Can't go inside itself or anything below it; the deepest level can't take children.
@@ -60,7 +80,9 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
         parentId: parent || null,
         isActive,
         productType: productType || null,
+        imageId: image?.id ?? null,
       });
+      saved.current = true;
     } catch (err) {
       setError((err as Error).message);
       setSaving(false);
@@ -80,7 +102,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           <Input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} placeholder="Indoor plants" />
         </Field>
         <Field>
-          <span>Icon <Hint>(an emoji for now)</Hint></span>
+          <span>Icon <Hint>(an emoji: shown in admin lists, and on the store when there's no photo)</Hint></span>
           <Input value={icon} onChange={(e) => setIcon(e.target.value)} required maxLength={8} placeholder="🌿" />
         </Field>
       </FormRow>
@@ -140,6 +162,26 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           {' '}Subcategories follow this unless they choose their own.
         </Hint>
       </Field>
+
+      <PhotoRow>
+        <ImageSlot kind="tile" value={image ?? undefined} onUploaded={changeImage} disabled={saving} />
+        <PhotoHelp>
+          <p>
+            Shown in a circle in the home page's category band. Choose a photo that still reads when small,
+            with the subject in the middle (the corners are cut off).
+          </p>
+          <p>
+            {image
+              ? 'Remove it to go back to a photo taken automatically from a product in this category.'
+              : 'Without one, the store uses a photo of a product in this category (in-stock and featured products first).'}
+          </p>
+          {image && (
+            <Button type="button" size="sm" variant="ghost" startIcon="trash" onClick={() => changeImage(null)} disabled={saving}>
+              Remove photo
+            </Button>
+          )}
+        </PhotoHelp>
+      </PhotoRow>
 
       <Switch checked={isActive} onChange={setIsActive} label="Show on the store" />
 

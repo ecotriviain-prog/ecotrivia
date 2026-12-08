@@ -1,3 +1,4 @@
+import type { MediaAsset, MediaVariant } from './media';
 import type { ProductType } from './product-type';
 
 /** Deepest category level: category → subcategory → sub-subcategory (e.g. Plant Care › Garden Decor › Pebbles). */
@@ -15,6 +16,8 @@ export interface Category {
   parentSlug?: string;
   /** Number of products, including those in its subcategories. */
   productCount?: number;
+  /** Square photo for its round shortcut: the admin's own, or else one of its products' photos. Smallest first. */
+  image?: MediaVariant[];
 }
 
 /** A category as the admin sees it (hidden ones included). */
@@ -32,6 +35,8 @@ export interface AdminCategory {
   childCount: number;
   /** Its own product type; null = same as its parent (or chosen per product at the top). */
   productType: ProductType | null;
+  /** The admin's own photo (media kind "tile"); without one the store uses a product photo. */
+  image: MediaAsset | null;
 }
 
 export interface CategoryInput {
@@ -44,4 +49,6 @@ export interface CategoryInput {
   isActive?: boolean;
   /** null = same as the parent category. */
   productType?: ProductType | null;
+  /** An uploaded "tile" image; null removes the category's own photo. */
+  imageId?: string | null;
 }

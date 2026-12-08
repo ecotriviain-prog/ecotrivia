@@ -127,9 +127,12 @@ model Category {
   isActive    Boolean      @default(true) @map("is_active")
   /// Product type for products here; null = same as the parent (or chosen per product at the top).
   productType ProductType? @map("product_type")
+  /// Square photo for the home page's round shortcut (media kind "tile"); without one the store uses a product photo.
+  imageId     String?      @map("image_id") @db.Uuid
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  image     MediaAsset? @relation("CategoryImage", fields: [imageId], references: [id], onDelete: SetNull)
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children  Category[] @relation("CategoryTree")
   products  Product[]
@@ -138,6 +141,7 @@ model Category {
   menuItems MenuItem[]
 
   @@index([parentId])
+  @@index([imageId])
   @@map("categories")
   @@schema("ingestdb")
 }
@@ -405,6 +409,7 @@ model MediaAsset {
   reviewPhotos ReviewPhoto[]
 
   heroDesktop      HeroSlide[]       @relation("HeroDesktopImage")
+  categoryImages   Category[]        @relation("CategoryImage")
   heroMobile       HeroSlide[]       @relation("HeroMobileImage")
   productImages    ProductImage[]
   variantImages    ProductVariant[]  @relation("VariantImage")
@@ -528,6 +533,12 @@ view CategorySummary {
   productCount Int      @map("product_count")
   inStockCount Int      @map("in_stock_count")
   minPrice     Decimal? @map("min_price") @db.Decimal(10, 2)
+  /// The admin's own photo, if any.
+  imageId      String?  @map("image_id") @db.Uuid
+  /// [{ width, height, key }]: the admin's photo, or else a product photo from the category.
+  imageVariants Json?   @map("image_variants")
+  /// Up to 6 products' photos (best first) for categories without their own: neighbours can differ.
+  photoChoices Json     @map("photo_choices")
 
   @@map("category_summary")
   @@schema("semantic")
