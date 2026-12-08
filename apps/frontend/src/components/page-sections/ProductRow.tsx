@@ -1,7 +1,6 @@
 import type { HomeSection, Product } from '@ecotrivia/shared-utility';
-import { useCallback } from 'react';
 import { ProductCard, ProductCardSkeleton, Rail } from '@/components';
-import { useAsync } from '@/hooks/useAsync';
+import { peekQuery, useQuery } from '@/hooks/useQuery';
 import { useInView } from '@/hooks/useInView';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
@@ -36,10 +35,10 @@ const SKELETONS = 5;
  */
 export function ProductRow({ section }: { section: HomeSection }) {
   const { load, more } = sourceOf(section);
-  // Refetch only when the section itself changes.
-  const fetcher = useCallback(load, [section.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [near, inView] = useInView<HTMLDivElement>();
-  const { data, error } = useAsync(async () => (inView ? fetcher() : undefined), [fetcher, inView]);
+  // Already loaded on an earlier visit: show it straight away, wherever the row is.
+  const key = `product-row:${section.id}`;
+  const { data, error } = useQuery(inView || peekQuery(key) ? key : null, load);
   // In-stock first (keeping each group's order), then trimmed to the row's size.
   const products = data && [...data.filter((p) => p.inStock), ...data.filter((p) => !p.inStock)].slice(0, section.config.limit ?? 8);
 

@@ -1,5 +1,5 @@
 import type { Announcement } from '@ecotrivia/shared-utility';
-import { useEffect, useState } from 'react';
+import { useQuery } from '@/hooks/useQuery';
 import { announcementsApi } from '@/services';
 import { Bar, ExternalItemLink, Item, ItemLink, Track, Viewport } from './AnnouncementBar.style';
 
@@ -8,18 +8,8 @@ const SECONDS_PER_ITEM = 7;
 
 /** Storefront bar: loads live announcements and renders nothing if there are none. */
 export function AnnouncementBar() {
-  const [items, setItems] = useState<Announcement[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    announcementsApi
-      .listActive()
-      .then((data) => active && setItems(data))
-      .catch(() => active && setItems([])); // the bar is optional — never break the page
-    return () => {
-      active = false;
-    };
-  }, []);
+  // The bar is optional: if the call fails it simply stays empty.
+  const { data: items = [] } = useQuery('announcements', announcementsApi.listActive);
 
   return <AnnouncementTicker items={items} />;
 }

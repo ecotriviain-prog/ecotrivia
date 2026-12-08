@@ -5,7 +5,7 @@ import {
   Button, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
 } from '@/components';
 import { HomeSections } from '@/components/page-sections';
-import { useAsync } from '@/hooks/useAsync';
+import { useQuery } from '@/hooks/useQuery';
 import { categoriesApi, productsApi } from '@/services';
 import { choiceCount, Choices, readChoices, readSort, writeChoices } from './choices';
 import { ActiveFilters } from './components/active-filters';
@@ -52,7 +52,7 @@ export function ShopPage() {
   }, [location.key]);
   const scope = useMemo(() => ({ category: baseCategory, search, sale: sale || undefined }), [baseCategory, search, sale]);
 
-  const { data: categories } = useAsync(categoriesApi.list, []);
+  const { data: categories } = useQuery('categories', categoriesApi.list);
   const fetchPage = (p: number) => productsApi.list({
     category: choices.category, search, sale: sale || undefined, sort, page: p,
     minPrice: choices.min, maxPrice: choices.max, inStock: choices.inStock || undefined, filters: choices.filters,

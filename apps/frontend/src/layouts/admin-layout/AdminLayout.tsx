@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { clearProductFeeds } from '@/app/shop/useProductFeed';
+import { invalidateQueries } from '@/hooks/useQuery';
 import { BrandLogo, Icon, Text } from '@/components';
 import { useAuth } from '@/context';
 import { PATHS } from '@/router/paths';
@@ -25,6 +27,11 @@ export function AdminLayout() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  // The storefront keeps data between pages; after an admin visit, show the store as just edited.
+  useEffect(() => () => {
+    invalidateQueries();
+    clearProductFeeds();
+  }, []);
 
   return (
     <Shell>

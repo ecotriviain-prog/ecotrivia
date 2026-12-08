@@ -1,33 +1,19 @@
 import { DEFAULT_STORE_SETTINGS, StoreSettings } from '@ecotrivia/shared-utility';
-import { useEffect, useState } from 'react';
 import { settingsApi } from '@/services';
+import { invalidateQueries, useQuery } from './useQuery';
 
-let cache: Promise<StoreSettings> | undefined;
-
-const load = () => {
-  cache ??= settingsApi.get().catch(() => {
-    cache = undefined; // retry next time; meanwhile promise nothing extra
-    return DEFAULT_STORE_SETTINGS;
-  });
-  return cache;
-};
+const KEY = 'store-settings';
 
 /** Call after the admin saves settings so the store follows without a reload. */
-export const invalidateStoreSettings = () => {
-  cache = undefined;
-};
+export const invalidateStoreSettings = () => invalidateQueries(KEY);
 
-/** What the store offers right now; `undefined` while loading (show no promises until known). */
+/**
+ * What the store offers right now; `undefined` while loading (show no promises until known).
+ * If it can't be loaded, the defaults (no promises) are used and the next page tries again.
+ */
 export function useStoreSettings(): StoreSettings | undefined {
-  const [settings, setSettings] = useState<StoreSettings>();
-  useEffect(() => {
-    let active = true;
-    load().then((s) => active && setSettings(s));
-    return () => {
-      active = false;
-    };
-  }, []);
-  return settings;
+  const { data, error } = useQuery(KEY, settingsApi.get);
+  return data ?? (error ? DEFAULT_STORE_SETTINGS : undefined);
 }
 
 /** "1 working day", "same day" … for promise copy. */

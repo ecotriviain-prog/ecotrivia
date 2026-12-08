@@ -1,6 +1,6 @@
 import type { HomeSection, HomeSectionKind, HomeSectionPage } from '@ecotrivia/shared-utility';
-import { ComponentType } from 'react';
-import { useAsync } from '@/hooks/useAsync';
+import { ComponentType, useEffect } from 'react';
+import { useQuery } from '@/hooks/useQuery';
 import { homeSectionsApi } from '@/services';
 import { ArticleRail } from './ArticleRail';
 import { BannerRow } from './BannerRow';
@@ -45,11 +45,11 @@ interface Props {
 }
 
 export function HomeSections({ page = 'HOME', onLoaded, placeholder }: Props) {
-  const { data: sections, loading } = useAsync(async () => {
-    const list = await homeSectionsApi.list(page);
-    onLoaded?.(list.length);
-    return list;
-  }, [page]);
+  const { data: sections, loading } = useQuery(`home-sections:${page}`, () => homeSectionsApi.list(page));
+  const count = sections?.length;
+  useEffect(() => {
+    if (count !== undefined) onLoaded?.(count);
+  }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
   if (loading && placeholder) return <SectionSkeleton />;
   return (
     <>

@@ -1,12 +1,12 @@
 import { Container, Heading, Loader, StatusMessage } from '@/components';
-import { useAsync } from '@/hooks/useAsync';
+import { useQuery } from '@/hooks/useQuery';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { List, Name, Page, Row } from './PhotoCreditsPage.style';
 
 /** Who took each freely licensed product photo, under which licence, and where it came from. */
 export function PhotoCreditsPage() {
-  const { data, loading, error } = useAsync(productsApi.photoCredits, []);
+  const { data, loading, error } = useQuery('photo-credits', productsApi.photoCredits);
   return (
     <Container>
       <Page>

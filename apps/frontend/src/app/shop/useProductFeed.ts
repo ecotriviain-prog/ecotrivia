@@ -20,6 +20,9 @@ const CACHE_TTL_MS = 5 * 60_000;
  */
 const cache = new Map<string, { feed: Feed; at: number }>();
 
+/** Forget every list, e.g. after admin edits to products. */
+export const clearProductFeeds = () => cache.clear();
+
 function cached(key: string): Feed | undefined {
   const hit = cache.get(key);
   if (!hit || Date.now() - hit.at > CACHE_TTL_MS) return undefined;

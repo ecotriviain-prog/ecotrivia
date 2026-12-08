@@ -8,7 +8,7 @@ import {
   ProductShelf, RecentlyViewed,
 } from '@/components';
 import { useCart } from '@/context';
-import { useAsync } from '@/hooks/useAsync';
+import { useQuery } from '@/hooks/useQuery';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { couponsApi, productsApi } from '@/services';
@@ -50,8 +50,8 @@ const CALLBACK_ID = 'callback';
 
 export function ProductDetailsPage() {
   const { slug = '' } = useParams();
-  const { data: product, loading, error } = useAsync(() => productsApi.bySlug(slug), [slug]);
-  const { data: related } = useAsync(() => productsApi.related(slug).catch(() => []), [slug]);
+  const { data: product, loading, error } = useQuery(`product:${slug}`, () => productsApi.bySlug(slug));
+  const { data: related } = useQuery(`related:${slug}`, () => productsApi.related(slug).catch(() => []));
 
   if (loading) return <Loader />;
   if (error || !product) return <NotFound />;
@@ -75,7 +75,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const { addItem, openCart } = useCart();
   const navigate = useNavigate();
   const settings = useStoreSettings();
-  const { data: offers } = useAsync(() => couponsApi.offers().catch(() => []), []);
+  const { data: offers } = useQuery('coupon-offers', () => couponsApi.offers().catch(() => []));
   const [params, setParams] = useSearchParams();
   const linked = params.get(VARIANT_PARAM);
   const [variantId, setVariantId] = useState(() =>
