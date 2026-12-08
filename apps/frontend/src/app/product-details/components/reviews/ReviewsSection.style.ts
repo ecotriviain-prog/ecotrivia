@@ -107,7 +107,10 @@ export const Tools = styled.div`
   select { width: auto; min-width: 180px; }
 `;
 
-export const List = styled.ul`
+/** The reviews; faded while a new sort loads in their place. */
+export const List = styled.ul<{ $stale?: boolean }>`
+  opacity: ${({ $stale }) => ($stale ? 0.5 : 1)};
+  transition: opacity ${({ theme }) => theme.transition.base};
   display: grid;
   margin: 0;
   padding: 0;
@@ -167,9 +170,18 @@ export const Verified = styled.span`
   color: ${({ theme }) => theme.colors.onPrimaryContainer};
 `;
 
-export const More = styled.div`
+/** The list couldn't load: what happened and a "Try again". */
+export const Problem = styled.div`
+  ${textStyle('bodyMd')}
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.sm};
+  padding: ${({ theme }) => theme.space.md};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme }) => theme.colors.errorContainer};
+  color: ${({ theme }) => theme.colors.error};
 `;
 
 export const Zoom = styled.figure`

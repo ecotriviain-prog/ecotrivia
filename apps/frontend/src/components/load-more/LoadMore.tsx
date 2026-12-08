@@ -14,6 +14,8 @@ interface Props {
   onLoadMore: () => void;
   /** Start loading this far before the end comes into view. */
   ahead?: string;
+  /** Load by itself on scroll (default). Off for lists with more of the page below them. */
+  auto?: boolean;
 }
 
 /**
@@ -21,11 +23,11 @@ interface Props {
  * The next page loads by itself as the end scrolls near; the button is there for keyboards,
  * and to try again after an error (no automatic retries then).
  */
-export function LoadMore({ shown, total, noun, hasMore, loading, error, onLoadMore, ahead = '900px' }: Props) {
+export function LoadMore({ shown, total, noun, hasMore, loading, error, onLoadMore, ahead = '900px', auto: autoLoad = true }: Props) {
   const sentinel = useRef<HTMLDivElement>(null);
   const onLoadRef = useRef(onLoadMore);
   onLoadRef.current = onLoadMore;
-  const auto = hasMore && !loading && !error;
+  const auto = autoLoad && hasMore && !loading && !error;
 
   useEffect(() => {
     const el = sentinel.current;

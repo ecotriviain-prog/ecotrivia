@@ -3,12 +3,13 @@ import {
 } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, FormError, Modal, Select } from '@/components';
+import { Button, FormError, LoadMore, Modal, Select } from '@/components';
+import { Skeleton } from '@/components/skeleton';
 import { useAuth, useAuthModal } from '@/context';
 import { reviewsApi } from '@/services';
 import { ReviewCard } from './ReviewCard';
 import { ReviewForm } from './ReviewForm';
-import { Bars, Big, Empty, Head, List, More, Note, Section, Summary, Tools } from './ReviewsSection.style';
+import { Bars, Big, Card, Empty, Head, List, Note, Problem, Section, Summary, Tools } from './ReviewsSection.style';
 import { Stars } from './Stars';
 
 /**
@@ -23,25 +24,30 @@ export function ReviewsSection({ product }: { product: ProductDetail }) {
   const [items, setItems] = useState<Review[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
+  // Which page is on its way (1 = a fresh list, after a sort change), and what went wrong.
+  const [loadingPage, setLoadingPage] = useState<number>();
+  const [error, setError] = useState<{ page: number; err: Error }>();
+  const latest = useRef(0);
   const [mine, setMine] = useState<MyReviewState>();
   const [formOpen, setFormOpen] = useState(false);
   const [notAllowed, setNotAllowed] = useState(false);
 
   const load = useCallback(async (nextSort: ReviewSort, nextPage: number) => {
-    setLoading(true);
+    // A slower, older request (e.g. the previous sort) never overwrites a newer one.
+    const ticket = ++latest.current;
+    setLoadingPage(nextPage);
     setError(undefined);
     try {
       const r = await reviewsApi.list(product.slug, nextSort, nextPage);
+      if (ticket !== latest.current) return;
       setItems((prev) => (nextPage === 1 ? r.items : [...prev, ...r.items]));
       setTotal(r.total);
       setPage(nextPage);
       setSummary(r.summary);
     } catch (e) {
-      setError((e as Error).message);
+      if (ticket === latest.current) setError({ page: nextPage, err: e as Error });
     } finally {
-      setLoading(false);
+      if (ticket === latest.current) setLoadingPage(undefined);
     }
   }, [product.slug]);
 
@@ -79,6 +85,7 @@ export function ReviewsSection({ product }: { product: ProductDetail }) {
   };
 
   const count = summary?.count ?? 0;
+  const firstError = error?.page === 1 ? error.err : undefined;
   const writeLabel = mine?.review ? 'Edit your review' : 'Write a review';
 
   return (
@@ -126,16 +133,28 @@ export function ReviewsSection({ product }: { product: ProductDetail }) {
               ))}
             </Select>
           </Tools>
-          <List>
-            {items.map((r) => <li key={r.id}><ReviewCard review={r} /></li>)}
-          </List>
-          {error && <FormError role="alert">{error}</FormError>}
-          {items.length < total && (
-            <More>
-              <Button variant="outlined" onClick={() => load(sort, page + 1)} disabled={loading}>
-                {loading ? 'Loading…' : 'Show more reviews'}
-              </Button>
-            </More>
+          {firstError ? (
+            <Problem role="alert">
+              <span>Couldn't load the reviews. {firstError.message}</span>
+              <Button variant="outlined" size="sm" onClick={() => load(sort, 1)}>Try again</Button>
+            </Problem>
+          ) : (
+            <List aria-busy={loadingPage !== undefined} $stale={loadingPage === 1 && items.length > 0}>
+              {items.map((r) => <li key={r.id}><ReviewCard review={r} /></li>)}
+              {loadingPage === 1 && items.length === 0 && [0, 1, 2].map((i) => <li key={i} aria-hidden><ReviewSkeleton /></li>)}
+            </List>
+          )}
+          {!firstError && items.length > 0 && (
+            <LoadMore
+              shown={items.length}
+              total={total}
+              noun="review"
+              hasMore={items.length < total}
+              loading={loadingPage !== undefined && loadingPage > 1}
+              error={error && error.page > 1 ? error.err : undefined}
+              onLoadMore={() => load(sort, page + 1)}
+              auto={false}
+            />
           )}
         </>
       )}
@@ -158,5 +177,18 @@ export function ReviewsSection({ product }: { product: ProductDetail }) {
         </Note>
       </Modal>
     </Section>
+  );
+}
+
+/** A review's shape (stars, title, two lines, name) while the list loads. */
+function ReviewSkeleton() {
+  return (
+    <Card>
+      <Skeleton $width="96px" $height="16px" />
+      <Skeleton $width="45%" $height="20px" />
+      <Skeleton />
+      <Skeleton $width="80%" />
+      <Skeleton $width="160px" $height="12px" />
+    </Card>
   );
 }
