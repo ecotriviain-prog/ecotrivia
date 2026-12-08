@@ -11,6 +11,7 @@ import { ProgressBar } from '../progress-bar';
 import { QuantityInput } from '../quantity-input';
 import { Rail } from '../rail';
 import { SideDrawer } from '../side-drawer';
+import { LoadError } from '../status-message';
 import {
   Bottom, Breakdown, Empty, FreeDelivery, Info, Line, Lines, Price, Problem, Recommended, Side, Thumb, Total, Warn,
 } from './CartDrawer.style';
@@ -34,7 +35,7 @@ const PER_VIEW = { lg: 2.2, md: 2.2, sm: 2.2, xs: 1.7 };
  * Opened from the header bag and after Add to cart; closes when the page changes.
  */
 export function CartDrawer() {
-  const { cart, drawerOpen, closeCart, updateItem, removeItem } = useCart();
+  const { cart, cartError, refresh, drawerOpen, closeCart, updateItem, removeItem } = useCart();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [busy, setBusy] = useState<string>();
@@ -97,7 +98,9 @@ export function CartDrawer() {
 
   return (
     <SideDrawer open={drawerOpen} onClose={closeCart} title="Cart" subtitle={count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : undefined} footer={footer || undefined}>
-      {items.length === 0 ? (
+      {!cart && cartError ? (
+        <LoadError title="We couldn't load your cart" error={cartError} onRetry={() => void refresh().catch(() => undefined)} />
+      ) : items.length === 0 ? (
         <Empty>
           <p>Your cart is currently empty</p>
           <Button onClick={() => navigate(PATHS.shop)}>Return to shop</Button>

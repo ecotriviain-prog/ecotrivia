@@ -2,7 +2,7 @@ import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/s
 import { formatPrice, INDIAN_STATES } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Button, Container, Field, Icon, Input, PhoneInput, Select } from '@/components';
+import { Button, Container, Field, Icon, Input, LoadError, PhoneInput, Select } from '@/components';
 import { useAuth, useAuthModal, useCart } from '@/context';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
@@ -32,7 +32,7 @@ const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
  * on top and the full summary with the button after the form.
  */
 export function CheckoutPage() {
-  const { cart, refresh } = useCart();
+  const { cart, cartError, refresh } = useCart();
   const { user } = useAuth();
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
@@ -59,6 +59,9 @@ export function CheckoutPage() {
     }));
   }, [user]);
 
+  if (!cart && cartError) {
+    return <Container><LoadError title="We couldn't load your cart" error={cartError} onRetry={() => void refresh().catch(() => undefined)} /></Container>;
+  }
   if (!cart) return <CheckoutSkeleton />;
   if (cart.items.length === 0) return <Navigate to={PATHS.cart} replace />;
 

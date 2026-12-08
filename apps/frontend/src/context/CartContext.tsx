@@ -6,6 +6,8 @@ const CART_STORAGE_KEY = 'ecotrivia.cartId';
 
 interface CartContextValue {
   cart: Cart | null;
+  /** The cart couldn't be loaded (offline, server down); `refresh` tries again. */
+  cartError?: Error;
   addItem: (variantId: string, quantity?: number) => Promise<void>;
   updateItem: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
@@ -20,6 +22,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
+  const [cartError, setCartError] = useState<Error>();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const openCart = useCallback(() => setDrawerOpen(true), []);
   const closeCart = useCallback(() => setDrawerOpen(false), []);
@@ -38,16 +41,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return created;
   }, []);
 
-  const refresh = useCallback(async () => setCart(await ensureCart()), [ensureCart]);
+  const refresh = useCallback(async () => {
+    setCartError(undefined);
+    try {
+      setCart(await ensureCart());
+    } catch (e) {
+      setCartError(e as Error);
+      throw e;
+    }
+  }, [ensureCart]);
 
   useEffect(() => {
-    refresh().catch(() => setCart(null));
+    refresh().catch(() => undefined);
   }, [refresh]);
 
   const addItem = useCallback(
     async (variantId: string, quantity = 1) => {
       const current = cart ?? (await ensureCart());
       setCart(await cartApi.addItem(current.id, variantId, quantity));
+      setCartError(undefined);
     },
     [cart, ensureCart],
   );
@@ -67,8 +79,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ cart, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart }),
-    [cart, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart],
+    () => ({ cart, cartError, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart }),
+    [cart, cartError, addItem, updateItem, removeItem, refresh, drawerOpen, openCart, closeCart],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

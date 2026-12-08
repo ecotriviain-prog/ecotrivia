@@ -1,6 +1,6 @@
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, Container, Heading, Icon, StatusMessage, Text } from '@/components';
+import { Badge, Button, Container, Heading, Icon, LoadError, Text } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
@@ -12,7 +12,7 @@ export function OrderSuccessPage() {
   const { orderId = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: order, loading, error } = useAsync(() => ordersApi.byId(orderId), [orderId]);
+  const { data: order, loading, error, retry } = useAsync(() => ordersApi.byId(orderId), [orderId]);
 
   if (loading) {
     return (
@@ -26,7 +26,7 @@ export function OrderSuccessPage() {
       </Container>
     );
   }
-  if (error || !order) return <StatusMessage tone="error" title="We couldn't load this order" />;
+  if (error || !order) return <Container><LoadError title="We couldn't load this order" error={error} onRetry={retry} /></Container>;
 
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
 

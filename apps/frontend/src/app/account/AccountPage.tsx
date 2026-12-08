@@ -2,7 +2,7 @@ import { ORDER_STATUS_LABEL, type OrderStatus } from '@ecotrivia/shared-utility'
 import { formatPrice } from '@ecotrivia/shared-utility';
 import { Link, useNavigate } from 'react-router-dom';
 import { Skeleton } from '@/components/skeleton';
-import { Badge, BadgeTone, Button, Container, Heading, StatusMessage, Text } from '@/components';
+import { Badge, BadgeTone, Button, Container, Heading, LoadError, StatusMessage, Text } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
@@ -20,7 +20,7 @@ const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
 export function AccountPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: orders, loading, error } = useAsync(ordersApi.mine, []);
+  const { data: orders, loading, error, retry } = useAsync(ordersApi.mine, []);
 
   return (
     <Container>
@@ -47,7 +47,7 @@ export function AccountPage() {
               ))}
             </OrderList>
           )}
-          {error && <StatusMessage tone="error" title="Couldn't load orders">{error.message}</StatusMessage>}
+          {error && <LoadError title="We couldn't load your orders" error={error} onRetry={retry} />}
           {orders?.length === 0 && (
             <StatusMessage
               icon="package"

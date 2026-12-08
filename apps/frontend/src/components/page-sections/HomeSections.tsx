@@ -1,6 +1,8 @@
 import type { HomeSection, HomeSectionKind, HomeSectionPage } from '@ecotrivia/shared-utility';
 import { ComponentType, useEffect } from 'react';
 import { useQuery } from '@/hooks/useQuery';
+import { Container } from '../container';
+import { LoadError } from '../status-message';
 import { homeSectionsApi } from '@/services';
 import { ArticleRail } from './ArticleRail';
 import { BannerRow } from './BannerRow';
@@ -45,12 +47,16 @@ interface Props {
 }
 
 export function HomeSections({ page = 'HOME', onLoaded, placeholder }: Props) {
-  const { data: sections, loading } = useQuery(`home-sections:${page}`, () => homeSectionsApi.list(page));
+  const { data: sections, loading, error, retry } = useQuery(`home-sections:${page}`, () => homeSectionsApi.list(page));
   const count = sections?.length;
   useEffect(() => {
     if (count !== undefined) onLoaded?.(count);
   }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
   if (loading && placeholder) return <SectionSkeleton />;
+  // Home only: the page would otherwise end at the banner. Elsewhere the sections are extras.
+  if (error && placeholder) {
+    return <Container><LoadError title="We couldn't load the rest of this page" error={error} onRetry={retry} /></Container>;
+  }
   return (
     <>
       {sections?.map((s) => {

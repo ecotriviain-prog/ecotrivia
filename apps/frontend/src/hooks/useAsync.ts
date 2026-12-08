@@ -1,4 +1,4 @@
-import { DependencyList, useEffect, useState } from 'react';
+import { DependencyList, useCallback, useEffect, useState } from 'react';
 
 interface AsyncState<T> {
   data: T | undefined;
@@ -6,9 +6,16 @@ interface AsyncState<T> {
   loading: boolean;
 }
 
+interface AsyncResult<T> extends AsyncState<T> {
+  /** Run it again (after an error, from a "Try again"). */
+  retry: () => void;
+}
+
 /** Runs `fn` whenever `deps` change and tracks loading / error state. */
-export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList): AsyncState<T> {
+export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList): AsyncResult<T> {
   const [state, setState] = useState<AsyncState<T>>({ data: undefined, error: undefined, loading: true });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -20,7 +27,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList): AsyncSt
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, attempt]);
 
-  return state;
+  return { ...state, retry };
 }

@@ -1,4 +1,4 @@
-import { Container, Heading, Loader, StatusMessage } from '@/components';
+import { Container, Heading, Loader, LoadError } from '@/components';
 import { useQuery } from '@/hooks/useQuery';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
@@ -6,7 +6,7 @@ import { List, Name, Page, Row } from './PhotoCreditsPage.style';
 
 /** Who took each freely licensed product photo, under which licence, and where it came from. */
 export function PhotoCreditsPage() {
-  const { data, loading, error } = useQuery('photo-credits', productsApi.photoCredits);
+  const { data, loading, error, retry } = useQuery('photo-credits', productsApi.photoCredits);
   return (
     <Container>
       <Page>
@@ -16,7 +16,7 @@ export function PhotoCreditsPage() {
           They show the kind of plant you'll receive; the plant itself will differ a little.
         </p>
         {loading && <Loader />}
-        {error && <StatusMessage tone="error" title="Couldn't load the credits">{error.message}</StatusMessage>}
+        {error && <LoadError title="We couldn't load the credits" error={error} onRetry={retry} />}
         {data && data.length === 0 && <p>All photos on the store are our own.</p>}
         {data && data.length > 0 && (
           <List>

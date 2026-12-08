@@ -4,7 +4,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Container, FormError, Heading, Icon, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
+  Badge, Button, Container, FormError, Heading, Icon, LoadError, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
   ProductShelf, RecentlyViewed,
 } from '@/components';
 import { useCart } from '@/context';
@@ -12,6 +12,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { couponsApi, productsApi } from '@/services';
+import { HttpError } from '@/services/http';
 import { HomeSections } from '@/components/page-sections';
 import { AboutBox } from './components/about-box';
 import { BoughtTogether } from './components/bought-together';
@@ -51,10 +52,14 @@ const CALLBACK_ID = 'callback';
 
 export function ProductDetailsPage() {
   const { slug = '' } = useParams();
-  const { data: product, loading, error } = useQuery(`product:${slug}`, () => productsApi.bySlug(slug));
+  const { data: product, loading, error, retry } = useQuery(`product:${slug}`, () => productsApi.bySlug(slug));
   const { data: related } = useQuery(`related:${slug}`, () => productsApi.related(slug).catch(() => []));
 
   if (loading) return <ProductSkeleton />;
+  // Only a real "no such product" says so; a dropped connection or server hiccup offers a retry.
+  if (error && !(error instanceof HttpError && error.status === 404)) {
+    return <Container><LoadError title="We couldn't load this product" error={error} onRetry={retry} /></Container>;
+  }
   if (error || !product) return <NotFound />;
   return <ProductView key={product.id} product={product} related={related ?? []} />;
 }
