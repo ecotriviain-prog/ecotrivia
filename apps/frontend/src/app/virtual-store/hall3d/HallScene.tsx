@@ -76,15 +76,18 @@ export function HallScene({ hall, quality, instant, walk, pins, onInteract, onRe
   const sinceCheck = useRef(0);
   useFrame((_, dt) => {
     if (frames.current++ === 2) onReady();
-    // A few times a second: which table are you at? (nearest centre within reach)
+    // A few times a second: which table are you at? Measured from where a shopper stands in front of each
+    // (tables stand close in a column, so the nearest *centre* can be the one behind you).
     sinceCheck.current += dt;
     if (onNearTable && data.tables && sinceCheck.current > 0.2) {
       sinceCheck.current = 0;
       let best: StoreTable | null = null;
       let bestD = Infinity;
       for (const t of data.tables) {
-        const d = Math.hypot(camera.position.x - t.center[0], camera.position.z - t.center[2]);
-        const reach = t.slug === 'gifting' ? NEAR_ROUND : NEAR;
+        const round = t.slug === 'gifting';
+        const at = round ? t.center : t.front;
+        const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2]);
+        const reach = round ? NEAR_ROUND : NEAR;
         if (d < reach && d < bestD) { best = t; bestD = d; }
       }
       if ((best?.slug ?? null) !== nearSlug.current) {

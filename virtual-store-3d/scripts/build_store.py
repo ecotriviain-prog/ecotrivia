@@ -5,7 +5,8 @@ area per top-level category and a labelled table of sample items per subcategory
     /Applications/Blender.app/Contents/MacOS/Blender -b -P virtual-store-3d/scripts/build_store.py -- [--quick] [--shot NAME]
 
 Layout comes from virtual-store-3d/layout/categories.json (the shop's categories). Items on the tables are
-*samples* that fit the category, not the actual products. Writes export/store.blend, export/store_layout.json
+*samples* that fit the category, not the actual products, except seed packets: one per real seed product
+(drawn by make_packets.py). Writes export/store.blend, export/store_layout.json
 (tables, areas, spawn: for the website) and renders into renders/.
 Blender: Z up, metres; entrance at -Y (south), you walk in towards +Y; +X is on your right.
 """
@@ -22,6 +23,12 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import build_main_hall as kit  # noqa: E402
+import props_bulbs  # noqa: E402
+import props_decor  # noqa: E402
+import props_pest  # noqa: E402
+import props_plants  # noqa: E402
+import props_tools  # noqa: E402
+import props_watering  # noqa: E402
 from build_main_hall import (  # noqa: E402
     beam, box, collection, cylinder, glaze, glass_mat, hydrangea, link, place, pot_instance, potted, principled, quad,
     stone_floor, stone_mat, text, textured, water_mat,
@@ -55,6 +62,7 @@ AREAS = [
     {'slug': 'plant-care', 'title': 'Plant Care', 'x': (2.6, 12.2), 'y': (7.0, 16.5)},
 ]
 PLAZA_Y = 3.5
+SKIP_TABLES = {'ecotrivia-tools'}   # empty category the shop doesn't show (user, 2026-12-09)
 
 
 # ── Materials ───────────────────────────────────────────────────────────────────────────────
@@ -138,6 +146,366 @@ def image_mat(name, img, rough=0.55):
     nt.links.new(t.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = rough
     return m
+
+
+PACKETS = os.path.join(ROOT, 'assets', 'packets')
+
+
+def seed_packets():
+    """One packet per real seed product (variant n = the n-th product of the category), cut from the sheets that
+    make_packets.py drew: EcoTrivia logo, the product's photo and its name. Falls back to painted packets."""
+    path = os.path.join(PACKETS, 'packets.json')
+    if not os.path.exists(path):
+        print('STORE no seed packet sheets (run make_packets.py); using painted packets')
+        for kind in ('flower', 'vegetable', 'herb', 'fruit', 'tree'):
+            for k in range(4):
+                mat = image_mat(f'PacketMat_{kind}_{k}', packet_image(kind, k), 0.45)
+                proto(f'packet_{kind}', [flat_quad(f'packet_{kind}_{k}', 0.095, 0.145, mat, 0.004)])
+        return
+    man = json.load(open(path))
+    cw, ch = man['cell']
+    for kind, info in man['kinds'].items():
+        mats = {}
+        for sheet in info['sheets']:
+            img = bpy.data.images.load(os.path.join(PACKETS, f'{sheet}.png'))
+            img.name = f'SeedSheet_{sheet}'
+            img.pack()
+            mats[sheet] = image_mat(f'SeedPacket_{sheet}', img, 0.45)
+        for n, e in enumerate(info['packets']):
+            sw, sh = info['sheets'][e['sheet']]
+            u0, u1 = e['col'] * cw / sw, (e['col'] + 1) * cw / sw
+            v1 = 1 - e['row'] * ch / sh
+            v0 = v1 - ch / sh
+            o = flat_quad(f'packet_{kind}_{n}', 0.095, 0.145, mats[e['sheet']], 0.004)
+            for i, co in enumerate([(u0, v0), (u1, v0), (u1, v1), (u0, v1)]):
+                o.data.uv_layers[0].data[i].uv = co
+            o['product'] = e['slug']
+            proto(f'packet_{kind}', [o])
+
+
+LABELS = os.path.join(ROOT, 'assets', 'labels')
+PRODUCTS = {}   # category slug -> [(prop name, form)] in catalogue order, made by product_packs()
+TAGS = {}       # prop name -> (material, uv corners) of its shelf-edge tag
+PLANT_INFO = {}  # prop name -> {'height', 'soil', 'pot_r'} of a real plant
+WALL_STANDS = ('indoor-plants', 'xl-plants', 'plant-bundles', 'low-light-plants')   # stepped stands on the left wall
+
+
+def soft_box(name, w, d, h, mat, bevel, pinch=None):
+    """A rounded box standing on z=0; pinch squeezes the top into a sealed edge (bags, pouches)."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, h / 2))
+    o = bpy.context.object
+    o.name = name
+    o.scale = (w, d, h)
+    bpy.ops.object.transform_apply(scale=True)
+    if pinch:
+        for v in o.data.vertices:
+            if v.co.z > h * 0.99:
+                v.co.y *= pinch
+    b = o.modifiers.new('Round', 'BEVEL')
+    b.width, b.segments = bevel, 3
+    o.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return o
+
+
+def long_tool(kind, name, m):
+    """A long-handled tool standing head up (base at z=0), from simple parts. Returns (parts, tag height)."""
+    n = name.lower()
+    grip = solid('GripYellow', (0.85, 0.6, 0.04), 0.4) if 'mungooz' in n else solid('GripGreen', (0.08, 0.3, 0.12), 0.45)
+    wood = solid('ToolHandle', (0.45, 0.25, 0.1), 0.5)
+    steel = solid('ToolSteel', (0.55, 0.57, 0.6), 0.3, 0.9)
+    black = m['charcoal']
+    parts = []
+
+    def rod(a, b, r, mat):
+        a, b = Vector(a), Vector(b)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=r, depth=(b - a).length, location=(a + b) / 2)
+        o = bpy.context.object
+        o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
+        o.data.materials.append(mat)
+        bpy.ops.object.shade_smooth()
+        parts.append(o)
+        return o
+
+    def block(size, loc, mat, rot=(0, 0, 0)):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
+        o = bpy.context.object
+        o.scale = size
+        o.data.materials.append(mat)
+        parts.append(o)
+        return o
+
+    if kind == 'rake':
+        rod((0, 0, 0), (0, 0, 1.2), 0.013, wood if 'wood' in n else grip)
+        block((0.34, 0.025, 0.025), (0, 0, 1.21), steel)
+        for k in range(12):
+            x = -0.155 + k * 0.0282
+            rod((x, 0, 1.22), (x, 0, 1.29), 0.004, steel)
+    elif kind in ('polesaw', 'polepruner'):
+        rod((0, 0, 0), (0, 0, 1.45), 0.016, grip)
+        rod((0, 0, 0), (0, 0, 0.45), 0.019, black)
+        block((0.035, 0.004, 0.32), (0.03, 0, 1.6), steel, (0, math.radians(-12), 0))
+        if kind == 'polepruner':
+            block((0.05, 0.03, 0.1), (-0.02, 0, 1.47), grip)
+            rod((-0.03, 0, 1.5), (-0.03, 0, 0.6), 0.002, solid('Cord', (0.9, 0.9, 0.85), 0.8))
+    elif kind == 'harvester':
+        rod((0, 0, 0), (0, 0, 1.45), 0.015, grip)
+        basket = lathe('Basket', [(0.012, 1.42), (0.07, 1.47), (0.09, 1.6), (0.088, 1.61), (0.0, 1.61)], solid('Net', (0.12, 0.3, 0.12), 0.8))
+        parts.append(basket)
+        for a in range(6):  # a ring of prongs round the basket mouth
+            t = a * math.tau / 6
+            rod((0.09 * math.cos(t), 0.09 * math.sin(t), 1.6), (0.1 * math.cos(t), 0.1 * math.sin(t), 1.68), 0.004, steel)
+    elif kind == 'snake':
+        rod((0, 0, 0), (0, 0, 1.1), 0.014, steel)
+        block((0.05, 0.035, 0.12), (0, 0.02, 0.25), black)
+        for sx in (-1, 1):
+            block((0.012, 0.012, 0.12), (sx * 0.02, 0, 1.16), black, (0, sx * 0.25, 0))
+    elif kind == 'sticks':
+        for k in range(8):
+            a = k * math.tau / 8
+            rod((0.02 * math.cos(a), 0.02 * math.sin(a), 0), (0.02 * math.cos(a), 0.02 * math.sin(a), 0.9), 0.006, wood)
+        for z in (0.2, 0.7):
+            parts.append(lathe('Twine', [(0.024, z), (0.03, z), (0.03, z + 0.02), (0.024, z + 0.02)], solid('Twine', (0.75, 0.68, 0.5), 0.9)))
+    else:  # lopper: two long handles in a narrow V and the cutting jaws on top
+        for sx in (-1, 1):
+            rod((sx * 0.05, 0, 0), (sx * 0.012, 0, 0.5), 0.014, grip)
+            rod((sx * 0.012, 0, 0.5), (sx * 0.01, 0, 0.58), 0.01, steel)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0.012, 0, 0.66))
+        j = bpy.context.object
+        j.scale = (0.022, 0.005, 0.09)
+        j.data.materials.append(steel)
+        parts.append(j)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(-0.012, 0, 0.65))
+        j = bpy.context.object
+        j.scale = (0.016, 0.005, 0.08)
+        j.data.materials.append(steel)
+        parts.append(j)
+        return parts, 0.3
+    return parts, 0.55
+
+
+_MARK = []
+
+
+def printed_mark(name, spot, m, parts=()):
+    """The EcoTrivia mark printed on a product's front surface: spot['front'](x, z) gives the surface's y there,
+    or spot['ray'] = (fx, fz) finds it by looking at the product from the aisle. White on dark bodies, dark
+    green on light ones."""
+    if 'ray' in spot:
+        from mathutils.bvhtree import BVHTree
+        bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        trees = [BVHTree.FromObject(o, dg) for o in parts if o.type == 'MESH']
+        pts = [o.matrix_world @ Vector(c) for o in parts if o.type == 'MESH' for c in o.bound_box]
+        lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+        hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+        fx, fz = spot['ray']
+
+        def hit(x, z):
+            best = None
+            for t in trees:
+                h = t.ray_cast(Vector((x, lo.y - 1, z)), Vector((0, 1, 0)))
+                if h[0] is not None and (best is None or h[0].y < best):
+                    best = h[0].y
+            return best
+        cx, cz = lo.x + (hi.x - lo.x) * fx, lo.z + (hi.z - lo.z) * fz
+        y0 = hit(cx, cz)
+        if y0 is None:
+            y0 = lo.y
+        spot = {'front': lambda x, z: (hit(x, z) if hit(x, z) is not None else y0), 'centre': (cx, cz), 'width': spot['width'],
+                'body': None, 'light': spot['light']}
+    if not _MARK:
+        _MARK.append(brand_mark())
+    verts, faces = _MARK[0]
+    us = [u for u, v in verts]
+    vs = [v for u, v in verts]
+    k = spot['width'] / (max(us) - min(us))
+    uc, vc = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
+    x0, z0 = spot['centre']
+    pts = []
+    for u, v in verts:
+        x, z = x0 + (u - uc) * k, z0 + (v - vc) * k
+        pts.append((x, spot['front'](x, z) - 0.0015, z))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(pts, [], faces)
+    if spot.get('body') is not None:
+        col = spot['body'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
+        light = 0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2] > 0.3
+    else:
+        light = spot['light']
+    if 'MarkPrintGreen' not in bpy.data.materials:
+        solid('MarkPrintGreen', (0.03, 0.2, 0.08), 0.5)
+        solid('MarkPrintWhite', (0.93, 0.93, 0.9), 0.5)
+    me.materials.append(bpy.data.materials['MarkPrintGreen' if light else 'MarkPrintWhite'])
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def product_packs(m):
+    """Every product of the categories make_labels.py drew, in the pack it is sold in, with its own label."""
+    path = os.path.join(LABELS, 'labels.json')
+    if not os.path.exists(path):
+        print('STORE no product labels (run make_labels.py)')
+        return
+    man = json.load(open(path))
+    white = solid('PackWhite', (0.9, 0.9, 0.87), 0.35)
+    kraft = solid('PackKraft', (0.55, 0.4, 0.25), 0.8)
+    bodies = {}
+    for slug, info in man['categories'].items():
+        mats = {}
+        for sheet in info['sheets']:
+            img = bpy.data.images.load(os.path.join(LABELS, f'{sheet}.png'))
+            img.name = f'ProductSheet_{sheet}'
+            img.pack()
+            mats[sheet] = image_mat(f'ProductLabel_{sheet}', img, 0.4)
+        tag_mat = None
+        if 'tag_sheet' in info:  # tools shown as themselves are named by a shelf tag from this sheet
+            tname, tw_, th_ = info['tag_sheet']
+            img = bpy.data.images.load(os.path.join(LABELS, f'{tname}.png'))
+            img.name = f'ProductSheet_{tname}'
+            img.pack()
+            tag_mat = image_mat(f'ProductLabel_{tname}', img, 0.4)
+        PRODUCTS[slug] = []
+        cw, ch = info.get('cell', man['cell'])
+        for e in info['products']:
+            sw, sh = info['sheets'][e['sheet']]
+            u0, u1 = e['col'] * cw / sw, (e['col'] + 1) * cw / sw
+            v1 = 1 - e['row'] * ch / sh
+            v0 = v1 - ch / sh
+            if e['form'].startswith('w_'):  # shown as itself, branded, named by a shelf tag
+                name = f'prod_{e["slug"]}'
+                parts, marks = props_watering.build(e['form'][2:], e['name'])
+                parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
+                c = proto(name, parts)
+                c['product'] = e['slug']
+                TAGS[name] = (mats[e['sheet']], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+                PRODUCTS[slug].append((name, e['form']))
+                continue
+            def tag_uv():
+                tcw, tch = info['tag_cell']
+                tu0, tu1 = e['tag'][0] * tcw / tw_, (e['tag'][0] + 1) * tcw / tw_
+                tv1 = 1 - e['tag'][1] * tch / th_
+                return (tag_mat, [(tu0, tv1 - tch / th_), (tu1, tv1 - tch / th_), (tu1, tv1), (tu0, tv1)])
+            if e['form'] == 'pl' and props_plants.has(e['name']):  # a plant as itself, its pot branded
+                name = f'prod_{e["slug"]}'
+                parts, marks, plant = props_plants.build(e['name'], xl=slug == 'xl-plants')
+                parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
+                c = proto(name, parts)
+                c['product'] = e['slug']
+                TAGS[name] = tag_uv()
+                PLANT_INFO[name] = plant
+                PRODUCTS[slug].append((name, 'pl'))
+                continue
+            if e['form'].startswith('b_'):  # flower bulbs: a tray of them with the variety's photo card
+                name = f'prod_{e["slug"]}'
+                c = proto(name, props_bulbs.build(e['form'][2:], e['name'], mats[e['sheet']],
+                                                  [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]))
+                c['product'] = e['slug']
+                PRODUCTS[slug].append((name, e['form']))
+                continue
+            if e['form'].startswith('d_') and e['form'] != 'd_poolbox':  # garden decor shown as itself
+                name = f'prod_{e["slug"]}'
+                uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+                parts, marks = props_decor.build(e['form'][2:], e['name'], e['colour'], mats[e['sheet']], uv)
+                parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
+                c = proto(name, parts)
+                c['product'] = e['slug']
+                TAGS[name] = tag_uv()
+                PRODUCTS[slug].append((name, e['form']))
+                if e['form'] == 'd_pebbles':  # a dish of the pebbles themselves, to stand in front of the pouch
+                    proto(f'dish_{e["slug"]}', props_decor.dish(e['name']))
+                continue
+            if e['form'].startswith('p_') and e['form'] != 'p_box':  # pest control: real packs, own labels
+                name = f'prod_{e["slug"]}'
+                uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+                parts, marks = props_pest.build(e['form'][2:], e['name'], e['colour'], mats[e['sheet']], uv)
+                parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
+                c = proto(name, parts)
+                c['product'] = e['slug']
+                TAGS[name] = tag_uv()
+                PRODUCTS[slug].append((name, e['form']))
+                continue
+            if e.get('model') and props_tools.has(e['model']):  # a real model of the tool, branded, with a shelf tag
+                name = f'prod_{e["slug"]}'
+                parts, marks = props_tools.build(e['model'], e['name'])
+                parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
+                if e['form'] == 'long':  # standing in a bucket: the hang tag on the handle names it
+                    lab = flat_quad(f'Label_{e["slug"]}', 0.08, 0.12, mats[e['sheet']])
+                    for i, co in enumerate([(u0, v0), (u1, v0), (u1, v1), (u0, v1)]):
+                        lab.data.uv_layers[0].data[i].uv = co
+                    lab.location = (0.03, -0.035, 0.2)
+                    parts.append(lab)
+                c = proto(name, parts)
+                c['product'] = e['slug']
+                TAGS[name] = tag_uv()
+                PRODUCTS[slug].append((name, 'long' if e['form'] == 'long' else f't_{e["model"]}'))
+                continue
+            col = tuple(e['colour'])
+            body = bodies.get(col) or bodies.setdefault(col, solid(f'PackBody_{len(bodies)}', tuple(c ** 2.2 for c in col), 0.45))
+            f = {'p_box': 'box', 'd_poolbox': 'poolbox'}.get(e['form'], e['form'])
+            # pack size (w, d, h), label size (w, h) and where its foot sits
+            if f == 'bag':
+                parts = [soft_box('Bag', 0.33, 0.12, 0.46, body, 0.03, pinch=0.25)]
+                lw, lh, lz = 0.28, 0.42, 0.02
+                d = 0.12
+            elif f == 'pouch':
+                parts = [soft_box('Pouch', 0.16, 0.07, 0.24, body, 0.012, pinch=0.15)]
+                lw, lh, lz = 0.142, 0.213, 0.01
+                d = 0.07
+            elif f in ('box', 'block', 'carton'):
+                w, d, h = {'box': (0.11, 0.06, 0.165), 'block': (0.22, 0.11, 0.3), 'carton': (0.3, 0.3, 0.42)}[f]
+                parts = [soft_box(f.title(), w, d, h, kraft if f == 'carton' else body, 0.004)]
+                lw, lh = (0.24, 0.36) if f == 'carton' else (w * 0.95, w * 0.95 * 1.5)
+                lz = (h - lh) / 2
+            elif f in ('card', 'bigcard'):
+                # Hand tools come boxed, label to the front (shears and saws in the bigger boxes)
+                w, d, h = (0.12, 0.06, 0.18) if f == 'card' else (0.15, 0.07, 0.225)
+                parts = [soft_box('ToolBox', w, d, h, body, 0.004)]
+                lw, lh = w * 0.95, w * 0.95 * 1.5
+                lz = (h - lh) / 2
+            elif f == 'poolbox':  # the inflatable pool, sold folded in a printed carton
+                parts = [soft_box('PoolBox', 0.46, 0.3, 0.34, body, 0.005)]
+                lw, lh = 0.2, 0.3
+                lz = 0.02
+                d = 0.3
+            elif f in ('kit', 'mower'):
+                w, d, h = (0.18, 0.08, 0.27) if f == 'kit' else (0.5, 0.38, 0.42)
+                parts = [soft_box('Carton', w, d, h, body if f == 'kit' else kraft, 0.004)]
+                lw, lh = (w * 0.95, w * 1.425) if f == 'kit' else (0.26, 0.39)
+                lz = (h - lh) / 2
+            elif f == 'long':
+                parts, tag_z = long_tool(e.get('kind', ''), e['name'], m)
+                lw, lh, lz, d = 0.09, 0.135, tag_z, 0.034
+            else:  # bottle or spray: a flat-sided plastic bottle, label on the front
+                h = 0.15 if f == 'bottle' else 0.17
+                parts = [soft_box('Bottle', 0.085, 0.05, h, white, 0.014)]
+                neck = lathe('Neck', [(0, h - 0.01), (0.016, h - 0.01), (0.016, h + 0.015), (0, h + 0.015)], white)
+                parts.append(neck)
+                if f == 'bottle':
+                    parts.append(lathe('Cap', [(0, h + 0.012), (0.02, h + 0.012), (0.02, h + 0.04), (0, h + 0.04)], body))
+                else:
+                    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.015, h + 0.04))
+                    head = bpy.context.object
+                    head.scale = (0.035, 0.08, 0.045)
+                    head.data.materials.append(body)
+                    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.035, h + 0.005))
+                    trig = bpy.context.object
+                    trig.scale = (0.012, 0.012, 0.04)
+                    trig.data.materials.append(body)
+                    parts += [head, trig]
+                lw, lh, lz = 0.07, 0.105, 0.02
+                d = 0.05
+            lab = flat_quad(f'Label_{e["slug"]}', lw, lh, mats[e['sheet']])
+            for i, co in enumerate([(u0, v0), (u1, v0), (u1, v1), (u0, v1)]):
+                lab.data.uv_layers[0].data[i].uv = co
+            lab.location = (0, -d / 2 - 0.003, lz)
+            name = f'prod_{e["slug"]}'
+            c = proto(name, parts + [lab])
+            c['product'] = e['slug']
+            if 'tag' in e:  # on a table where every product has a shelf tag
+                TAGS[name] = tag_uv()
+            PRODUCTS[slug].append((name, f))
 
 
 def packet_image(kind, k):
@@ -427,10 +795,8 @@ def flat_quad(name, w, h, mat, thick=0.0):
 def make_props(m):
     tmp = bpy.context.scene.collection
     # Seed packets
-    for kind in ('flower', 'vegetable', 'herb', 'fruit', 'tree'):
-        for k in range(4):
-            mat = image_mat(f'PacketMat_{kind}_{k}', packet_image(kind, k), 0.45)
-            proto(f'packet_{kind}', [flat_quad(f'packet_{kind}_{k}', 0.095, 0.145, mat, 0.004)])
+    seed_packets()
+    product_packs(m)
     # Sacks of potting mix, fertiliser, cocopeat, bark
     for kind in ('mix', 'fert', 'cocopeat', 'bark'):
         bpy.ops.mesh.primitive_cube_add(size=1)
@@ -1300,14 +1666,301 @@ def stock_shelf(slug, cx, cy, m, c):
             for k in range(3):  # same-size stack, the outer (bottom) pot printed and facing the aisle
                 pot_instance(style + '_brand' if k == 0 else style, (x, cy, z + k * 0.05), 0.15, c,
                              rot=((x * 7.31) % 0.7) - 0.35 if k == 0 else None, tall=1.375)
+        elif slug == 'garden-tools' and slug in PRODUCTS:
+            pass  # the table code puts the mower cartons here
+        elif slug == 'potting-mix-fertilizers' and slug in PRODUCTS:
+            random.choice('abc'), random.uniform(-0.2, 0.2)  # same draws as before, so other tables don't move
         elif slug == 'potting-mix-fertilizers':
             place(random.choice(['sack_mix', 'sack_fert', 'sack_cocopeat']), (x, cy, z), c, height=0.42, rot=random.uniform(-0.2, 0.2))
         elif parent == 'seeds':
             place('carton', (x, cy, z), c, rot=random.uniform(-0.1, 0.1))
+        elif slug == 'garden-decor' and slug in PRODUCTS:
+            pass  # the table code puts spare shade net rolls and pool boxes here
+        elif slug == 'pest-control' and slug in PRODUCTS:
+            random.uniform(-0.1, 0.1), random.choice(kit.VARIANTS['carton'])  # the old carton's draws; sprays go here
+        elif slug == 'watering-tools' and slug in PRODUCTS:
+            pass  # the table code stocks the shelf with the real sprayers, cans and hoses
         elif slug in ('watering-tools',):
             place('watering_can_metal_01', (x, cy, z), c, width=0.4)
         else:
             place('carton', (x, cy, z), c, rot=random.uniform(-0.1, 0.1))
+
+
+def real_products(slug, cx, cy, top, c):
+    """Lay out every product of the category like a garden shop: big bags on the lower shelf, boxes and bottles
+    at the front of the table, pouches behind them, the rest on the raised step. Labels face the aisle."""
+    rnd = random.Random(slug)
+    by = {}
+    for name, f in PRODUCTS[slug]:
+        by.setdefault(f, []).append(name)
+
+    def row(names, y, z, gap, widths):
+        total = sum(widths[n] for n in names) + gap * (len(names) - 1)
+        x = cx - total / 2
+        for n in names:
+            x += widths[n] / 2
+            place(n, (x, y, z), c, rot=rnd.uniform(-0.08, 0.08))
+            x += widths[n] / 2 + gap
+
+    width = {n: kit.VARIANTS[n][0]['width'] for n, _ in PRODUCTS[slug]}
+    big = by.get('bag', []) + by.get('block', []) + by.get('carton', [])
+    shelf = 0.235
+    row(big[:6], cy - 0.3, shelf, 0.04, width)
+    row(big[6:], cy + 0.18, shelf, 0.0, width)
+    row(by.get('box', []) + by.get('bottle', []), cy - 0.47, top, 0.025, width)
+    pouches = by.get('pouch', [])
+    row(pouches[:12], cy - 0.22, top, 0.03, width)
+    row(pouches[12:] + by.get('spray', []), cy + 0.2, top + 0.265, 0.05, width)
+
+
+def real_tools(slug, cx, cy, top, m, c):
+    """Garden tools like a garden shop: the tools themselves on a three-step stand (pruners low, hand tools in the
+    middle, hedge shears on top), each leaning back on a small black foot with its name tag on the step edge;
+    long tools standing in two galvanised buckets at the front corners, kits along the front, boxed tools and
+    the reel mower carton on the lower shelf, the lawn mower standing at the end of the table."""
+    rnd = random.Random(slug)
+    by = {}
+    for name, f in PRODUCTS[slug]:
+        by.setdefault(f, []).append(name)
+    width = {n: kit.VARIANTS[n][0]['width'] for n, _ in PRODUCTS[slug]}
+
+    def take(*forms):
+        return [n for f in forms for n in by.get(f, [])]
+
+    foot = solid('ToolFoot', (0.03, 0.03, 0.03), 0.4)
+    steps = [take('t_pruner'), take('t_cultivator', 't_trowel', 't_transplanter', 't_sickle'), take('t_hedge')]
+    for step, names in enumerate(steps):
+        sy, sh = cy - 0.02 + step * 0.2, 0.3 + step * 0.2   # the lowest step clears the kits in front
+        box('ToolStep', (TABLE_W - 0.2, 0.2, sh), (cx, sy, top + sh / 2), m['oak'], c)
+        total = sum(width[n] for n in names)
+        gap = min(0.12, (TABLE_W - 0.4 - total) / max(len(names) - 1, 1))
+        x = cx - (total + gap * (len(names) - 1)) / 2
+        for n in names:
+            x += width[n] / 2
+            box('ToolFoot', (min(width[n] * 0.8, 0.12), 0.05, 0.012), (x, sy - 0.03, top + sh + 0.006), foot, c)
+            e = place(n, (x, sy - 0.03, top + sh + 0.012), c, rot=rnd.uniform(-0.04, 0.04))
+            e.rotation_euler.x = math.radians(-12)   # leaning back, face up to the aisle
+            shelf_tag(n, (x, sy - 0.104, top + sh - 0.045), c)
+            x += width[n] / 2
+            x += gap
+    # Long tools in buckets at the front corners, leaning out a little, tags to the aisle
+    longs = by.get('long', [])
+    zinc = solid('Galvanised', (0.5, 0.52, 0.53), 0.35, 0.8)
+    for b, sx in enumerate((-1, 1)):
+        bx, by_ = cx + sx * 1.05, cy - 0.36
+        t = lathe('Bucket', [(0, 0), (0.15, 0), (0.17, 0.28), (0.175, 0.28), (0.155, 0.005), (0, 0.005)], zinc)
+        t.location = (bx, by_, top)
+        link(t, c)
+        for k, n in enumerate(longs[b::2]):
+            a = k * math.tau / 5 + 0.4
+            e = place(n, (bx + 0.07 * math.cos(a), by_ + 0.07 * math.sin(a), top + 0.02), c, rot=rnd.uniform(-0.15, 0.15))
+            e.rotation_euler.x = math.radians(rnd.uniform(-2, 4))
+            e.rotation_euler.y = math.radians(sx * rnd.uniform(2, 6))
+    kits = by.get('kit', [])
+    total = sum(width[n] for n in kits) + 0.04 * (len(kits) - 1)
+    x = cx - total / 2
+    for n in kits:
+        x += width[n] / 2
+        place(n, (x, cy - 0.42, top), c, rot=rnd.uniform(-0.06, 0.06))
+        x += width[n] / 2 + 0.04
+    # Lower shelf: the reel mower carton and the boxed tools (no model like them), tags printed on the boxes
+    low = take('mower', 'card', 'bigcard')
+    total = sum(width[n] for n in low) + 0.04 * (len(low) - 1)
+    x = cx - total / 2
+    for n in low:
+        x += width[n] / 2
+        place(n, (x, cy - 0.15, 0.235), c, rot=rnd.uniform(-0.05, 0.05))
+        x += width[n] / 2 + 0.04
+    # The lawn mower stands on the floor at the end of the table, handle to the back
+    for k, n in enumerate(take('t_mower')):
+        place(n, (cx - TABLE_W / 2 - 0.3, cy - 0.15 + k * 0.6, 0), c, rot=0)
+        shelf_tag(n, (cx - TABLE_W / 2 + 0.09, cy - TABLE_D / 2 - 0.004, TABLE_H - 0.02), c)
+
+
+def shelf_tag(name, loc, c, tilt=0.0, turn=0.0):
+    """The product's name tag, facing the aisle (tilt leans it back, for tags standing on a table; turn spins it
+    about the vertical, e.g. pi/2 to face +x from a wall stand)."""
+    mtl, uv = TAGS[name]
+    t = flat_quad('ShelfTag', 0.12, 0.045, mtl)
+    for i, co in enumerate(uv):
+        t.data.uv_layers[0].data[i].uv = co
+    t.location = loc
+    t.rotation_euler = (-tilt, 0, turn)
+    link(t, c)
+
+
+def real_watering(slug, cx, cy, top, m, c):
+    """Watering products as themselves, like a garden shop: cans across the front, sprayers and bottles behind,
+    spray guns, nozzles, sprinklers and stakes on a three-step stand with wands at its ends, big sprayers and
+    hoses on the lower shelf. Every product has its name tag on the shelf edge in front of it."""
+    rnd = random.Random(slug)
+    by = {}
+    for name, f in PRODUCTS[slug]:
+        by.setdefault(f[2:], []).append(name)
+    width = {n: kit.VARIANTS[n][0]['width'] for n, _ in PRODUCTS[slug]}
+
+    def take(*forms):
+        return [n for f in forms for n in by.get(f, [])]
+
+    def row(names, y, z, gap, tag):
+        """Place along x, centred; tag(x, n) puts the name tag for each."""
+        total = sum(width[n] for n in names) + gap * (len(names) - 1)
+        x = cx - total / 2
+        for n in names:
+            x += width[n] / 2
+            place(n, (x, y, z), c, rot=rnd.uniform(-0.04, 0.04))
+            tag(x, n)
+            x += width[n] / 2 + gap
+
+    edge = cy - TABLE_D / 2 - 0.004
+    # Lower shelf: big sprayers and 5 litre cans in front, tags on the shelf edge; hoses and reel behind
+    row(take('knapsack', 'shoulder', 'pump5', 'can_big'), cy - 0.28, 0.235, 0.04,
+        lambda x, n: shelf_tag(n, (x, cy - (TABLE_D - 0.1) / 2 - 0.004, 0.2), c))
+    row(take('reel', 'hose', 'drip', 'holder'), cy + 0.22, 0.235, 0.05,
+        lambda x, n: shelf_tag(n, (x, cy - 0.02, 0.24), c, tilt=math.radians(60)))
+    # Table front: decorative cans and the pitcher, tags on the table edge
+    row(take('can_deco', 'pitcher'), cy - 0.43, top, 0.06, lambda x, n: shelf_tag(n, (x, edge, TABLE_H - 0.02), c))
+    # Behind them: pressure sprayers, misters and bottles, tags standing on the table
+    row(take('pump1', 'pump2', 'battery', 'foam', 'mister', 'mistio', 'trigger_bottle', 'tele_bottle'), cy - 0.17, top, 0.05,
+        lambda x, n: shelf_tag(n, (x, cy - 0.29, top + 0.004), c, tilt=math.radians(65)))
+    # Three steps across the back (high enough to show over the sprayers)
+    steps = [take('gun', 'nozzle', 'brass', 'connector'), take('osc', 'rotary', 'impulse', 'stand', 'timer'),
+             take('stake_display', 'stakes3', 'stakes2', 'stake', 'blumat', 'spikes', 'meter')]
+    for k, names in enumerate(steps):
+        sy, sh = cy + 0.06 + k * 0.17, 0.26 + k * 0.15
+        box('WaterStep', (TABLE_W - 0.2, 0.17, sh), (cx, sy, top + sh / 2), m['oak'], c)
+        row(names, sy - 0.01, top + sh, 0.05, lambda x, n, sy=sy, sh=sh: shelf_tag(n, (x, sy - 0.089, top + sh - 0.045), c))
+    # Wands stand at the ends of the top step
+    sy, sh = cy + 0.06 + 2 * 0.17, 0.26 + 2 * 0.15
+    for k, n in enumerate(take('wand')):
+        x = cx + (-1.08 + 0.12 * k if k < 2 else 0.96 + 0.12 * (k - 2))
+        place(n, (x, sy - 0.01, top + sh), c, rot=rnd.uniform(-0.3, 0.3))
+        shelf_tag(n, (x, sy - 0.089, top + sh - 0.045), c)
+
+
+def real_pest(slug, cx, cy, top, m, c):
+    """Pest control like a garden shop: the spray bottles in a row on the raised step at the back, two facings of
+    each gel box, tube and small bottle along the front, granule pouches and the two traps in the middle row,
+    every product with its name tag; spare stock of the sprays on the lower shelf."""
+    rnd = random.Random(slug)
+    by = {}
+    for name, f in PRODUCTS[slug]:
+        by.setdefault(f, []).append(name)
+    width = {n: kit.VARIANTS[n][0]['width'] for n, _ in PRODUCTS[slug]}
+
+    def take(*forms):
+        return [n for f in forms for n in by.get(f, [])]
+
+    def row(names, y, z, gap, tag=None, facings=1):
+        """Place along x, centred, each product `facings` times side by side; tag(x, n) under the first."""
+        total = sum(width[n] * facings for n in names) + gap * (len(names) - 1) + 0.01 * (facings - 1) * len(names)
+        x = cx - total / 2
+        for n in names:
+            x0 = x
+            for f in range(facings):
+                place(n, (x + width[n] / 2, y, z), c, rot=rnd.uniform(-0.05, 0.05))
+                x += width[n] + 0.01
+            x -= 0.01
+            if tag:
+                tag((x0 + x) / 2, n)
+            x += gap
+
+    edge = cy - TABLE_D / 2 - 0.004
+    sprays = take('p_spray')
+    ry = cy + TABLE_D * 0.26
+    # Back step: one of each spray, its tag lying on the step in front of it
+    row(sprays, ry - 0.02, top + 0.265, 0.07,
+        lambda x, n: shelf_tag(n, (x, ry - 0.16, top + 0.27), c, tilt=math.radians(65)))
+    # Front: gel boxes, the tube and the small bottles, two of each, tags on the table edge
+    row(take('box', 'p_tube', 'p_bottle'), cy - 0.42, top, 0.05,
+        lambda x, n: shelf_tag(n, (x, edge, TABLE_H - 0.02), c), facings=2)
+    # Middle: the cage, three granule pouches, the solar trap (tags standing on the table in front)
+    tagged = set()
+
+    def mid_tag(x, n):
+        if n not in tagged:
+            tagged.add(n)
+            shelf_tag(n, (x, cy - 0.29, top + 0.004), c, tilt=math.radians(65))
+    row(take('p_pouch') * 3, cy - 0.12, top, 0.1, mid_tag)
+    # The traps on low oak blocks at either side, so they show over the front row
+    for n, x in zip(take('p_cage') + take('p_solartrap'), (cx - 0.82, cx + 0.72)):
+        box('TrapBlock', (max(width[n], 0.16) + 0.06, 0.2, 0.12), (x, cy - 0.12, top + 0.06), m['oak'], c)
+        place(n, (x, cy - 0.12, top + 0.12), c, rot=0)
+        shelf_tag(n, (x, cy - 0.224, top + 0.075), c)
+    # Spare stock of the sprays on the lower shelf, two deep
+    for k in range(2):
+        row(sprays[:12], cy - 0.2 + k * 0.28, 0.235, 0.09)
+
+
+def real_bulbs(slug, cx, cy, top, m, c):
+    """Flower bulbs sold loose: a tray per variety, ten along the raised step and the rest across the front,
+    each with its photo card standing at the back."""
+    names = [n for n, _ in PRODUCTS[slug]]
+    rnd = random.Random(slug)
+    back, front = names[:10], names[10:]
+    ry = cy + TABLE_D * 0.26
+    for row, y, z in ((back, ry - 0.02, top + 0.265), (front, cy - 0.33, top)):
+        step = min(0.245, (TABLE_W - 0.3) / max(len(row), 1))
+        for k, n in enumerate(row):
+            place(n, (cx + (k - (len(row) - 1) / 2) * step, y, z), c, rot=rnd.uniform(-0.03, 0.03))
+
+
+def decor_products():
+    by = {}
+    for name, f in PRODUCTS.get('garden-decor', []):
+        by.setdefault(f, []).append(name)
+    return by
+
+
+def real_decor(slug, cx, cy, top, m, c):
+    """Garden decor: the pebble pouches along the raised step, a dish of each one's pebbles at the front, the shade
+    net roll and the pool's box in the middle, spare rolls and boxes on the lower shelf. Every product is tagged."""
+    by = decor_products()
+    rnd = random.Random(slug)
+    width = {n: kit.VARIANTS[n][0]['width'] for n, _ in PRODUCTS['garden-decor']}
+    pebbles = by.get('d_pebbles', [])
+    ry = cy + TABLE_D * 0.26
+    edge = cy - TABLE_D / 2 - 0.004
+    gap = 0.1
+    xs = [cx + (k - (len(pebbles) - 1) / 2) * 0.32 for k in range(len(pebbles))]
+    for n, x in zip(pebbles, xs):
+        place(n, (x, ry - 0.02, top + 0.265), c, rot=rnd.uniform(-0.05, 0.05))
+        place(n.replace('prod_', 'dish_'), (x, cy - 0.42, top), c, rot=rnd.uniform(0, math.tau))
+        shelf_tag(n, (x, edge, TABLE_H - 0.02), c)
+    for n, x in zip(by.get('d_net', []) + by.get('poolbox', []), (cx - 0.55, cx + 0.7)):
+        place(n, (x, cy - 0.1, top), c, rot=0)
+        shelf_tag(n, (x, cy - 0.3, top + 0.004), c, tilt=math.radians(65))
+    stock = by.get('d_net', []) * 2 + by.get('poolbox', []) * 2
+    for k, n in enumerate(stock):
+        place(n, (cx - 0.85 + k * 0.56, cy - 0.05, 0.235), c, rot=0)
+
+
+def real_gazebo(cx, cy, top, m, c):
+    """Under the gazebo: the cotton swings hanging from a steel bar along the back, the hammock on its stand in
+    front, name tags on the platform's front edge."""
+    by = decor_products()
+    beam('SwingBar', (cx - 1.12, cy + 0.5, top + 2.22), (cx + 1.12, cy + 0.5, top + 2.22), 0.03, m['steel'], c)
+    edge = cy - (TABLE_D + 0.4) / 2 - 0.004
+    swings = by.get('d_swing_double', []) + by.get('d_swing_soft', []) + by.get('d_swing_rope', [])
+    for n, x in zip(swings, (cx - 0.68, cx + 0.12, cx + 0.8)):
+        place(n, (x, cy + 0.5, top + 0.42), c, rot=0)   # rope top meets the bar
+        shelf_tag(n, (x, edge, 0.11), c)
+    for n in by.get('d_hammock', []):
+        place(n, (cx, cy - 0.3, top), c, rot=0)
+        shelf_tag(n, (cx - 0.35, edge, 0.11), c)
+
+
+def real_bbq(cx, cy, top, m, c):
+    """Barbecue grills on the platform: the barrel and the kettle on its stand at the back, the portable kettle
+    and the briefcase grill in front, name tags on the platform's front edge."""
+    by = decor_products()
+    edge = cy - (TABLE_D + 0.4) / 2 - 0.004
+    spots = [('d_grill_barrel', cx - 0.6, cy + 0.25), ('d_grill_kettle', cx + 0.75, cy + 0.25),
+             ('d_grill_briefcase', cx - 0.45, cy - 0.45), ('d_grill_portable', cx + 0.5, cy - 0.45)]
+    for f, x, y in spots:
+        for n in by.get(f, []):
+            place(n, (x, y, top), c, rot=0)
+            shelf_tag(n, (x, edge, 0.11), c)
 
 
 def fill_table(slug, cx, cy, m, c):
@@ -1325,20 +1978,23 @@ def fill_table(slug, cx, cy, m, c):
             potted(p, c, random.choice(kinds), R(hmin, hmax) * 1.1, pot_r=pr, pot=random.choice(pots), mats=m)
 
     def packets(kind):
-        # A three-step wooden stand across the back, each step lined with packets leaning back
+        # A three-step wooden stand across the back, each step lined with packets leaning back.
+        # Every spot shows the next real product of the category, in catalogue order.
+        n = iter(range(10 ** 6))
         for step in range(3):
             sy = cy + TABLE_D * 0.05 + step * 0.17
             sz = top + step * 0.13
             box('PacketStep', (TABLE_W - 0.25, 0.17, 0.13 + step * 0.13), (cx, sy, top + (0.13 + step * 0.13) / 2), m['oak'], c)
             for k in range(11):
-                e = place(f'packet_{kind}', (cx - 1.13 + k * 0.226, sy - 0.03, sz + 0.13), c, height=0.2, rot=math.radians(random.uniform(-3, 3)))
+                e = place(f'packet_{kind}', (cx - 1.13 + k * 0.226, sy - 0.03, sz + 0.13), c, height=0.2, rot=math.radians(random.uniform(-3, 3)), variant=next(n))
                 e.rotation_euler.x = math.radians(-12)
         # Kraft trays of packets standing upright at the front
         for k in range(4):
             tx = cx - 0.9 + k * 0.6
             place('tray', (tx, cy - 0.38, top), c, rot=0)
+            v = next(n)  # a tray holds a stack of one product, like a shop's display box
             for j in range(5):
-                e = place(f'packet_{kind}', (tx - 0.12 + j * 0.06, cy - 0.38, top + 0.012), c, height=0.17, rot=0)
+                e = place(f'packet_{kind}', (tx, cy - 0.38 - 0.06 + j * 0.03, top + 0.012), c, height=0.17, rot=0, variant=v)
                 e.rotation_euler.x = math.radians(-18)
 
     if slug == 'indoor-plants':
@@ -1379,6 +2035,12 @@ def fill_table(slug, cx, cy, m, c):
         if slug == 'tree-grass-seeds':
             potted((cx + 1.05, cy - 0.3, top), c, 'pine_sapling_small', 0.5, pot_r=0.1, pot='terracotta', mats=m)
             potted((cx - 1.05, cy - 0.3, top), c, 'grass_medium_02', 0.3, pot_r=0.1, pot='terracotta', mats=m)
+    elif slug == 'tiger-lily-bulbs' and slug in PRODUCTS:
+        for k in range(3):  # the same draws as the old crates, so later tables don't move
+            random.choice(kit.VARIANTS['wooden_crate_01'])
+            for j in range(14):
+                R(-0.25, 0.25), R(-0.12, 0.12), R(0.06, 0.08), random.choice(kit.VARIANTS['bulb']), random.uniform(0, math.tau)
+        real_bulbs(slug, cx, cy, top, m, c)
     elif slug == 'tiger-lily-bulbs':
         for k in range(3):
             bx = cx - 0.8 + k * 0.8
@@ -1441,11 +2103,19 @@ def fill_table(slug, cx, cy, m, c):
         for x in (-0.8, 0.0, 0.8):
             e = place('plant_stand', (cx + x, cy, top), c, height=R(0.55, 0.75))
             potted((cx + x, cy, top + e['top']), c, random.choice(['potted_plant_02', 'calathea_orbifolia_01']), 0.5, pot_r=0.14, pot='white', mats=m)
+    elif slug == 'potting-mix-fertilizers' and slug in PRODUCTS:
+        for k in range(5):  # the same random draws as the old sack display, so other tables don't move
+            random.choice('abcd'), random.uniform(-0.15, 0.15)
+        for k in range(4):
+            random.choice('ab'), random.uniform(-0.2, 0.2)
+        real_products(slug, cx, cy, top, c)
     elif slug == 'potting-mix-fertilizers':
         for k in range(5):
             place(random.choice(['sack_mix', 'sack_fert', 'sack_cocopeat', 'sack_bark']), (cx - 1.0 + k * 0.5, cy - 0.2, top), c, rot=R(-0.15, 0.15))
         for k in range(4):
             place(random.choice(['sack_mix', 'sack_fert']), (cx - 0.75 + k * 0.5, cy + 0.3, 0.24), c, rot=R(-0.2, 0.2), height=0.45)
+    elif slug == 'garden-tools' and slug in PRODUCTS:
+        real_tools(slug, cx, cy, top, m, c)
     elif slug == 'garden-tools':
         box('Pegboard', (TABLE_W - 0.2, 0.04, 0.9), (cx, cy + TABLE_D / 2 - 0.05, top + 0.55), m['oak'], c)
         for row in range(2):
@@ -1454,12 +2124,21 @@ def fill_table(slug, cx, cy, m, c):
                 e.rotation_euler = (math.radians(90), 0, 0)
         for p in grid(cx, cy, top, 8, 2):
             place(random.choice(['tool_trowel', 'tool_fork', 'tool_pruner']), p, c, width=random.uniform(0.28, 0.34), rot=random.uniform(-0.4, 0.4))
+    elif slug == 'watering-tools' and slug in PRODUCTS:
+        real_watering(slug, cx, cy, top, m, c)
     elif slug == 'watering-tools':
         for p in grid(cx, cy, top, 4, 1):
             place('watering_can_metal_01', p, c, width=R(0.4, 0.46))
         place('hose_reel', (cx + 0.8, cy + 0.3, top + 0.24), c, rot=0)
         for p in riser(cx, cy, top, 3)[:2]:
             place('spray_bottle', p, c)
+    elif slug == 'garden-decor' and 'garden-decor' in PRODUCTS:
+        real_decor(slug, cx, cy, top, m, c)
+    elif slug == 'gazebos' and 'garden-decor' in PRODUCTS:
+        place('gazebo', (cx, cy, top), c, rot=0, height=2.35)
+        real_gazebo(cx, cy, top, m, c)
+    elif slug == 'barbeque-grills' and 'garden-decor' in PRODUCTS:
+        real_bbq(cx, cy, top, m, c)
     elif slug in ('garden-decor', 'pebbles'):
         for p in grid(cx, cy, top, 4, 2):
             place('pebble_bowl', p, c, width=random.uniform(0.4, 0.48))
@@ -1470,6 +2149,11 @@ def fill_table(slug, cx, cy, m, c):
     elif slug == 'barbeque-grills':
         for x in (-0.7, 0.7):
             place('bbq', (cx + x, cy, top), c)
+    elif slug == 'pest-control' and slug in PRODUCTS:
+        for p in grid(cx, cy, top, 9, 2) + riser(cx, cy, top, 8):  # the same draws as before, so other tables don't move
+            a = random.choice(['spray_bottle', 'spray_bottle', 'bottle'])
+            random.uniform(0.24, 0.3), random.choice(kit.VARIANTS[a]), random.uniform(0, math.tau)
+        real_pest(slug, cx, cy, top, m, c)
     elif slug == 'pest-control':
         for p in grid(cx, cy, top, 9, 2) + riser(cx, cy, top, 8):
             place(random.choice(['spray_bottle', 'spray_bottle', 'bottle']), p, c, height=random.uniform(0.24, 0.3))
@@ -1501,6 +2185,78 @@ def area_sign(area, m):
     text('AreaTitle', area['title'], 'Trebuchet MS Bold.ttf', 0.46, (cx, cy - 0.06, 4.1), (math.radians(90), 0, 0), m['cream'], c, extrude=0.006)
 
 
+STAND_STEPS, STAND_RUN, STAND_RISE = 5, 0.3, 0.2   # the wall stands' treads: count, depth, height each
+STAND_BACK = -HW + 0.1                                  # the stands' backs, against the left glass wall
+STAND_D = STAND_STEPS * STAND_RUN
+
+
+def wall_stand(slug, y0, y1, m, c):
+    """A stepped oak stand against the left wall, from y0 to y1, its treads rising towards the wall and facing
+    the aisle (+x), with a warm light strip along the foot of each riser. Returns the treads as
+    (centre x, top z) from the lowest (front) to the highest (back)."""
+    L = y1 - y0
+    yc = (y0 + y1) / 2
+    glow = bpy.data.materials.get('StandGlow') or principled('StandGlow', (1.0, 0.7, 0.4, 1), 0.5, emission=(1.0, 0.62, 0.3, 1), strength=4.0)
+    treads = []
+    for i in range(STAND_STEPS):
+        front = STAND_BACK + (STAND_STEPS - i) * STAND_RUN
+        box('StandStep', (front - STAND_BACK, L, STAND_RISE), ((STAND_BACK + front) / 2, yc, i * STAND_RISE + STAND_RISE / 2), m['oak'], c)
+        box('StandGlow', (0.012, L - 0.04, 0.012), (front + 0.006, yc, i * STAND_RISE + 0.008), glow, c)
+        treads.append((front - STAND_RUN / 2, (i + 1) * STAND_RISE))
+    return treads
+
+
+def wall_sign(title, x, y, m, c):
+    """The stand's name on an oak board high on the wall at its entrance end, turned to be read from the
+    entrance and the aisle."""
+    tmp = collection('WallSignTmp')
+    box('SignBoard', (1.85, 0.05, 0.4), (0, 0, 0), m['oak_dark'], tmp)
+    size = 0.19 if len(title) < 18 else 0.16 if len(title) < 24 else 0.13
+    text('Label', title, 'Trebuchet MS Bold.ttf', size, (0, -0.03, 0), (math.radians(90), 0, 0), m['cream'], tmp, extrude=0.004)
+    beam('SignHanger', (-0.7, 0.0, 0.2), (-0.7, 0.0, 0.9), 0.02, m['steel'], tmp)
+    beam('SignHanger', (0.7, 0.0, 0.2), (0.7, 0.0, 0.9), 0.02, m['steel'], tmp)
+    place_m = Matrix.Translation((x, y, 2.75)) @ Matrix.Rotation(math.radians(50), 4, 'Z')
+    for o in list(tmp.objects):
+        o.matrix_world = place_m @ o.matrix_world
+        tmp.objects.unlink(o)
+        c.objects.link(o)
+    bpy.data.collections.remove(tmp)
+
+
+def stand_products(slug, y0, y1, treads, m, c):
+    """Fill a wall stand: the category's real plants by height (small ones low at the front, the tallest on the
+    top step), each with its name tag on the riser below it; categories not done yet keep sample plants."""
+    rnd = random.Random(slug)
+    L = y1 - y0
+    real = [n for n, f in PRODUCTS.get(slug, []) if f == 'pl']
+    if real:
+        real.sort(key=lambda n: PLANT_INFO[n]['height'])
+        share = [0.27, 0.24, 0.21, 0.15, 0.13]   # more, smaller plants on the low treads
+        caps = [round(len(real) * f) for f in share]
+        k = 0
+        for i, (x, z) in enumerate(treads):
+            row = real[k:k + caps[i]] if i < len(treads) - 1 else real[k:]
+            k += len(row)
+            for j, n in enumerate(row):
+                y = y0 + (j + 0.5) * L / len(row)
+                place(n, (x - 0.02, y, z), c, rot=math.pi / 2 + rnd.uniform(-0.4, 0.4))
+                shelf_tag(n, (x + STAND_RUN / 2 + 0.004, y, z - 0.045), c, turn=math.pi / 2)
+        return
+    kinds = {'xl-plants': ['potted_plant_01', 'potted_plant_02'], 'low-light-plants': ['fern_02', 'calathea_orbifolia_01', 'potted_plant_04'],
+             'plant-bundles': ['potted_plant_04', 'calathea_orbifolia_01', 'anthurium_botany_01']}.get(slug, ['potted_plant_04'])
+    big = slug == 'xl-plants'
+    for i, (x, z) in enumerate(treads):
+        count = max(2, int(L / (0.55 if big else 0.32)))
+        for j in range(count):
+            y = y0 + (j + 0.5) * L / count
+            plant = rnd.choice(kinds)
+            h = rnd.uniform(0.9, 1.3) if big else rnd.uniform(0.3, 0.45) * (1 + 0.1 * i)
+            pr = 0.13 if big else 0.1
+            pot = rnd.choice(['white', 'cream', 'grey']) + '_brand'
+            soil = pot_instance(pot, (x, y, z), pr, c, rot=math.pi / 2 + rnd.uniform(-0.3, 0.3))
+            place(plant, (x, y, z + soil - 0.03), c, height=h, rot=rnd.uniform(0, math.tau))
+
+
 def layout_tables(m):
     """One table per subcategory, two columns per area, front to back; returns the list for the website."""
     tables = []
@@ -1509,6 +2265,8 @@ def layout_tables(m):
         area_sign(area, m)
         subs = []
         for s in CHILDREN.get(area['slug'], []):
+            if s['slug'] in SKIP_TABLES:
+                continue
             # Sub-groups with their own children (Shop by Location, Garden Decor) are one table each,
             # except garden decor's big items (gazebo, BBQ), which get their own.
             subs.append(s)
@@ -1518,13 +2276,39 @@ def layout_tables(m):
         (x0, x1), (y0, y1) = area['x'], area['y']
         cols = (x0 + 1.9, x1 - 1.9)
         step = (y1 - y0 - 1.4) / max(rows - 1, 1) if rows > 1 else 0
+        # The left wall's plant categories stand on stepped wall stands, lengths by how much they hold
+        walls = [s for s in subs if s['slug'] in WALL_STANDS]
+        share = {'indoor-plants': 4.6, 'xl-plants': 2.8, 'plant-bundles': 1.0, 'low-light-plants': 3.6}
+        spans, ys = {}, y0 + 0.1
+        for s in walls:
+            spans[s['slug']] = (ys, ys + share[s['slug']])
+            ys += share[s['slug']] + 0.2
         for i, s in enumerate(subs):
             col, row = i // rows, i % rows
             cx, cy = cols[col], y0 + 1.2 + row * step
+            if s['slug'] in spans:
+                # build the old table out of sight and throw it away, so the random draws (and so the look of
+                # every later table) stay exactly as before
+                ghost = collection('Ghost')
+                fill_table(s['slug'], cx, cy, m, ghost)
+                for o in list(ghost.objects):
+                    bpy.data.objects.remove(o)
+                bpy.data.collections.remove(ghost)
+                sy0, sy1 = spans[s['slug']]
+                state = random.getstate()   # the stand draws its own; the rest of the layout must not notice
+                treads = wall_stand(s['slug'], sy0, sy1, m, c)
+                stand_products(s['slug'], sy0, sy1, treads, m, c)
+                random.setstate(state)
+                wall_sign(s['name'], STAND_BACK + 0.55, sy0 + 0.5, m, c)
+                tables.append({'slug': s['slug'], 'name': s['name'], 'parent': area['slug'], 'parentName': area['title'],
+                               'count': s['count'], 'x': STAND_BACK + STAND_D / 2, 'y': (sy0 + sy1) / 2,
+                               'facing': 'x', 'depth': STAND_D, 'length': sy1 - sy0})
+                continue
             fill_table(s['slug'], cx, cy, m, c)
             label_sign(cx, cy, s['name'], m, c, row)
             tables.append({'slug': s['slug'], 'name': s['name'], 'parent': area['slug'], 'parentName': area['title'],
                            'count': s['count'], 'x': cx, 'y': cy})
+    random.seed(2112)  # everything after the tables keeps its look whatever the tables draw
     return tables
 
 
@@ -1654,6 +2438,23 @@ def cameras():
         'pots': ((1.0, -14.0, 1.62), (8.0, -6.0, 1.2), 20),
         'seeds': ((-1.0, 5.0, 1.62), (-8.0, 11.0, 1.2), 20),
         'care': ((1.0, 5.0, 1.62), (8.0, 11.0, 1.2), 20),
+        'seeds_close': ((-9.6, 6.6, 1.45), (-10.3, 8.4, 0.95), 30),   # the flower seed packets, close enough to read
+        'care_close': ((4.3, 6.45, 1.4), (4.5, 8.3, 0.6), 24),         # potting mix & fertiliser packs
+        'tools_close': ((4.3, 8.7, 1.55), (4.5, 11.0, 1.2), 22),       # garden tools: tools on steps, buckets, kits
+        'tools_end': ((3.4, 8.9, 1.3), (3.0, 11.0, 0.45), 30),
+        'pest_close': ((10.1, 11.2, 1.45), (10.3, 13.7, 0.95), 22),      # pest control: sprays, packs, traps
+        'decor_close': ((4.3, 14.6, 1.5), (4.5, 16.4, 0.9), 18),
+        'bulbs_close': ((-4.6, 14.55, 1.5), (-4.5, 16.4, 0.85), 20),     # flower bulbs: trays with photo cards
+        'stand_wide': ((-7.2, -14.6, 1.65), (-11.6, -9.5, 1.0), 24),      # the left wall's plant stands, from the entrance
+        'indoor_close': ((-9.2, -10.6, 1.6), (-12.2, -10.6, 1.0), 22),    # indoor plants on their wall stand
+        'lowlight_close': ((-9.2, -2.0, 1.6), (-12.2, -2.0, 1.0), 22),    # low light plants on their wall stand
+        'xl_close': ((-8.4, -6.7, 1.8), (-12.2, -6.7, 1.5), 20),         # XL plants on their wall stand
+        'bulbs_low': ((-4.2, 15.15, 1.15), (-4.4, 16.3, 0.8), 30),       # flower bulbs: trays up close      # garden decor: pebbles, shade net, pool box
+        'gazebo_close': ((10.0, 4.9, 1.6), (10.3, 8.3, 1.25), 24),      # the gazebo: swings and hammock
+        'bbq_close': ((10.1, 9.5, 1.5), (10.3, 11.0, 0.55), 20),        # barbecue grills
+        'pest_low': ((10.4, 11.9, 0.95), (10.3, 13.8, 0.75), 30),        # pest control: front row up close         # garden tools: the lawn mower at the table end
+        'water_close': ((4.3, 11.55, 1.5), (4.5, 13.7, 0.85), 24),     # watering tools, close enough to read the tags
+        'water_low': ((4.6, 11.9, 0.45), (4.5, 13.8, 0.3), 24),        # its lower shelf: big sprayers, hoses, reel
     }
     cams = {}
     for name, (loc, target, lens) in shots.items():

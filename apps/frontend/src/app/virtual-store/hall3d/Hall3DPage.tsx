@@ -121,7 +121,7 @@ export function Hall3DPage() {
       </Top>
       {drawn && hint && (
         <Hint role="note">
-          {touch ? 'Left thumb: walk · Drag anywhere to look · Walk up to a table to see its products' : 'W A S D to walk (Shift to run) · Drag to look · Walk up to a table to see its products'}
+          {touch ? 'Left thumb: walk · Drag anywhere to look · Walk up to a table to see its products' : 'W A S D or arrow keys to walk (Shift to run) · Drag or Q / E to turn · Walk up to a table to see its products'}
         </Hint>
       )}
 

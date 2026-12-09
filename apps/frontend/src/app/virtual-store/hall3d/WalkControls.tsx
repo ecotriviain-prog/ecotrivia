@@ -44,12 +44,12 @@ const RUN_SPEED = 4.2;
 const GLIDE_SPEED = 3.2;
 const BODY = 0.35; // keep this far from shelves and walls
 
-/** Game keys: W/S or ↑/↓ walk, A/D step sideways, ←/→ turn. */
+/** Game keys: W/S or ↑/↓ walk, A/D or ←/→ step sideways, Q/E turn. */
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
-  KeyA: [-1, 0], KeyD: [1, 0],
+  KeyA: [-1, 0], KeyD: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
 };
-const TURN_KEYS: Record<string, number> = { ArrowLeft: 1, ArrowRight: -1, KeyQ: 1, KeyE: -1 };
+const TURN_KEYS: Record<string, number> = { KeyQ: 1, KeyE: -1 }; // arrows step sideways like A/D; Q/E turn
 const TURN_SPEED = 1.9;     // radians a second
 const ACCEL = 9;            // how quickly you reach walking speed (and stop): higher = snappier
 

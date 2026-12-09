@@ -217,8 +217,9 @@ def shrink_textures():
     for img in bpy.data.images:
         if img.name.startswith('Lightmap_'):
             continue  # sized on purpose (bake_light)
-        if img.size[0] > MAX_TEX:
-            img.scale(MAX_TEX, int(img.size[1] * MAX_TEX / img.size[0]))
+        cap = MAX_TEX * 2 if img.name.startswith(('SeedSheet_', 'ProductSheet_')) else MAX_TEX  # packet names must stay readable
+        if img.size[0] > cap:
+            img.scale(cap, int(img.size[1] * cap / img.size[0]))
 
 
 # 4b ── Node-made colours don't survive export: bake the floor, fix the rest to flat colours ──
@@ -418,8 +419,28 @@ def bake_group(ob, gname, size):
         ob.data.uv_layers.active = ob.data.uv_layers['Lightmap']
         select_only([ob])
         import time
+
+        def lit(im):
+            """True when the bake holds some light (RGB only: alpha is always 1)."""
+            px = np.empty(w * h * 4, dtype=np.float32)
+            im.pixels.foreach_get(px)
+            return float(px.reshape(-1, 4)[::97, :3].mean()) > 1e-4
         t0 = time.time()
-        bpy.ops.object.bake(type='DIFFUSE', uv_layer='Lightmap')
+        try:
+            bpy.ops.object.bake(type='DIFFUSE', uv_layer='Lightmap')
+            ok = True
+        except RuntimeError as err:
+            print('WEB bake failed on', s.cycles.device, err)
+            ok = False
+        if ok:  # a GPU that runs out of memory can hand back an all-black picture without an error
+            ok = lit(img)
+        if not ok and s.cycles.device == 'GPU':
+            print('WEB bake came out black on the GPU: baking', gname, 'on the CPU instead (slower)')
+            s.cycles.device = 'CPU'
+            bpy.ops.object.bake(type='DIFFUSE', uv_layer='Lightmap')
+            ok = lit(img)
+        if not ok:
+            raise RuntimeError(f'lightmap bake for {gname} came out black; not saving it')
         print('WEB baked', gname, f'{time.time() - t0:.0f}s')
         ob.data.uv_layers.active = ob.data.uv_layers[0]
         for nt, n in nodes:
@@ -566,11 +587,18 @@ def store_markers():
     tables = []
     for tb in lay['tables']:
         x, y = tb['x'], tb['y']
+        if tb.get('facing') == 'x':   # a stepped stand against the left wall, facing the aisle (+x)
+            d, l = tb['depth'], tb['length']
+            colliders.append(rect(x - d / 2, y - l / 2, x + d / 2 + 0.1, y + l / 2))
+            tables.append({'slug': tb['slug'], 'name': tb['name'], 'parent': tb['parent'], 'parentName': tb['parentName'],
+                           'center': to_web((x, y, 1.0)), 'front': to_web((x + d / 2 + 0.9, y, 0))})
+            continue
         if tb.get('round'):
             colliders.append(rect(x - 2.55, y - 2.55, x + 2.55, y + 2.55))
             ext = 2.55
         else:
-            colliders.append(rect(x - tw / 2, y - td / 2 - 0.2, x + tw / 2, y + td / 2 + 0.1))
+            past = 0.65 if tb['slug'] == 'garden-tools' else 0.0   # the lawn mower stands at that table's end
+            colliders.append(rect(x - tw / 2 - past, y - td / 2 - 0.2, x + tw / 2, y + td / 2 + 0.1))
             ext = td / 2
         tables.append({'slug': tb['slug'], 'name': tb['name'], 'parent': tb['parent'], 'parentName': tb['parentName'],
                        'center': to_web((x, y, 1.0)),
@@ -580,6 +608,8 @@ def store_markers():
     for o in bpy.context.scene.objects:
         if o is None or o.type != 'MESH':
             continue
+        if any(c.name == 'LIB' or c.name.startswith('v_') for c in o.users_collection):
+            continue  # library pieces wait at the origin; only placed copies stand in the way
         if o.name.startswith(('Basin', 'Planter_', 'LampPost', 'EntrancePot', 'CanopyPost', 'Boulder')) or o.name.startswith('potted_plant_01'):
             pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
             if min(p.z for p in pts) < 1.0:
