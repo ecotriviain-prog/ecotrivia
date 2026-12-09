@@ -2405,6 +2405,9 @@ def lamps_and_greenery(m):
                 yy += random.uniform(1.8, 2.6)
     # Big floor plants inside the entrance and along the walls
     for loc in ((-3.5, -16.4), (3.5, -16.4), (-12.0, -15.5), (12.0, -15.5), (-12.0, 17.0), (12.0, 17.0), (-12.0, 4.0), (12.0, 4.0)):
+        if loc == (-12.0, 4.0):   # the water garden stands here now; draw the same numbers so nothing else moves
+            random.choice(kit.VARIANTS['potted_plant_01']), random.uniform(1.5, 1.9), random.uniform(0, math.tau)
+            continue
         place('potted_plant_01', (*loc, 0), c, height=random.uniform(1.5, 1.9))
 
 
@@ -2424,6 +2427,529 @@ def trees_outside():
         side = random.choice([-1, 1])
         x, y = side * (HW + random.uniform(1.2, 4)), random.uniform(-HL + 1, HL)
         place('shrub_02', (x, y, -0.1 - DROP), c, height=random.uniform(0.9, 1.8))
+
+
+# ── Water garden: rocks, waterfall and koi pond by the left glass, between Low Light Plants and the seeds ──
+POND_ROCKS = ['boulder_01', 'namaqualand_boulder_03', 'namaqualand_boulder_05', 'rock_09']
+POND_C = (-10.5, 3.75)          # pond centre (x towards the glass is negative)
+POND_A = (1.05, 1.95)           # pond half-sizes (x, y)
+POND_Z = 0.12                   # water level
+
+
+def pond_edge(t):
+    """A point on the pond's edge, t in 0..1 round it: a soft kidney, not a perfect oval."""
+    a = t * math.tau
+    w = 1 + 0.07 * math.sin(3 * a + 0.6) + 0.04 * math.cos(5 * a)
+    return POND_C[0] + POND_A[0] * math.cos(a) * w, POND_C[1] + POND_A[1] * math.sin(a) * w
+
+
+def slim_rocks(ratio=0.22):
+    """The scanned rocks are very dense; a fifth of their triangles looks the same at this size. Their colour is
+    toned from desert orange to the grey-beige of garden stone."""
+    seen = set()
+    for asset in POND_ROCKS:
+        for v in kit.VARIANTS[asset]:
+            for o in v.objects:
+                for sl in o.material_slots:
+                    mt = sl.material
+                    if not mt or mt.name in seen or not mt.use_nodes:
+                        continue
+                    seen.add(mt.name)
+                    nt = mt.node_tree
+                    bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+                    link_in = bsdf and bsdf.inputs['Base Color'].links
+                    if not link_in:
+                        continue
+                    src = link_in[0].from_socket
+                    hs = nt.nodes.new('ShaderNodeHueSaturation')
+                    hs.inputs['Saturation'].default_value = 0.5
+                    hs.inputs['Value'].default_value = 0.8
+                    nt.links.new(src, hs.inputs['Color'])
+                    nt.links.new(hs.outputs['Color'], bsdf.inputs['Base Color'])
+    for asset in POND_ROCKS:
+        for v in kit.VARIANTS[asset]:
+            for o in v.objects:
+                if o.type == 'MESH' and len(o.data.polygons) > 8000:
+                    mod = o.modifiers.new('slim', 'DECIMATE')
+                    mod.ratio = ratio
+                    with bpy.context.temp_override(object=o, active_object=o):
+                        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def rock_box(asset, loc, size, turn, c):
+    """A rock squeezed to fill a box (depth along x, length along y, height), sitting on z."""
+    v = kit.VARIANTS[asset][0]
+    if 'dims' not in v:
+        pts = [o.matrix_world @ Vector(k) for o in v.objects if o.type == 'MESH' for k in o.bound_box]
+        v['dims'] = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
+    d = v['dims']
+    e = place(asset, loc, c, rot=turn, variant=0)
+    sx, sy = (size[1], size[0]) if round(turn / (math.pi / 2)) % 2 else (size[0], size[1])   # turned a quarter: swap
+    e.scale = (sx / d[0], sy / d[1], size[2] / d[2])
+    return e
+
+
+def rock(asset, loc, height, turn, c, tilt=(0.0, 0.0), variant=0):
+    e = place(asset, loc, c, height=height, rot=turn, variant=variant)
+    e.rotation_euler.x, e.rotation_euler.y = tilt
+    return e
+
+
+def water_garden(m):
+    c = collection('WaterGarden')
+    slim_rocks()
+    # Rock wall against the glass: a mound of rounded rocks in layers, biggest at the bottom, rising to the falls
+    pile = [  # (x, y, z, depth, length, height)
+        (-12.35, 1.0, 0, 1.1, 1.25, 0.75), (-12.3, 2.1, 0, 1.15, 1.3, 0.8), (-12.35, 3.2, 0, 1.1, 1.2, 0.85),
+        (-12.35, 4.7, 0, 1.1, 1.3, 0.85), (-12.3, 5.8, 0, 1.1, 1.25, 0.7), (-12.4, 6.6, 0, 0.9, 0.9, 0.55),
+        (-12.45, 1.55, 0.6, 0.9, 1.0, 0.6), (-12.4, 2.65, 0.65, 0.95, 1.05, 0.65), (-12.45, 4.95, 0.65, 0.9, 1.05, 0.6),
+        (-12.5, 5.95, 0.5, 0.8, 0.9, 0.5),
+        (-12.5, 2.15, 1.1, 0.75, 0.85, 0.55), (-12.45, 3.2, 1.15, 0.75, 0.85, 0.55), (-12.5, 4.7, 1.15, 0.75, 0.85, 0.55),
+        (-12.55, 2.75, 1.55, 0.6, 0.7, 0.45), (-12.55, 4.45, 1.55, 0.6, 0.7, 0.45),
+        (-12.65, 3.95, 0, 0.6, 0.8, 1.7),                                      # behind the falls' lip
+        # low rocks round the pond's back corners and sides
+        (-11.55, 1.45, 0, 0.65, 0.7, 0.45), (-11.4, 2.8, 0, 0.55, 0.6, 0.35), (-11.6, 5.15, 0, 0.6, 0.7, 0.4),
+        (-11.3, 6.15, 0, 0.5, 0.6, 0.32), (-10.95, 0.8, 0, 0.5, 0.6, 0.32), (-11.65, 3.95, 0, 0.6, 0.75, 0.68)]
+    for i, (x, y, z, dx, dy, dz) in enumerate(pile):
+        rock_box(('namaqualand_boulder_03', 'namaqualand_boulder_05')[i % 2], (x, y, z), (dx, dy, dz),
+                 (i % 3) * math.pi / 2 + 0.2 * math.sin(i * 2.3), c)
+    # the falls: two flat ledges stepping out over the pond
+    rock_box('namaqualand_boulder_05', (-11.95, 3.95, 1.5), (0.85, 0.6, 0.16), 0.0, c)
+    rock_box('namaqualand_boulder_05', (-11.45, 3.95, 0.7), (0.75, 0.75, 0.15), 0.3, c)
+    # Pond: dark bottom, water just under the rim, a ring of edge stones
+    n = 72
+    pts = [pond_edge(i / n) for i in range(n)]
+    for name, z, mat in (('PondBottom', 0.015, principled('PondBottom', (0.03, 0.05, 0.045, 1), 0.9)),
+                         ('PondWater', POND_Z, principled('Water', (0.005, 0.02, 0.018, 1), 0.08))):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([(x, y, z) for x, y in pts], [], [list(range(n))])
+        o = bpy.data.objects.new(name, me)
+        o.data.materials.append(mat)
+        link(o, c)
+        if name == 'PondWater':
+            b = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+            b.inputs['Alpha'].default_value = 0.62
+            mat.surface_render_method = 'BLENDED'
+    rnd = random.Random(31)
+    for i in range(46):
+        x, y = pond_edge((i + rnd.uniform(-0.2, 0.2)) / 46)
+        if x < POND_C[0] - 0.6:
+            continue   # the boulders close the back
+        rock('rock_09', (x, y, -0.02), rnd.uniform(0.13, 0.2), rnd.uniform(0, math.tau), c,
+             tilt=(rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15)))
+    # Deck: teak boards in front of the pond, its right end cut on the slant; warm light under its edge
+    outline = [(-9.75, 0.3), (-8.75, 0.3), (-8.75, 4.5), (-9.25, 5.55), (-9.75, 5.55)]
+    me = bpy.data.meshes.new('Deck')
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((x, y, 0.15)) for x, y in outline])
+    bm.to_mesh(me)
+    bm.free()
+    deck = bpy.data.objects.new('Deck', me)
+    link(deck, c)
+    sol = deck.modifiers.new('solid', 'SOLIDIFY')
+    sol.thickness = 0.14
+    sol.offset = -1
+    with bpy.context.temp_override(object=deck, active_object=deck):
+        bpy.ops.object.modifier_apply(modifier=sol.name)
+    deck.data.materials.append(m['planks'])
+    me = deck.data
+    uv = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = (co.y * 0.5, co.x * 0.5 + co.z * 0.5)
+    glow = bpy.data.materials.get('StandGlow') or principled('StandGlow', (1.0, 0.7, 0.4, 1), 0.5, emission=(1.0, 0.62, 0.3, 1), strength=4.0)
+    box('DeckGlow', (0.012, 4.2, 0.012), (-8.745, 2.4, 0.02), glow, c)
+    waterfall(c)
+    pond_plants(c)
+    koi_and_lilies(c)
+    pond_features(m, c)
+    # Stepping stones from the deck's slanted end across the pond's end
+    for i, (x, y) in enumerate(((-9.95, 5.85), (-10.45, 6.05), (-10.95, 6.0))):
+        mint_place('slate-stepping-stone', (x, y, POND_Z - 0.04), 0.5, i * 1.3, c)
+    return c
+
+
+def water_image(name, w, h, kind, seed):
+    """Pictures for moving water (the website can't use Blender's node patterns): 'falls' = white streaks running
+    down, 'foam' = a soft round patch of bubbles. RGB white-blue, the pattern in alpha."""
+    img = bpy.data.images.get(name)
+    if img:
+        return img
+    rng = np.random.default_rng(seed)
+    if kind == 'falls':
+        cols = rng.uniform(0.25, 1.0, w)
+        cols = np.convolve(cols, np.ones(5) / 5, mode='same')          # streaks a few pixels wide
+        rows = np.convolve(rng.uniform(0.6, 1.0, h), np.ones(9) / 9, mode='same')
+        a = np.outer(rows, cols)
+        a = np.clip(a * 0.95 + rng.uniform(-0.08, 0.08, (h, w)), 0.15, 1.0)
+        fade = np.clip(np.linspace(0, 1, w) * 8, 0, 1) * np.clip(np.linspace(1, 0, w) * 8, 0, 1)   # soft sides
+        a = a * fade[None, :]
+    else:
+        yy, xx = np.mgrid[0:h, 0:w]
+        r = np.hypot((xx - w / 2) / (w / 2), (yy - h / 2) / (h / 2))
+        noise = rng.uniform(0, 1, (h, w))
+        for _ in range(3):
+            noise = (noise + np.roll(noise, 1, 0) + np.roll(noise, 1, 1) + np.roll(noise, -1, 0) + np.roll(noise, -1, 1)) / 5
+        a = 0.45 * np.clip((1 - r) * 1.3, 0, 1) * np.clip((noise - 0.3) * 2.5, 0, 1)
+    px = np.empty((h, w, 4), dtype=np.float32)
+    px[..., 0], px[..., 1], px[..., 2], px[..., 3] = 0.88, 0.95, 0.97, a
+    img = bpy.data.images.new(name, w, h, alpha=True)
+    img.pixels.foreach_set(px.ravel())
+    img.pack()
+    return img
+
+
+def flow_mat(name, img, glow=0.25):
+    mt = bpy.data.materials.get(name)
+    if mt:
+        return mt
+    mt = principled(name, (0.9, 0.96, 0.98, 1), 0.1)
+    nt = mt.node_tree
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = img
+    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    nt.links.new(tex.outputs['Alpha'], b.inputs['Alpha'])
+    b.inputs['Emission Color'].default_value = (0.8, 0.9, 0.95, 1)
+    b.inputs['Emission Strength'].default_value = glow
+    mt.surface_render_method = 'BLENDED'
+    mt.use_backface_culling = False
+    return mt
+
+
+def falls_sheet(name, top, bottom, y0, y1, mat, c, segs=10):
+    """A sheet of falling water: leaves the lip moving outwards, curves over and drops nearly straight."""
+    (x0, z0), (x1, z1) = top, bottom
+    verts, faces, uvs = [], [], []
+    for i in range(segs + 1):
+        t = i / segs
+        x = x0 + (x1 - x0) * (1 - (1 - t) ** 3)        # out fast, then straight down
+        z = z0 - (z0 - z1) * t ** 1.4
+        for y in (y0, y1):
+            verts.append((x, y, z))
+    for i in range(segs):
+        a = i * 2
+        faces.append((a, a + 1, a + 3, a + 2))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    uv = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            uv.data[li].uv = ((vi % 2), 1 - (vi // 2) / segs * 2.5)
+    o = bpy.data.objects.new(name, me)
+    o.data.materials.append(mat)
+    return link(o, c)
+
+
+def foam(name, loc, size, mat, c):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(-size[0], -size[1], 0), (size[0], -size[1], 0), (size[0], size[1], 0), (-size[0], size[1], 0)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name='UVMap')
+    for li, k in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[li].uv = k
+    o = bpy.data.objects.new(name, me)
+    o.location = loc
+    o.data.materials.append(mat)
+    return link(o, c)
+
+
+def waterfall(c):
+    """Two drops: from the upper ledge to the lower one, then into the pond; foam where each lands."""
+    falls = flow_mat('WaterFalls', water_image('WaterFallsTex', 128, 256, 'falls', 5))
+    froth = flow_mat('WaterFoam', water_image('WaterFoamTex', 128, 128, 'foam', 9), glow=0.35)
+    y = 3.95
+    falls_sheet('Falls_upper', (-11.56, 1.64), (-11.22, 0.88), y - 0.2, y + 0.2, falls, c)
+    falls_sheet('Falls_upper2', (-11.57, 1.63), (-11.25, 0.88), y - 0.12, y + 0.14, falls, c)   # thicker middle
+    falls_sheet('Falls_lower', (-11.08, 0.84), (-10.78, POND_Z + 0.01), y - 0.28, y + 0.26, falls, c)
+    falls_sheet('Falls_lower2', (-11.09, 0.84), (-10.82, POND_Z + 0.01), y - 0.16, y + 0.18, falls, c)
+    foam('Foam_ledge', (-11.2, y, 0.875), (0.18, 0.3), froth, c)
+    foam('Foam_pond', (-10.74, y, POND_Z + 0.006), (0.3, 0.4), froth, c)
+    foam('Foam_pond2', (-10.55, y + 0.12, POND_Z + 0.004), (0.22, 0.3), froth, c).rotation_euler.z = 0.6
+
+
+def rock_top(x, y, start=2.6):
+    """Height of whatever is under (x, y): the rock surface a plant can sit on."""
+    bpy.context.view_layer.update()
+    hit, loc, *_ = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((x, y, start)), Vector((0, 0, -1)))
+    return loc.z if hit else 0.0
+
+
+def pond_plants(c):
+    """Green over the rocks like the reference: a palm rising behind, big leaves at the side, bamboo-like palms on
+    the right, ferns and trailing plants in the rocks, reeds at the pond's end. Pots sink out of sight."""
+    rnd = random.Random(77)
+    # big plants: (mint file, x, y, height, fraction of the height that is pot)
+    for fname, x, y, h, pf in (('potted-areca-palm', -12.65, 1.75, 2.7, 0.2), ('potted-elephant-ear-plant', -12.3, 0.4, 1.5, 0.32),
+                               ('potted-parlor-palm', -12.55, 6.2, 2.2, 0.36), ('potted-parlor-palm', -12.2, 6.85, 1.7, 0.36),
+                               ('potted-areca-palm', -12.7, 5.2, 2.3, 0.2)):
+        z = rock_top(x, y) if x > -12.6 else 0.0
+        mint_place(fname, (x, y, z - pf * h), None, rnd.uniform(0, math.tau), c, height=h)
+    # ferns on the rocks and round the pond
+    for x, y in ((-12.3, 1.05), (-12.45, 2.95), (-12.45, 4.95), (-12.3, 5.55), (-11.6, 1.4), (-11.55, 5.2), (-11.3, 6.2),
+                 (-12.5, 2.6), (-12.5, 4.35), (-11.35, 2.9), (-12.2, 1.6), (-11.9, 5.9), (-12.35, 3.45), (-12.35, 4.45)):
+        place('fern_02', (x, y, rock_top(x, y) - 0.05), c, height=rnd.uniform(0.4, 0.65), rot=rnd.uniform(0, math.tau),
+              variant=rnd.randrange(8))
+    for x, y in ((-11.05, 0.45), (-10.25, 6.45), (-9.75, 6.3), (-11.6, 6.75), (-11.45, 4.75), (-11.2, 5.05)):
+        place('fern_02', (x, y, 0), c, height=rnd.uniform(0.5, 0.7), rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+    # trailing plants spilling down beside the falls
+    for x, y in ((-11.85, 3.45), (-11.85, 4.45), (-11.7, 2.4), (-11.75, 5.4), (-12.0, 1.3)):
+        place('periwinkle_plant', (x, y, rock_top(x, y) - 0.03), c, height=rnd.uniform(0.25, 0.35), rot=rnd.uniform(0, math.tau),
+              variant=rnd.randrange(8))
+    # reeds at the pond's far end
+    for x, y, h in ((-10.95, 5.45, 0.75), (-11.25, 5.75, 0.9), (-10.7, 5.7, 0.6)):
+        place('grass_medium_02', (x, y, POND_Z - 0.05), c, height=h, rot=rnd.uniform(0, math.tau), variant=rnd.randrange(8))
+
+
+def koi(name, loc, turn, colours, c, length=0.26):
+    """A koi just under the surface: a tapered body, a forked tail, two little side fins."""
+    body_m, patch_m = colours
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
+    for v in bm.verts:
+        x = v.co.x
+        taper = 1.0 - 0.55 * max(0.0, -x) ** 1.4           # slimmer towards the tail
+        v.co = Vector((x * length / 2, v.co.y * length * 0.13 * taper, v.co.z * length * 0.09 * taper))
+    tail = [bm.verts.new(p) for p in ((-length * 0.46, 0, 0), (-length * 0.72, length * 0.16, 0.004), (-length * 0.64, 0, 0),
+                                      (-length * 0.72, -length * 0.16, 0.004))]
+    bm.faces.new(tail)
+    for side in (1, -1):
+        bm.faces.new([bm.verts.new(p) for p in ((length * 0.12, side * length * 0.1, -0.005), (length * 0.02, side * length * 0.24, -0.01),
+                                                (-length * 0.02, side * length * 0.1, -0.005))])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(body_m)
+    me.materials.append(patch_m)
+    for poly in me.polygons:   # a patch of the second colour on the head and back
+        cx = sum(me.vertices[i].co.x for i in poly.vertices) / len(poly.vertices)
+        cz = sum(me.vertices[i].co.z for i in poly.vertices) / len(poly.vertices)
+        if cz > 0 and (cx > length * 0.18 or -length * 0.15 < cx < length * 0.02):
+            poly.material_index = 1
+    for poly in me.polygons:
+        poly.use_smooth = True
+    o = bpy.data.objects.new(name, me)
+    o.location = loc
+    o.rotation_euler.z = turn
+    return link(o, c)
+
+
+def lily_pad(name, loc, r, turn, mat, c):
+    """A round pad with its notch, floating flat."""
+    n = 20
+    pts = [(0.0, 0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a), 0.0) for a in (0.35 + i / n * (math.tau - 0.7) for i in range(n + 1))]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(pts, [], [(0, i, i + 1) for i in range(1, n + 1)])
+    o = bpy.data.objects.new(name, me)
+    o.location = loc
+    o.rotation_euler.z = turn
+    o.data.materials.append(mat)
+    return link(o, c)
+
+
+def lily_flower(name, loc, mats, c, r=0.07):
+    """Pink water lily: two rings of pointed petals round a yellow heart."""
+    petal_m, heart_m = mats
+    parts = []
+    for ring, (n, tilt, size) in enumerate(((8, 0.35, 1.0), (7, 0.9, 0.8))):
+        for i in range(n):
+            a = i / n * math.tau + ring * 0.4
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=1)
+            p = bpy.context.object
+            p.scale = (r * 0.55 * size, r * 0.17 * size, r * 0.05)
+            p.rotation_euler = (0, -tilt, a)
+            p.location = (math.cos(a) * r * 0.45 * size, math.sin(a) * r * 0.45 * size, r * 0.18 * (1 + ring))
+            p.data.materials.append(petal_m)
+            parts.append(p)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=r * 0.22, location=(0, 0, r * 0.3))
+    h = bpy.context.object
+    h.scale.z = 0.6
+    h.data.materials.append(heart_m)
+    parts.append(h)
+    for p in parts:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    o = bpy.context.object
+    o.name = name
+    o.location = loc
+    for uc in list(o.users_collection):
+        uc.objects.unlink(o)
+    return link(o, c)
+
+
+def koi_and_lilies(c):
+    orange = principled('KoiOrange', (0.95, 0.32, 0.05, 1), 0.35)
+    white = principled('KoiWhite', (0.92, 0.9, 0.86, 1), 0.35)
+    gold = principled('KoiGold', (0.95, 0.62, 0.12, 1), 0.3)
+    z = POND_Z - 0.03
+    for i, (x, y, turn, cols) in enumerate(((-10.2, 2.6, 0.4, (white, orange)), (-10.0, 3.2, 2.6, (orange, white)),
+                                            (-10.6, 2.3, 5.2, (orange, orange)), (-9.95, 4.7, 3.6, (white, orange)),
+                                            (-10.4, 5.05, 1.2, (gold, white)), (-10.75, 3.0, 4.4, (orange, white)))):
+        koi(f'Koi_{i}', (x, y, z - 0.01 * (i % 2)), turn, cols, c, length=0.24 + 0.03 * (i % 3))
+    pad = principled('LilyPad', (0.12, 0.3, 0.09, 1), 0.45)
+    pink = principled('LilyPetal', (0.95, 0.55, 0.68, 1), 0.5)
+    heart = principled('LilyHeart', (1.0, 0.8, 0.15, 1), 0.5)
+    rnd = random.Random(12)
+    pads = ((-10.65, 1.95), (-10.45, 2.15), (-10.8, 2.25), (-10.25, 2.05), (-10.0, 5.25), (-10.25, 5.4), (-10.6, 5.15),
+            (-9.85, 5.0), (-10.4, 2.9), (-10.05, 4.35))
+    for i, (x, y) in enumerate(pads):
+        lily_pad(f'LilyPad_{i}', (x, y, POND_Z + 0.004), rnd.uniform(0.09, 0.15), rnd.uniform(0, math.tau), pad, c)
+    for i, (x, y) in enumerate(((-10.47, 2.12), (-10.23, 5.38), (-10.02, 2.0))):
+        lily_flower(f'Lily_{i}', (x, y, POND_Z + 0.006), (pink, heart), c, r=rnd.uniform(0.06, 0.08))
+
+
+def pond_features(m, c):
+    """The bench on the deck, the stone lantern and the bonsai on its stone block, and the round EcoTrivia sign stone."""
+    # Teak bench on the deck, facing the waterfall: its back to the aisle
+    teak = m['cedar']
+    bx, by, L = -9.2, 2.95, 1.7
+    seat_z = 0.15 + 0.45
+    for i in range(4):   # seat slats
+        box('BenchSlat', (0.09, L, 0.035), (bx - 0.17 + i * 0.11, by, seat_z), teak, c)
+    for i in range(3):   # back slats
+        box('BenchBack', (0.03, L, 0.08), (bx + 0.24, by, seat_z + 0.16 + i * 0.12), teak, c, rot=(0, math.radians(-8), 0))
+    for dy in (-L / 2 + 0.12, L / 2 - 0.12):
+        box('BenchLeg', (0.07, 0.07, 0.45), (bx - 0.17, by + dy, 0.15 + 0.225), teak, c)
+        box('BenchLeg', (0.07, 0.07, 0.83), (bx + 0.24, by + dy, 0.15 + 0.415), teak, c)
+        box('BenchRail', (0.46, 0.06, 0.06), (bx + 0.03, by + dy, seat_z - 0.06), teak, c)
+    # Stone lantern by the pond's left end, bonsai on a granite block at the deck's corner
+    mint_place('stone-pagoda-lantern', (-10.45, 1.2, 0), None, 0.4, c, height=1.05)
+    restyle_mint('stone-pagoda-lantern', 'PondLantern', grey_to=None, value=0.62)        # weathered stone, not new white
+    rock_box('namaqualand_boulder_03', (-10.15, 0.62, 0), (0.55, 0.55, 0.72), 0.0, c)
+    bz = rock_top(-10.15, 0.62)
+    mint_place('ficus-bonsai-tree', (-10.15, 0.62, bz - 0.01), None, 0.8, c, height=0.62)
+    restyle_mint('ficus-bonsai-tree', 'PondBonsai', grey_to=(0.32, 0.22, 0.14), value=0.85)  # bark-brown trunk
+    # Round sign stone among the rocks, turned a little towards the deck: leaf mark, name and tagline glowing warm
+    rock_box('namaqualand_boulder_03', (-11.6, 2.3, 0), (0.5, 0.75, 0.52), math.pi / 2, c)   # what it leans on
+    sc = collection('SignStoneParts')
+    slab_m = bpy.data.materials.get('SignStoneMat')
+    if not slab_m:
+        src = kit.VARIANTS['namaqualand_boulder_03'][0].objects[0].material_slots[0].material
+        slab_m = src.copy()
+        slab_m.name = 'SignStoneMat'
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.62, depth=0.16, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+    disc = bpy.context.object
+    disc.name = 'SignStone'
+    disc.data.materials.append(slab_m)
+    bpy.ops.object.shade_smooth()
+    for uc in list(disc.users_collection):
+        uc.objects.unlink(disc)
+    sc.objects.link(disc)
+    glow = bpy.data.materials.get('SignGlowText') or principled('SignGlowText', (1.0, 0.93, 0.8, 1), 0.4, emission=(1.0, 0.85, 0.6, 1), strength=3.0)
+    face = -0.085
+    logo(0, 0.27, face - 0.01, 0.42, m, sc)
+    text('SignStoneName', 'EcoTrivia', 'Arial Rounded Bold.ttf', 0.24, (0, face - 0.01, -0.02), (math.radians(90), 0, 0), glow, sc, extrude=0.01)
+    text('SignStoneTag', 'Grow • Decorate • Breathe', 'Arial Rounded Bold.ttf', 0.088, (0, face - 0.01, -0.19), (math.radians(90), 0, 0), glow, sc, extrude=0.005)
+    holder = bpy.data.objects.new('SignStoneRig', None)
+    link(holder, c)
+    for o in list(sc.objects):
+        o.parent = holder
+        sc.objects.unlink(o)
+        c.objects.link(o)
+    bpy.data.collections.remove(sc)
+    # warm halo behind the stone (a glowing picture, so the website shows it too)
+    halo_img = bpy.data.images.get('SignHaloTex')
+    if not halo_img:
+        n = 128
+        yy, xx = np.mgrid[0:n, 0:n]
+        r = np.hypot(xx - n / 2, yy - n / 2) / (n / 2)
+        px = np.zeros((n, n, 4), dtype=np.float32)
+        px[..., 0], px[..., 1], px[..., 2] = 1.0, 0.72, 0.38
+        px[..., 3] = np.clip(1 - r, 0, 1) ** 1.6
+        halo_img = bpy.data.images.new('SignHaloTex', n, n, alpha=True)
+        halo_img.pixels.foreach_set(px.ravel())
+        halo_img.pack()
+    halo_m = flow_mat('SignHalo', halo_img, glow=2.5)
+    b = next(nd for nd in halo_m.node_tree.nodes if nd.type == 'BSDF_PRINCIPLED')
+    b.inputs['Emission Color'].default_value = (1.0, 0.7, 0.35, 1)
+    halo = foam('SignHaloGlow', (0, 0.1, 0), (0.95, 0.95), halo_m, c)
+    halo.rotation_euler.x = math.pi / 2
+    halo.parent = holder
+    holder.location = (-11.45, 2.3, 1.08)
+    holder.rotation_euler = (math.radians(-6), 0, math.pi / 2 + 0.3)   # face the aisle, turned towards the deck
+    pond_lights(m, c)
+
+
+def pond_lights(m, c):
+    """Warm uplights hidden in the plants, washing the rocks and the falls (the pucks glow on the website too)."""
+    puck = bpy.data.materials.get('UplightLens') or principled('UplightLens', (1.0, 0.8, 0.5, 1), 0.3, emission=(1.0, 0.75, 0.4, 1), strength=6.0)
+    for i, (x, y, aim) in enumerate(((-11.15, 1.7, (-12.4, 2.0, 1.4)), (-11.0, 3.4, (-12.2, 3.9, 1.6)), (-11.0, 4.6, (-12.2, 4.1, 1.5)),
+                                     (-11.2, 5.9, (-12.4, 5.8, 1.6)), (-10.9, 2.35, (-11.45, 2.3, 1.1)))):
+        cylinder('UplightPuck', 0.045, 0.03, (x, y, 0.0), m['charcoal'], c, verts=16)
+        cylinder('UplightLens', 0.032, 0.006, (x, y, 0.03), puck, c, verts=16)
+        light = bpy.data.lights.new('PondUplight', 'SPOT')
+        light.energy, light.color, light.spot_size, light.spot_blend, light.shadow_soft_size = 120, (1.0, 0.72, 0.42), math.radians(55), 0.6, 0.05
+        lo = bpy.data.objects.new('PondUplight', light)
+        lo.location = (x, y, 0.06)
+        lo.rotation_euler = (Vector(aim) - Vector((x, y, 0.06))).to_track_quat('-Z', 'Y').to_euler()
+        link(lo, c)
+
+
+def restyle_mint(fname, new_name, grey_to=None, value=1.0):
+    """Give a placed mint model its own look: its pale grey/white parts painted grey_to (keeping their shading),
+    and the whole picture darkened by value. Done on a copy of its texture, so other uses keep theirs."""
+    for o in kit.VARIANTS[f'mint_{fname}'][0].objects:
+        for sl in o.material_slots:
+            mt = sl.material
+            if not mt or mt.name.startswith(new_name):
+                continue
+            mt = mt.copy()
+            mt.name = new_name
+            sl.material = mt
+            for nd in mt.node_tree.nodes:
+                if nd.type == 'TEX_IMAGE' and nd.image and nd.image.colorspace_settings.name == 'sRGB':
+                    src = nd.image
+                    w, h = src.size
+                    a = np.empty(w * h * 4, dtype=np.float32)
+                    src.pixels.foreach_get(a)
+                    a = a.reshape(-1, 4)
+                    rgb = a[:, :3]
+                    if grey_to is not None:
+                        mx, mn = rgb.max(1), rgb.min(1)
+                        pale = (mx - mn < 0.12) & (mx > 0.45)
+                        lum = rgb[pale].mean(1, keepdims=True) / 0.8
+                        rgb[pale] = np.clip(lum * np.array(grey_to, dtype=np.float32), 0, 1)
+                    rgb *= value
+                    img = bpy.data.images.new(f'{new_name}_tex', w, h, alpha=True)
+                    img.pixels.foreach_set(a.ravel())
+                    img.pack()
+                    nd.image = img
+                    break
+
+
+def mint_place(fname, loc, width, turn, c, height=None):
+    """A mint model (loaded once) placed at a width, flat on the ground."""
+    key = f'mint_{fname}'
+    if key not in kit.VARIANTS:
+        coll = collection(f'v_{key}', kit.LIB)
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'mint', f'{fname}.glb'))
+        new = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in new if o.type == 'MESH']
+        for o in meshes:
+            mw = o.matrix_world.copy()
+            o.parent = None
+            o.matrix_world = mw
+        for o in new:
+            if o.type != 'MESH':
+                bpy.data.objects.remove(o)
+        lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+        for o in meshes:
+            a, b = kit.footprint(o)
+            lo = Vector(map(min, lo, a))
+            hi = Vector(map(max, hi, b))
+        base = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+        for o in meshes:
+            for uc in list(o.users_collection):
+                uc.objects.unlink(o)
+            coll.objects.link(o)
+            o.location -= base
+        coll['height'] = hi.z - lo.z
+        coll['width'] = max(hi.x - lo.x, hi.y - lo.y)
+        kit.VARIANTS[key] = [coll]
+    return place(key, loc, c, width=None if height else width, height=height, rot=turn, variant=0)
 
 
 def cameras():
@@ -2449,6 +2975,9 @@ def cameras():
         'indoor_close': ((-9.2, -10.6, 1.6), (-12.2, -10.6, 1.0), 22),    # indoor plants on their wall stand
         'lowlight_close': ((-9.2, -2.0, 1.6), (-12.2, -2.0, 1.0), 22),    # low light plants on their wall stand
         'xl_close': ((-8.4, -6.7, 1.8), (-12.2, -6.7, 1.5), 20),         # XL plants on their wall stand
+        'pond_front': ((-8.45, 3.5, 1.55), (-12.6, 3.6, 0.95), 17),       # water garden, standing at the deck
+        'pond_walk': ((-7.4, -1.2, 1.65), (-11.6, 4.2, 0.85), 24),        # water garden, walking past Low Light Plants
+        'pond_view': ((-7.3, 1.0, 1.7), (-11.6, 3.5, 0.95), 21),          # water garden like the reference picture
         'bulbs_low': ((-4.2, 15.15, 1.15), (-4.4, 16.3, 0.8), 30),       # flower bulbs: trays up close      # garden decor: pebbles, shade net, pool box
         'gazebo_close': ((10.0, 4.9, 1.6), (10.3, 8.3, 1.25), 24),      # the gazebo: swings and hammock
         'bbq_close': ((10.1, 9.5, 1.5), (10.3, 11.0, 0.55), 20),        # barbecue grills
@@ -2476,7 +3005,7 @@ def main():
                       'periwinkle_plant', 'hanging_industrial_lamp', 'watering_can_metal_01', 'wooden_crate_01', 'planter_pot_clay',
                       'island_tree_02', 'tree_small_02', 'shrub_02', 'mid_century_lounge_chair', 'wicker_basket_01', 'wicker_basket_02',
                       'cheiridopsis_succulent', 'crystalline_iceplant', 'othonna_cerarioides', 'planter_box_01', 'planter_box_02',
-                      'pine_sapling_small', 'grass_medium_02'])
+                      'pine_sapling_small', 'grass_medium_02'] + POND_ROCKS)
     kit.make_pots(m)
     kit.make_florets()
     make_props(m)
@@ -2494,6 +3023,7 @@ def main():
     back_wall(m)
     lamps_and_greenery(m)
     trees_outside()
+    water_garden(m)
     cams = cameras()
     os.makedirs(os.path.join(ROOT, 'export'), exist_ok=True)
     layout = {'building': {'halfWidth': HW, 'halfLength': HL, 'door': DOOR_W, 'wingWidth': WING_W, 'wingDepth': WING_D}, 'tables': tables,

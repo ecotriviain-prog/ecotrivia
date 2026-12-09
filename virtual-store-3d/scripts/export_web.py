@@ -614,6 +614,12 @@ def store_markers():
             pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
             if min(p.z for p in pts) < 1.0:
                 colliders.append(rect(min(p.x for p in pts), min(p.y for p in pts), max(p.x for p in pts), max(p.y for p in pts)))
+        elif o.name == 'PondWater':   # the water garden: pond, rocks and lantern back to the glass
+            pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            colliders.append(rect(-hw, min(p.y for p in pts) - 1.6, max(p.x for p in pts), max(p.y for p in pts) + 1.1))
+        elif o.name.startswith('BenchSlat'):
+            pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            colliders.append(rect(min(p.x for p in pts) - 0.05, min(p.y for p in pts), max(p.x for p in pts) + 0.35, max(p.y for p in pts)))
     street = lay['street']
     return {
         'name': 'EcoTrivia store',

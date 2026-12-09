@@ -31,6 +31,9 @@ MODELS = [
     'wicker_basket_02', 'garden_hose_wall_mounted_01', 'pine_sapling_small', 'grass_medium_02',
     # Seedling trays (real photo-scanned tray)
     'seeding_tray_01',
+    # Water garden: scanned rocks and boulders, moss
+    'rock_07', 'rock_09', 'boulder_01', 'namaqualand_boulder_02', 'namaqualand_boulder_03', 'namaqualand_boulder_05',
+    'coast_rocks_05', 'moss_01',
 ]
 TEXTURES = ['marble_tiles', 'brown_floor_tiles', 'oak_veneer_01', 'wood_planks', 'forest_leaves_02']
 HDRIS = ['abandoned_greenhouse']
