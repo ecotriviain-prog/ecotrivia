@@ -20,6 +20,10 @@ export interface HallData {
    * stepping down to `drop` below it by `to`, and the street level beyond.
    */
   steps?: { from: number; to: number; drop: number };
+  /** Big models come in parts (the host serves files up to 25 MiB): joined in order, they are the GLB. */
+  parts?: string[];
+  /** Total size of the parts, for the progress bar. */
+  bytes?: number;
   /** Store: one per subcategory table (three.js coordinates). */
   tables?: StoreTable[];
   spawn: { position: [number, number, number]; yaw: number };
@@ -62,7 +66,9 @@ export async function loadHall(name: string, onProgress: (f: number) => void): P
   const data = (await fetch(`${BASE}/${name}.json`, { cache: 'no-cache' }).then((r) => r.json())) as HallData;
   const v = data.version ? `?v=${data.version}` : '';
   const [model, sky] = await Promise.all([
-    gltf.loadAsync(`${BASE}/${name}.glb${v}`, (e) => e.total && onProgress(e.loaded / e.total)),
+    data.parts
+      ? fetchParts(data.parts.map((p) => `${BASE}/${p}${v}`), data.bytes ?? 0, onProgress).then((buf) => gltf.parseAsync(buf, `${BASE}/`))
+      : gltf.loadAsync(`${BASE}/${name}.glb${v}`, (e) => e.total && onProgress(e.loaded / e.total)),
     new RGBELoader().loadAsync(`${BASE}/${data.sky ?? 'sky.hdr'}${v}`),
   ]);
   draco.dispose();
@@ -81,6 +87,34 @@ export async function loadHall(name: string, onProgress: (f: number) => void): P
     });
   }
   return { scene, sky, data };
+}
+
+/** Downloads the model's parts side by side and joins them into one buffer, reporting progress as they arrive. */
+async function fetchParts(urls: string[], total: number, onProgress: (f: number) => void): Promise<ArrayBuffer> {
+  const loaded = urls.map(() => 0);
+  const chunks = await Promise.all(
+    urls.map(async (url, i) => {
+      const res = await fetch(url);
+      if (!res.ok || !res.body) throw new Error(`${url}: ${res.status}`);
+      const reader = res.body.getReader();
+      const pieces: Uint8Array[] = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        loaded[i] += value.length;
+        if (total) onProgress(Math.min(1, loaded.reduce((a, b) => a + b, 0) / total));
+      }
+      return pieces;
+    }),
+  );
+  const out = new Uint8Array(chunks.flat().reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks.flat()) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out.buffer;
 }
 
 /**

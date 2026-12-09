@@ -691,6 +691,9 @@ def main():
     with open(os.path.join(OUT, f'{NAME}.json'), 'w') as f:
         json.dump(data, f, indent=1)
     print('WEB wrote', path, f'{os.path.getsize(path) / 1e6:.1f} MB')
+    sys.path.insert(0, os.path.dirname(__file__))
+    import split_glb
+    split_glb.split(path[:-4])   # the host serves files up to 25 MiB: big models go up in parts
 
 
 main()

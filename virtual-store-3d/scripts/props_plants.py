@@ -45,7 +45,7 @@ MODELS = {
     'snake': ('potted-snake-plant', 0.55, 0.3, False),
     'rubber': ('potted-rubber-plant', 0.75, 0.25, True),
     'spider': ('spider-plant-in-pot', 0.32, 0.45, True),
-    'ficus': ('potted-ficus-tree', 1.1, 0.25, True),         # braided-trunk ficus
+    'ficus': ('potted-ficus-tree', 1.0, 0.25, True),         # braided-trunk ficus
     'lemongrass': ('lemongrass-plant', 0.5, 0.0, True),       # no pot: planted in ours
     'norfolk': ('norfolk-island-pine-tree', 1.2, 0.0, True),   # no pot: planted in ours
 }
@@ -66,6 +66,8 @@ GOLD = (0.62, 0.68, 0.2)   # golden pothos: yellow-green, not pure yellow
 
 def model_of(name):
     n = name.lower()
+    if ('aglaonema' in n or 'birkin' in n) and not any(w in n for w in ('red', 'pink', 'lipstick', 'valentine')):
+        return 'dieffenbachia'   # the mint aglaonema is pink; green / silver ones look like the dieffenbachia
     return next((m for k, m in RULES if k in n), 'philodendron')   # money plants, philodendrons, syngonium...
 
 
@@ -75,7 +77,7 @@ def size_of(name, model, xl=False):
         n += ' xl'   # everything in the XL range is XL, named so or not
     h = MODELS[model][1]
     if re.search(r'\bxl\b', n):
-        h *= 0.95 if 'bambino' in n else 1.8   # an XL bambino is still a compact fiddle
+        h *= 0.95 if 'bambino' in n else 1.4   # an XL bambino is still a compact fiddle
     elif 'large' in n:
         h *= 1.25
     elif 'bambino' in n:
