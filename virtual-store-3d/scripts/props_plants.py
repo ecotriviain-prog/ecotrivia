@@ -46,11 +46,17 @@ MODELS = {
     'rubber': ('potted-rubber-plant', 0.75, 0.25, True),
     'spider': ('spider-plant-in-pot', 0.32, 0.45, True),
     'ficus': ('potted-ficus-tree', 1.0, 0.25, True),         # braided-trunk ficus
+    'haworthia': ('potted-haworthia-succulent', 0.2, 0.45, True),
+    'zebra': ('potted-zebra-haworthia', 0.19, 0.55, True),
+    'barrel': ('potted-barrel-cactus', 0.3, 0.42, False),
+    'jade': ('potted-jade-plant', 0.32, 0.35, False),
+    'hoya': ('potted-hoya-plant', 0.55, 0.0, True),            # hangs: its pot is high up, under the hanger
     'lemongrass': ('lemongrass-plant', 0.5, 0.0, True),       # no pot: planted in ours
     'norfolk': ('norfolk-island-pine-tree', 1.2, 0.0, True),   # no pot: planted in ours
 }
 # words in the product name -> model (first match wins)
-RULES = [('bonsai', 'bonsai'), ('lyrata', 'fiddle'), ('ficus', 'ficus'), ('china doll', 'ficus'), ('thuja', 'norfolk'),
+RULES = [('hoya', 'hoya'), ('trailing jade', 'hoya'), ('zebra', 'zebra'), ('fasciata', 'zebra'), ('limifolia', 'zebra'),
+         ('haworthia', 'haworthia'), ('earth star', 'haworthia'), ('cactus', 'barrel'), ('jade', 'jade'), ('bonsai', 'bonsai'), ('lyrata', 'fiddle'), ('ficus', 'ficus'), ('china doll', 'ficus'), ('thuja', 'norfolk'),
          ('draceana', 'dracaena'), ('peace lily', 'peacelily'), ('zz', 'zz'), ('zamia', 'zz'), ('sansevieria', 'snake'), ('snake plant', 'snake'),
          ('rubber', 'rubber'), ('spider', 'spider'), ('chlorophytum', 'spider'), ('calathea', 'calathea'),
          ('peacock', 'calathea'), ('dracena', 'dracaena'), ('congo', 'dieffenbachia'), ('melinonii', 'dieffenbachia'),
@@ -82,6 +88,10 @@ def size_of(name, model, xl=False):
         h *= 1.25
     elif 'bambino' in n:
         h *= 0.45
+    elif 'hahnii' in n:
+        h *= 0.5          # the dwarf snake plant
+    elif 'mini' in n.split():
+        h *= 0.7
     elif 'moss stick' in n:
         h *= 1.55
     elif '3 sticks' in n:
@@ -128,11 +138,17 @@ def build(name, xl=False):
         tint = GOLD
     elif model == 'zz' and 'black' in n and 'green' not in n:
         tint = (0.16, 0.24, 0.14)     # ZZ Raven: near-black leaves
+    elif 'earth star' in n:
+        tint = (0.9, 0.42, 0.52)      # pink earth star: a pink spiky rosette
     elif 'black cardinal' in n:
         tint = (0.2, 0.1, 0.09)       # dark burgundy-black leaves
     elif model == 'evergreen' and ('red' in n or 'pink' in n):
         tint = (0.86, 0.42, 0.48)     # red / pink aglaonema
     mint(k, key, name, tint, pick)
+    if model == 'hoya':   # a hanging pot: no soil line on a table; the mark goes on the pot up under the hanger
+        _fit(k.parts, h / base_h, 0)
+        k.mark_ray(0.5, 0.6, 0.06, light)
+        return k.parts, k.marks, {'height': h, 'soil': h * 0.55, 'pot_r': None, 'hangs': True}
     if potfrac == 0:  # bare model: plant it in our pot
         pr, ph = (0.11, 0.2) if model == 'norfolk' else (0.085, 0.15)
         _fit(k.parts, h / base_h, ph * 0.86)

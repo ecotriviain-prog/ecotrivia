@@ -18,8 +18,8 @@ from PIL import Image, ImageDraw
 from make_packets import API, CREAM, LOGO, ROOT, fit_lines, font, photo, products
 
 OUT = os.path.join(ROOT, 'assets', 'labels')
-CATEGORIES = ['potting-mix-fertilizers', 'garden-tools', 'watering-tools', 'pest-control', 'garden-decor', 'tiger-lily-bulbs', 'indoor-plants', 'low-light-plants', 'xl-plants']
-PLANT_CATS = ('indoor-plants', 'low-light-plants', 'xl-plants')
+CATEGORIES = ['potting-mix-fertilizers', 'garden-tools', 'watering-tools', 'pest-control', 'garden-decor', 'tiger-lily-bulbs', 'indoor-plants', 'low-light-plants', 'xl-plants', 'cacti-succulents']
+PLANT_CATS = ('indoor-plants', 'low-light-plants', 'xl-plants', 'cacti-succulents')
 W, H = 512, 768
 CELL_W, CELL_H = 256, 384
 COLS, ROWS = 8, 5

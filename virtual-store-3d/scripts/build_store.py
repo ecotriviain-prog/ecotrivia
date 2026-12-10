@@ -1777,6 +1777,46 @@ def real_tools(slug, cx, cy, top, m, c):
         shelf_tag(n, (cx - TABLE_W / 2 + 0.09, cy - TABLE_D / 2 - 0.004, TABLE_H - 0.02), c)
 
 
+def real_succulents(names, cx, cy, top, m, c):
+    """Cacti and succulents as themselves: the little haworthias in two rows at the front, cactus, jades and the
+    earth star behind, snake plants up on the riser, and the hanging hoyas from arms at the table's two ends.
+    Each has its name tag in front of it (hanging ones on the table edge under them)."""
+    rnd = random.Random('cacti')
+    hang = [n for n in names if PLANT_INFO[n].get('hangs')]
+    stand = sorted((n for n in names if n not in hang), key=lambda n: PLANT_INFO[n]['height'])
+    riser_n = [n for n in stand if 'snake' in n.lower()][-4:] or stand[-4:]
+    rest = [n for n in stand if n not in riser_n]
+    half = (len(rest) + 1) // 2
+    rows = [(rest[:half], cy - 0.43), (rest[half:], cy - 0.17)]
+    edge = cy - TABLE_D / 2 - 0.004
+    w = TABLE_W - 0.4
+    for row, y in rows:
+        for k, n in enumerate(row):
+            x = cx - w / 2 + (k + 0.5) * w / len(row)
+            place(n, (x, y, top), c, rot=rnd.uniform(-0.5, 0.5))
+            if y < cy - 0.3:
+                shelf_tag(n, (x, edge, TABLE_H - 0.02), c)
+            else:
+                shelf_tag(n, (x, y - 0.12, top + 0.004), c, tilt=math.radians(65))
+    for k, n in enumerate(riser_n):
+        x = cx - (TABLE_W - 0.5) / 2 + (k + 0.5) * (TABLE_W - 0.5) / len(riser_n)
+        place(n, (x, cy + TABLE_D * 0.26, top + 0.24), c, rot=rnd.uniform(-0.5, 0.5))
+        shelf_tag(n, (x, cy + 0.056, top + 0.12), c)
+    # hanging hoyas: a post and an arm at each end of the table, two pots from each arm
+    bar_z = 2.2
+    for side in (-1, 1):
+        px = cx + side * (TABLE_W / 2 + 0.12)
+        beam('HoyaPost', (px, cy + 0.35, 0), (px, cy + 0.35, bar_z + 0.03), 0.045, m['oak_dark'], c)
+        beam('HoyaArm', (px, cy + 0.38, bar_z), (px, cy - 0.62, bar_z), 0.04, m['oak_dark'], c)
+    spots = [(cx - TABLE_W / 2 - 0.12, cy - 0.45), (cx + TABLE_W / 2 + 0.12, cy - 0.45),
+             (cx - TABLE_W / 2 - 0.12, cy - 0.05), (cx + TABLE_W / 2 + 0.12, cy - 0.05)]
+    for n, (x, y) in zip(hang, spots):
+        h = PLANT_INFO[n]['height']
+        place(n, (x, y, bar_z - 0.02 - h), c, rot=rnd.uniform(-0.4, 0.4))
+        tx = x - math.copysign(0.2, x - cx)     # its tag on the table edge just inside, under it
+        shelf_tag(n, (tx, edge, TABLE_H - 0.02), c)
+
+
 def shelf_tag(name, loc, c, tilt=0.0, turn=0.0):
     """The product's name tag, facing the aisle (tilt leans it back, for tags standing on a table; turn spins it
     about the vertical, e.g. pi/2 to face +x from a wall stand)."""
@@ -2011,8 +2051,19 @@ def fill_table(slug, cx, cy, m, c):
             for dx in (-0.18, 0, 0.18):
                 potted((bx + dx, cy - 0.15, top + 0.3), c, random.choice(['potted_plant_04', 'calathea_orbifolia_01']), 0.32, pot_r=0.08, pot='white', mats=m)
     elif slug == 'cacti-succulents':
+        real = [n for n, f in PRODUCTS.get(slug, []) if f == 'pl']
+        target = c
+        if real:   # draw the old samples out of sight, so every later table keeps its look
+            target = collection('GhostCacti')
         for p in grid(cx, cy, top, 7, 2) + riser(cx, cy, top, 6):
-            potted(p, c, random.choice(['cheiridopsis_succulent', 'crystalline_iceplant', 'othonna_cerarioides']), R(0.12, 0.25), pot_r=0.08, pot='terracotta', mats=m)
+            potted(p, target, random.choice(['cheiridopsis_succulent', 'crystalline_iceplant', 'othonna_cerarioides']), R(0.12, 0.25), pot_r=0.08, pot='terracotta', mats=m)
+        if real:
+            for o in list(target.objects):
+                bpy.data.objects.remove(o)
+            bpy.data.collections.remove(target)
+            state = random.getstate()
+            real_succulents(real, cx, cy, top, m, c)
+            random.setstate(state)
     elif slug == 'hanging-plants':
         beam('HangBar', (cx - 1.2, cy, 2.3), (cx + 1.2, cy, 2.3), 0.05, m['oak_dark'], c)
         for sx in (-1.2, 1.2):
@@ -2954,6 +3005,7 @@ def cameras():
         'care': ((1.0, 5.0, 1.62), (8.0, 11.0, 1.2), 20),
         'seeds_close': ((-9.6, 6.6, 1.45), (-10.3, 8.4, 0.95), 30),   # the flower seed packets, close enough to read
         'care_close': ((4.3, 6.45, 1.4), (4.5, 8.3, 0.6), 24),         # potting mix & fertiliser packs
+        'cacti_close': ((-4.4, -14.9, 1.6), (-4.5, -11.8, 1.15), 20),   # cacti & succulents table
         'tools_close': ((4.3, 8.7, 1.55), (4.5, 11.0, 1.2), 22),       # garden tools: tools on steps, buckets, kits
         'tools_end': ((3.4, 8.9, 1.3), (3.0, 11.0, 0.45), 30),
         'pest_close': ((10.1, 11.2, 1.45), (10.3, 13.7, 0.95), 22),      # pest control: sprays, packs, traps
