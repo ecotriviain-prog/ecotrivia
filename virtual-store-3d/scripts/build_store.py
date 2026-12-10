@@ -2342,7 +2342,7 @@ def plaza(m):
     for sx in (-1.3, 1.3):
         beam('GiftCable', (x + sx, y - 0.4, 4.35), (x + sx, y - 0.4, RIDGE - 0.3), 0.012, m['steel'], c)
     # Corporate gifts table to the left of the display
-    cx, cy = -6.8, PLAZA_Y
+    cx, cy = -4.6, PLAZA_Y   # beside the display, leaving the water garden open to view
     fill_table('corporate-gifts', cx, cy, m, c)
     label_sign(cx, cy, NAME.get('corporate-gifts', 'Corporate Gifts'), m, c)
     return [{'slug': 'gifting', 'name': NAME.get('gifting', 'Gifting'), 'parent': None, 'parentName': None, 'count': 0, 'x': x, 'y': y, 'round': True},
@@ -2801,19 +2801,7 @@ def koi_and_lilies(c):
 
 
 def pond_features(m, c):
-    """The bench on the deck, the stone lantern and the bonsai on its stone block, and the round EcoTrivia sign stone."""
-    # Teak bench on the deck, facing the waterfall: its back to the aisle
-    teak = m['cedar']
-    bx, by, L = -9.2, 2.95, 1.7
-    seat_z = 0.15 + 0.45
-    for i in range(4):   # seat slats
-        box('BenchSlat', (0.09, L, 0.035), (bx - 0.17 + i * 0.11, by, seat_z), teak, c)
-    for i in range(3):   # back slats
-        box('BenchBack', (0.03, L, 0.08), (bx + 0.24, by, seat_z + 0.16 + i * 0.12), teak, c, rot=(0, math.radians(-8), 0))
-    for dy in (-L / 2 + 0.12, L / 2 - 0.12):
-        box('BenchLeg', (0.07, 0.07, 0.45), (bx - 0.17, by + dy, 0.15 + 0.225), teak, c)
-        box('BenchLeg', (0.07, 0.07, 0.83), (bx + 0.24, by + dy, 0.15 + 0.415), teak, c)
-        box('BenchRail', (0.46, 0.06, 0.06), (bx + 0.03, by + dy, seat_z - 0.06), teak, c)
+    """The stone lantern and the bonsai on its stone block, and the round EcoTrivia sign stone."""
     # Stone lantern by the pond's left end, bonsai on a granite block at the deck's corner
     mint_place('stone-pagoda-lantern', (-10.45, 1.2, 0), None, 0.4, c, height=1.05)
     restyle_mint('stone-pagoda-lantern', 'PondLantern', grey_to=None, value=0.62)        # weathered stone, not new white
@@ -3035,7 +3023,7 @@ def main():
     print('STORE tables', len(tables))
     os.makedirs(os.path.join(ROOT, 'renders'), exist_ok=True)
     for name, cam in cams.items():
-        if SHOT not in ('all', name):
+        if SHOT != 'all' and name not in SHOT.split(','):
             continue
         bpy.context.scene.camera = cam
         bpy.context.scene.render.filepath = os.path.join(ROOT, 'renders', f'store_{name}{"_quick" if QUICK else ""}.png')
