@@ -210,9 +210,9 @@ def _template(form):
 def _recolour(o, rgb, pick='green'):
     """Give a copy its own colour: the strongly green (or red) parts of its texture (a hose, a pruner's grips)
     take the new colour, keeping their light and shade; fittings stay as they are."""
-    for sl in o.material_slots:
+    o.data = o.data.copy()   # its own mesh, so the new colour can't reach the other copies (the web export
+    for sl in o.material_slots:  # mishandles per-object materials on a shared mesh: it wrote empty shapes)
         m = sl.material.copy()
-        sl.link = 'OBJECT'    # this copy's own material: the mesh (and so every other copy) keeps the original
         sl.material = m
         for nd in m.node_tree.nodes:
             if nd.type == 'TEX_IMAGE' and nd.image and 'diff' in nd.image.name.lower() or (nd.type == 'TEX_IMAGE' and nd.image and nd.image.colorspace_settings.name == 'sRGB'):
