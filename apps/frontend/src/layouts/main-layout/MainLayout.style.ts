@@ -4,6 +4,8 @@ export const Shell = styled.div`
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* The phone tab bar covers the bottom of the screen: keep the footer clear of it. */
+  padding-bottom: var(--bottom-nav-space, 0px);
 `;
 
 export const Main = styled.main`

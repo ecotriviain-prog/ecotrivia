@@ -55,6 +55,10 @@ export const Sections = styled.ul`
   > li + li { border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant}; }
 `;
 
+export const ExtraLinks = styled(Sections)`
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+`;
+
 export const Row = styled.div<{ $active: boolean; $highlight: boolean }>`
   display: flex;
   align-items: stretch;

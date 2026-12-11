@@ -1,10 +1,10 @@
 import type { NavMenuNode } from '@ecotrivia/shared-utility';
 import { ReactNode, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { BrandLogo } from '../brand-logo';
-import { Icon } from '../icon';
+import { Icon, type IconName } from '../icon';
 import { IconButton } from '../icon-button';
 import { isHrefActive, isNodeActive, MenuLink } from '../main-menu';
 import {
@@ -21,7 +21,14 @@ import {
   SubLink,
   SubList,
   Sections,
+  ExtraLinks,
 } from './MenuDrawer.style';
+
+export interface DrawerExtraLink {
+  to: string;
+  label: string;
+  icon: IconName;
+}
 
 interface Props {
   open: boolean;
@@ -29,10 +36,12 @@ interface Props {
   items: NavMenuNode[] | undefined;
   /** Account actions shown under the menu. */
   footer?: ReactNode;
+  /** Store pages outside the admin menu (e.g. the 3D store), listed under it. */
+  extraLinks?: DrawerExtraLink[];
 }
 
 /** Phone / tablet menu: slides in from the left, sections expand in place. */
-export function MenuDrawer({ open, onClose, items, footer }: Props) {
+export function MenuDrawer({ open, onClose, items, footer, extraLinks }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const location = useLocation();
@@ -138,6 +147,21 @@ export function MenuDrawer({ open, onClose, items, footer }: Props) {
               );
             })}
           </Sections>
+
+          {!!extraLinks?.length && (
+            <ExtraLinks aria-label="More">
+              {extraLinks.map((l) => (
+                <li key={l.to}>
+                  <Row $active={location.pathname === l.to} $highlight={false}>
+                    <RowLabel as={Link} to={l.to} onClick={onClose}>
+                      <Icon name={l.icon} size={20} />
+                      {l.label}
+                    </RowLabel>
+                  </Row>
+                </li>
+              ))}
+            </ExtraLinks>
+          )}
         </Body>
 
         {footer && <Footer>{footer}</Footer>}

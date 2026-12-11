@@ -1,4 +1,5 @@
 import { createGlobalStyle } from 'styled-components';
+import { media } from './tokens';
 import { textStyle } from './typography';
 
 export const GlobalStyles = createGlobalStyle`
@@ -41,5 +42,10 @@ export const GlobalStyles = createGlobalStyle`
   ::selection {
     background: ${({ theme }) => theme.colors.primaryContainer};
     color: ${({ theme }) => theme.colors.onPrimaryContainer};
+  }
+
+  /* Phones: room kept free under fixed buttons and the page end while the bottom tab bar shows (BottomNav). */
+  ${media.sm} {
+    html[data-bottom-nav] { --bottom-nav-space: calc(60px + env(safe-area-inset-bottom)); }
   }
 `;

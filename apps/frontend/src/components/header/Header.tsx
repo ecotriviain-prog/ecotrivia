@@ -12,6 +12,7 @@ import { MainMenu } from '../main-menu';
 import { MenuDrawer } from '../menu-drawer';
 import { NavPill } from '../nav-pill';
 import { SearchInput } from '../search-input';
+import { SearchPanel } from '../search-panel';
 import {
   Bar,
   CompactActions,
@@ -19,29 +20,40 @@ import {
   DrawerAccount,
   Logo,
   MenuToggle,
-  MobileSearch,
+  NotOnPhone,
+  PhoneOnly,
   SearchForm,
   Top,
   VirtualStoreLink,
 } from './Header.style';
 
+interface Props {
+  /** The ☰ drawer; its state lives in the layout so the phone tab bar can open it too. */
+  menuOpen: boolean;
+  onMenuOpen: () => void;
+  onMenuClose: () => void;
+}
+
+const EXTRA_LINKS = [{ to: PATHS.virtualStore, label: 'Virtual store (3D)', icon: 'box' as const }];
+
 /**
  * Store header. Desktop: logo · search · icons, then the admin-managed menu bar.
- * Tablet / phone: ☰ opens the same menu in a drawer; on phones search drops to its own row.
+ * Tablet: ☰ opens the same menu in a drawer. Phone: one slim row (☰ · logo · search · cart);
+ * search opens a full-screen panel, and account / menu also sit in the bottom tab bar.
  */
-export function Header() {
+export function Header({ menuOpen, onMenuOpen, onMenuClose }: Props) {
   const { cart, openCart } = useCart();
   const { user, logout } = useAuth();
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const menu = useNavMenu();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const searchTerm = new URLSearchParams(search).get('search') ?? '';
 
-  // Any navigation closes the drawer.
-  useEffect(() => setDrawerOpen(false), [pathname, search]);
+  // Any navigation closes the search panel.
+  useEffect(() => setSearchOpen(false), [pathname, search]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -76,9 +88,9 @@ export function Header() {
           <MenuToggle
             icon="menu"
             aria-label="Open menu"
-            aria-expanded={drawerOpen}
+            aria-expanded={menuOpen}
             aria-haspopup="dialog"
-            onClick={() => setDrawerOpen(true)}
+            onClick={onMenuOpen}
           />
 
           <Logo to={PATHS.home} aria-label={`${BRAND_NAME} home`}>
@@ -118,23 +130,29 @@ export function Header() {
           </DesktopActions>
 
           <CompactActions>
-            <IconButton icon="box" aria-label="Virtual store" onClick={() => navigate(PATHS.virtualStore)} />
-            <IconButton icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
+            <PhoneOnly
+              icon="search"
+              aria-label="Search"
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(true)}
+            />
+            <NotOnPhone icon="box" aria-label="Virtual store" onClick={() => navigate(PATHS.virtualStore)} />
+            <NotOnPhone icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
             <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
           </CompactActions>
         </Top>
-
-        <MobileSearch role="search" onSubmit={handleSearch}>
-          {searchField}
-        </MobileSearch>
       </Container>
 
       {!!menu?.length && <MainMenu items={menu} />}
 
+      <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} initialTerm={searchTerm} browse={menu} />
+
       <MenuDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        open={menuOpen}
+        onClose={onMenuClose}
         items={menu}
+        extraLinks={EXTRA_LINKS}
         footer={
           user ? (
             <>
@@ -149,14 +167,14 @@ export function Header() {
                   Admin
                 </Button>
               )}
-              <Button variant="ghost" startIcon="logout" fullWidth onClick={() => { setDrawerOpen(false); logout(); }}>
+              <Button variant="ghost" startIcon="logout" fullWidth onClick={() => { onMenuClose(); logout(); }}>
                 Log out
               </Button>
             </>
           ) : (
             <>
-              <Button fullWidth onClick={() => { setDrawerOpen(false); openAuth('login'); }}>Sign in</Button>
-              <Button variant="outlined" fullWidth onClick={() => { setDrawerOpen(false); openAuth('register'); }}>
+              <Button fullWidth onClick={() => { onMenuClose(); openAuth('login'); }}>Sign in</Button>
+              <Button variant="outlined" fullWidth onClick={() => { onMenuClose(); openAuth('register'); }}>
                 Create account
               </Button>
             </>

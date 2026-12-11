@@ -21,6 +21,8 @@ export const Top = styled.div`
   gap: ${({ theme }) => theme.space.lg};
 
   ${media.md} { height: 64px; gap: ${({ theme }) => theme.space.sm}; }
+  /* Phone: one slim row with the logo in the middle (Logo is centred absolutely). */
+  ${media.sm} { position: relative; height: 56px; gap: 0; }
 `;
 
 /** ☰ — only where the menu bar is hidden. */
@@ -38,6 +40,12 @@ export const Logo = styled(NavLink)`
 
   ${media.md} {
     img { height: 42px; width: auto; }
+  }
+  ${media.sm} {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    img { height: 38px; }
   }
 `;
 
@@ -75,14 +83,16 @@ export const VirtualStoreLink = styled(Link)`
   ${media.md} { display: none; }
 `;
 
-/** Phones: search gets its own full-width row under the logo. */
-export const MobileSearch = styled.form`
+/** Phones only: the search icon (opens SearchPanel). */
+export const PhoneOnly = styled(IconButton)`
   display: none;
 
-  ${media.sm} {
-    display: block;
-    padding-bottom: ${({ theme }) => theme.space.sm};
-  }
+  ${media.sm} { display: inline-flex; }
+`;
+
+/** Tablet icons that phones get from the bottom tab bar / menu instead. */
+export const NotOnPhone = styled(IconButton)`
+  ${media.sm} { display: none; }
 `;
 
 export const DesktopActions = styled.div`

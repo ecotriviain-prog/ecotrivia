@@ -5,7 +5,7 @@ import { media, textStyle } from '@/theme';
 export const Fab = styled.a`
   position: fixed;
   right: ${({ theme }) => theme.space.lg};
-  bottom: calc(${({ theme }) => theme.space.lg} + var(--sticky-bar-space, 0px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(${({ theme }) => theme.space.lg} + var(--sticky-bar-space, 0px) + var(--bottom-nav-space, env(safe-area-inset-bottom, 0px)));
   z-index: ${({ theme }) => theme.zIndex.header};
   display: inline-flex;
   align-items: center;
@@ -32,7 +32,7 @@ export const Fab = styled.a`
 
   ${media.sm} {
     right: ${({ theme }) => theme.space.md};
-    bottom: calc(${({ theme }) => theme.space.md} + var(--sticky-bar-space, 0px) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(${({ theme }) => theme.space.md} + var(--sticky-bar-space, 0px) + var(--bottom-nav-space, env(safe-area-inset-bottom, 0px)));
     height: 52px;
     min-width: 52px;
     padding: 0;
