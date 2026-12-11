@@ -1,0 +1,57 @@
+# EcoTrivia on one AWS EC2 server: the storefront (Caddy, with automatic HTTPS) and the API (NestJS).
+#
+# On the server, from the repository root:
+#   docker compose -f deploy/aws/compose.yaml up -d --build
+#
+# Settings live outside the repository, readable only by the server's user:
+#   /opt/ecotrivia/api.env   the API's settings (database, Clerk, B2 …) — see deploy/aws/README.md
+#   /opt/ecotrivia/web.env   SITE_HOST (e.g. ecotrivia.in) and VITE_CLERK_PUBLISHABLE_KEY
+#   /opt/ecotrivia/rds-ca.pem  Amazon RDS certificate bundle, so the API can verify the database's TLS
+
+name: ecotrivia
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+    env_file: /opt/ecotrivia/api.env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      # Lets Node trust the RDS certificate (pg treats sslmode=require as verify-full).
+      NODE_EXTRA_CA_CERTS: /certs/rds-ca.pem
+    volumes:
+      - /opt/ecotrivia/rds-ca.pem:/certs/rds-ca.pem:ro
+    expose:
+      - "8080"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/aws/web.Dockerfile
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set in /opt/ecotrivia/web.env}
+    env_file: /opt/ecotrivia/web.env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  # Caddy keeps its HTTPS certificates here: don't delete, or it has to request them again.
+  caddy_data:
+  caddy_config:

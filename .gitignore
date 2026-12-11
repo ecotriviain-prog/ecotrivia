@@ -20,3 +20,7 @@ __pycache__/
 # Virtual store: the first hall's model and sky, no longer loaded by the site (rebuilt by the scripts if needed)
 apps/frontend/public/store3d/main_hall.*
 apps/frontend/public/store3d/sky.hdr
+
+# Private keys and server credentials: never commit
+.secrets/
+*.pem

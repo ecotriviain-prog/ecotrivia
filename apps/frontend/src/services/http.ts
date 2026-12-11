@@ -1,8 +1,8 @@
 import { getToken } from '@clerk/react';
 import { API_PREFIX, type ApiError } from '@ecotrivia/shared-utility';
 
-// Development: '/api' (Vite passes it to the local backend). Production: the backend's full address,
-// e.g. https://ecotrivia-api.onrender.com/api, set as VITE_API_URL when the site is built.
+// Default /api: locally Vite passes it to the backend; on AWS, Caddy does (same address as the site).
+// A full address can be set as VITE_API_URL at build time if the API ever moves to its own host.
 // Either form works: "https://api.example.com" or "https://api.example.com/api".
 const BASE_URL = (() => {
   const url = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');

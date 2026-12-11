@@ -1,0 +1,43 @@
+# Caddy: HTTPS certificates are fetched and renewed automatically for every address below.
+# SITE_HOST comes from /opt/ecotrivia/web.env, e.g. ecotrivia.in (or 54-253-47-128.sslip.io while testing).
+
+{$SITE_HOST} {
+	encode zstd gzip
+
+	# The API, same address: the storefront calls /api/…
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+
+		# Built files have content hashes in their names: cache them for a year.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# The 3D store's model and sky light: a day. Its decoder rarely changes: 30 days.
+		@store3d path /store3d/*
+		header @store3d Cache-Control "public, max-age=86400"
+		@draco path /draco/*
+		header @draco Cache-Control "public, max-age=2592000"
+		# Everything else (the page itself, on any route) always revalidates, so a new deploy shows at once.
+		@page not path /assets/* /store3d/* /draco/*
+		header @page Cache-Control "no-cache"
+
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy strict-origin-when-cross-origin
+
+		# Single-page app: unknown paths get index.html (React Router takes over).
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}
+
+# api.<domain> keeps working for anything still pointing at the old API address.
+api.{$SITE_HOST} {
+	reverse_proxy api:8080
+}

@@ -1,6 +1,6 @@
 # EcoTrivia API: build from the repository root, e.g.
 #   docker build -f apps/backend/Dockerfile -t ecotrivia-api .
-# Render builds it the same way (render.yaml: dockerContext ".").
+# On AWS it is built by deploy/aws/compose.yaml (see deploy/aws/README.md).
 
 # ---- build ---------------------------------------------------------------
 FROM node:22-bookworm-slim AS build
