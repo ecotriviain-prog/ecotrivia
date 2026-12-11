@@ -26,6 +26,13 @@ deploy/aws/deploy.sh
 
 Changing the domain: set `SITE_HOST` in `web.env` and `FRONTEND_URL` / `MEDIA_PUBLIC_BASE_URL` in `api.env`, then run the deploy again.
 
+## Network speed (BBR)
+
+Both containers use BBR congestion control (`sysctls` in `compose.yaml`). On the lossy India ↔ Sydney
+route it cut a 206 KB download from 15–25 s to 2.5–5 s. It needs the host's `tcp_bbr` kernel module,
+loaded at boot by `/etc/modules-load.d/bbr.conf` (one line: `tcp_bbr`). On a new server, create that
+file and run `sudo modprobe tcp_bbr` before the first deploy, or the containers won't start.
+
 ## Logs
 
 ```sh

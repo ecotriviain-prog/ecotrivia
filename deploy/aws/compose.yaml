@@ -26,6 +26,11 @@ services:
     expose:
       - "8080"
     restart: unless-stopped
+    # BBR congestion control: far faster than the default (CUBIC) on long, lossy routes such as
+    # India <-> Sydney (a 206 KB script: 15-25 s with CUBIC, 2.5-5 s with BBR). Needs the host's
+    # tcp_bbr module, loaded at boot by /etc/modules-load.d/bbr.conf (see README).
+    sysctls:
+      net.ipv4.tcp_congestion_control: bbr
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -47,6 +52,11 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+    # BBR congestion control: far faster than the default (CUBIC) on long, lossy routes such as
+    # India <-> Sydney (a 206 KB script: 15-25 s with CUBIC, 2.5-5 s with BBR). Needs the host's
+    # tcp_bbr module, loaded at boot by /etc/modules-load.d/bbr.conf (see README).
+    sysctls:
+      net.ipv4.tcp_congestion_control: bbr
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
