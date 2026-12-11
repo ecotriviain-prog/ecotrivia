@@ -2,15 +2,18 @@ import { COLLECTION_SECTION_PAGES, PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ec
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
-  Button, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
+  Button, CategoryBand, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
 } from '@/components';
 import { HomeSections } from '@/components/page-sections';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useQuery } from '@/hooks/useQuery';
 import { categoriesApi, productsApi } from '@/services';
+import { breakpoints } from '@/theme';
 import { choiceCount, Choices, readChoices, readSort, writeChoices } from './choices';
 import { ActiveFilters } from './components/active-filters';
 import { FilterDrawer } from './components/filter-drawer';
-import { Bar, Dot, FilterButton, Page, Results, SortLabel, TitleBlock } from './ShopPage.style';
+import { SortSheet } from './components/sort-sheet';
+import { Bar, Circles, Dot, FilterButton, Page, Results, SortLabel, TitleBlock } from './ShopPage.style';
 import { useProductFeed } from './useProductFeed';
 
 /** Skeleton cards on a first load, and at the end of the grid while the next page loads. */
@@ -29,6 +32,7 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const phone = useMediaQuery(`(max-width: ${breakpoints.sm}px)`);
   const qs = params.toString();
   const choices = useMemo(() => readChoices(new URLSearchParams(qs)), [qs]);
   const sort = readSort(params);
@@ -91,6 +95,17 @@ export function ShopPage() {
     c = categories?.find((x) => x.id === c!.parentId);
     if (c) trail.unshift(c.name);
   }
+  // Circles above the bar: a category's subcategories; on a subcategory, it and its siblings (current one marked);
+  // on All products, the top categories. None for searches, the sale, or a row of one.
+  const circles = useMemo(() => {
+    if (!categories || search || sale) return [];
+    const withProducts = (list: typeof categories) => list.filter((c) => (c.productCount ?? 0) > 0);
+    if (!activeCategory) return choices.category ? [] : withProducts(categories.filter((c) => !c.parentId));
+    const kids = withProducts(categories.filter((c) => c.parentId === activeCategory.id));
+    if (kids.length) return kids;
+    return activeCategory.parentId ? withProducts(categories.filter((c) => c.parentId === activeCategory.parentId)) : [];
+  }, [categories, activeCategory, choices.category, search, sale]);
+
   const title = search ? `Search: “${search}”` : activeCategory?.name ?? (sale ? 'Clearance Sale' : 'All products');
   const filtered = choiceCount(choices) > 0 || choices.category !== baseCategory;
 
@@ -109,6 +124,12 @@ export function ShopPage() {
           )}
         </TitleBlock>
 
+        {circles.length > 1 && (
+          <Circles>
+            <CategoryBand tone="light" items={circles} activeSlug={activeCategory?.slug} />
+          </Circles>
+        )}
+
         <Bar ref={barRef}>
           <FilterButton type="button" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog"
             aria-label={filtered ? `Filter (${choiceCount(choices) || 1} in use)` : 'Filter'}>
@@ -116,12 +137,16 @@ export function ShopPage() {
             {filtered && <Dot aria-hidden />}
             Filter
           </FilterButton>
-          <SortLabel>
-            <span>Sort by</span>
-            <Select value={sort} onChange={(e) => set('sort', e.target.value === 'featured' ? undefined : e.target.value)}>
-              {PRODUCT_SORTS.map((s) => <option key={s} value={s}>{PRODUCT_SORT_LABEL[s]}</option>)}
-            </Select>
-          </SortLabel>
+          {phone ? (
+            <SortSheet value={sort} onChange={(s) => set('sort', s === 'featured' ? undefined : s)} />
+          ) : (
+            <SortLabel>
+              <span>Sort by</span>
+              <Select value={sort} onChange={(e) => set('sort', e.target.value === 'featured' ? undefined : e.target.value)}>
+                {PRODUCT_SORTS.map((s) => <option key={s} value={s}>{PRODUCT_SORT_LABEL[s]}</option>)}
+              </Select>
+            </SortLabel>
+          )}
         </Bar>
 
         <ActiveFilters choices={choices} onChange={apply} />

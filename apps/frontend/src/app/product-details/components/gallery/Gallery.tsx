@@ -1,7 +1,7 @@
 import type { PhotoCredit as Credited, ProductPhoto } from '@ecotrivia/shared-utility';
 import { useEffect, useRef, useState } from 'react';
-import { ProductImage } from '@/components';
-import { Credit, Dot, Dots, Root, Slide, Thumb, ThumbColumn, Thumbs, Track } from './Gallery.style';
+import { IconButton, ProductImage } from '@/components';
+import { Arrow, Credit, Dot, Dots, Root, Slide, Stage, Thumb, ThumbColumn, Thumbs, Track } from './Gallery.style';
 
 interface Props {
   photos: ProductPhoto[];
@@ -12,7 +12,10 @@ interface Props {
   jumpKey?: string;
 }
 
-/** Big square photo. Swipe on phones (with dots); a column of thumbnails beside it on larger screens. */
+/**
+ * Big square photo. Swipe on phones (with dots); a column of thumbnails beside it on larger screens.
+ * Back / next arrows on the photo itself; they wrap round (next from the last photo shows the first).
+ */
 export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -51,13 +54,14 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
   if (!photos.length) {
     return (
       <Root>
-        <Track><Slide><ProductImage sizes="(max-width: 900px) 100vw, 600px" /></Slide></Track>
+        <Stage><Track><Slide><ProductImage sizes="(max-width: 900px) 100vw, 600px" /></Slide></Track></Stage>
       </Root>
     );
   }
 
   return (
     <Root $thumbs={photos.length > 1} aria-roledescription="carousel" aria-label={`Photos of ${name}`}>
+      <Stage>
       <Track ref={trackRef} tabIndex={photos.length > 1 ? 0 : -1} aria-label={photos.length > 1 ? 'Swipe or scroll for more photos' : undefined}>
         {photos.map((p, i) => (
           <Slide
@@ -71,6 +75,17 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
           </Slide>
         ))}
       </Track>
+      {photos.length > 1 && (
+        <>
+          <Arrow $side="prev">
+            <IconButton icon="chevronLeft" aria-label="Previous photo" onClick={() => show((current - 1 + photos.length) % photos.length)} />
+          </Arrow>
+          <Arrow $side="next">
+            <IconButton icon="chevronRight" aria-label="Next photo" onClick={() => show((current + 1) % photos.length)} />
+          </Arrow>
+        </>
+      )}
+      </Stage>
 
       {photos.length > 1 && (
         <>

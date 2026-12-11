@@ -120,7 +120,7 @@ export function Hall3DPage() {
         </CartPill>
       </Top>
       {drawn && hint && (
-        <Hint role="note">
+        <Hint role="note" $top={touch}>
           {touch ? 'Left thumb: walk · Drag anywhere to look · Walk up to a table to see its products' : 'W A S D or arrow keys to walk (Shift to run) · Drag or Q / E to turn · Walk up to a table to see its products'}
         </Hint>
       )}

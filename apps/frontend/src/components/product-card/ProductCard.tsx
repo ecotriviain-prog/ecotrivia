@@ -61,7 +61,7 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
             : product.badge && <Badge $tone="secondary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>}
         </Corner>
         {product.inStock && product.discountPercent > 0 && (
-          <Corner $side="right"><Badge $tone="tertiary">{hasRange && <span data-upto>Up to </span>}{product.discountPercent}% off</Badge></Corner>
+          <Corner $side="right"><Badge $tone="tertiary">{hasRange && <span data-upto>Up to </span>}{product.discountPercent}%<span data-off> off</span></Badge></Corner>
         )}
         {product.rating && (
           <RatingChip>

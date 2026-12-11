@@ -5,6 +5,8 @@ export const Root = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space.sm};
   min-width: 0;
+
+  ${media.sm} { gap: ${({ theme }) => theme.space.xs}; }
 `;
 
 /** The option's heading, with an optional link (size guide) on the right. */
@@ -15,6 +17,8 @@ export const Head = styled.div`
   justify-content: space-between;
   gap: 0 ${({ theme }) => theme.space.md};
   min-height: 44px;
+
+  ${media.sm} { min-height: 32px; }
 `;
 
 export const Legend = styled.span`
@@ -29,7 +33,12 @@ export const Choices = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: ${({ theme }) => theme.space.xs};
 
-  ${media.sm} { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  /* Phones: pills as wide as their words, wrapping, so 12 planters take a few lines, not a screen. */
+  ${media.sm} {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${({ theme }) => theme.space.xs};
+  }
 `;
 
 /** A tile: name, then its price when prices differ; the chosen one is filled. */
@@ -61,6 +70,20 @@ export const Choice = styled.label<{ $checked: boolean; $soldOut: boolean }>`
   input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
   &:focus-within { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+
+  /* Phones: one line, "Krish ₹249", in a rounded pill. */
+  ${media.sm} {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    min-height: 40px;
+    padding: 6px 14px;
+    border-radius: ${({ theme }) => theme.radius.pill};
+
+    span { ${textStyle('labelMd')} overflow-wrap: normal; }
+    small { ${textStyle('labelSm')} font-weight: 600; opacity: 0.85; }
+    em { flex-basis: 100%; }
+  }
 `;
 
 export const Swatches = styled.div`

@@ -11,9 +11,28 @@ export const Root = styled.div<{ $thumbs?: boolean }>`
   ${media.sm} { grid-template-columns: minmax(0, 1fr); }
 `;
 
-export const Track = styled.div`
+/** The big photo's place: holds the sliding track and the back / next arrows over it. */
+export const Stage = styled.div`
+  position: relative;
   grid-column: -2;
   grid-row: 1;
+  min-width: 0;
+`;
+
+export const Arrow = styled.div<{ $side: 'prev' | 'next' }>`
+  position: absolute;
+  top: 50%;
+  ${({ $side, theme }) => ($side === 'prev' ? `left: ${theme.space.sm};` : `right: ${theme.space.sm};`)}
+  transform: translateY(-50%);
+
+  & > button {
+    border-radius: ${({ theme }) => theme.radius.pill};
+    background: ${({ theme }) => theme.colors.surface}E6;
+    box-shadow: ${({ theme }) => theme.shadow.md};
+  }
+`;
+
+export const Track = styled.div`
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;

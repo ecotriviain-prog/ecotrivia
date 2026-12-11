@@ -75,6 +75,14 @@ export class MediaService {
     const width = (turned ? meta.height : meta.width) ?? 0;
     const height = (turned ? meta.width : meta.height) ?? 0;
 
+    // Banners carry their words in the picture: a very different shape would lose them when trimmed.
+    if ((kind === 'hero-desktop' || kind === 'hero-mobile') && Math.abs(width / height - spec.ratio) / spec.ratio > 0.25) {
+      throw new BadRequestException(
+        `This image is ${width} × ${height} px, far from the ${spec.ratioLabel} shape of a ${spec.label.toLowerCase()}. ` +
+          `Trimming it would cut off its words: make a version in this shape (best ${spec.idealWidth} × ${spec.idealHeight} px).`,
+      );
+    }
+
     // Largest centred box with the kind's shape.
     const crop =
       width / height > spec.ratio

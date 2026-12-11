@@ -7,8 +7,25 @@ const RESTORE_FOR_MS = 4000;
 /** The page counts as loaded once its height has stayed the same this long. */
 const SETTLE_MS = 600;
 
-/** Scroll position per history entry (location.key), kept across reloads for this tab. */
+/** Scroll position per history entry, kept across reloads for this tab. */
 const positions = new Map<string, number>(readStored());
+
+/**
+ * The key a position is saved under. React Router gives the page a visit starts on the key "default",
+ * whatever the address, so on its own every directly opened page would share (and restore) one position;
+ * adding the address keeps them apart.
+ */
+const entryKey = (l: { key: string; pathname: string; search: string }) =>
+  l.key === 'default' ? `default:${l.pathname}${l.search}` : l.key;
+
+/**
+ * How this document was loaded. On the very first render React Router reports "POP" for every load,
+ * so only the browser can tell a refresh or Back into the site (restore) from a fresh visit (top).
+ */
+function documentLoadRestores(): boolean {
+  const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav ? nav.type === 'reload' || nav.type === 'back_forward' : false;
+}
 
 function readStored(): [string, number][] {
   try {
@@ -38,8 +55,9 @@ function persist() {
 export function useScrollRestoration() {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const keyRef = useRef(location.key);
+  const keyRef = useRef(entryKey(location));
   const pathRef = useRef<string | undefined>(undefined);
+  const firstRef = useRef(true);
 
   useEffect(() => {
     const previous = window.history.scrollRestoration;
@@ -60,11 +78,15 @@ export function useScrollRestoration() {
   }, []);
 
   useLayoutEffect(() => {
-    keyRef.current = location.key;
+    keyRef.current = entryKey(location);
     const pathChanged = pathRef.current !== location.pathname;
     pathRef.current = location.pathname;
+    const first = firstRef.current;
+    firstRef.current = false;
 
-    const saved = navigationType === 'POP' ? positions.get(location.key) : undefined;
+    // In-app Back / Forward restore; so does the first render, but only after a refresh or a Back into the site.
+    const restores = navigationType === 'POP' && (!first || documentLoadRestores());
+    const saved = restores ? positions.get(keyRef.current) : undefined;
     if (saved === undefined) {
       if (pathChanged) window.scrollTo({ top: 0, behavior: 'instant' });
       return;

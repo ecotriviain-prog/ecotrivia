@@ -79,3 +79,27 @@ export const Arrow = styled.div<{ $side: 'start' | 'end' }>`
     display: none;
   }
 `;
+
+/** Position dots: only where swiping replaces the arrows. Decorative (the row itself scrolls). */
+export const Dots = styled.div`
+  display: none;
+  justify-content: center;
+  gap: 6px;
+  padding-top: ${({ theme }) => theme.space.xs};
+
+  ${media.md} {
+    display: flex;
+  }
+`;
+
+export const Dot = styled.span<{ $on: boolean }>`
+  width: ${({ $on }) => ($on ? '18px' : '6px')};
+  height: 6px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme, $on }) => ($on ? theme.colors.primary : theme.colors.outlineVariant)};
+  transition: width ${({ theme }) => theme.transition.fast}, background ${({ theme }) => theme.transition.fast};
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;

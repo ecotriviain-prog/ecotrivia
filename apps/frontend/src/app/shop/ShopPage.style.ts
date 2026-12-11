@@ -83,3 +83,15 @@ export const Results = styled.div<{ $stale: boolean }>`
 
   @media (prefers-reduced-motion: reduce) { transition: none; }
 `;
+
+/** Category circles: the row runs to the screen edges (swipes edge to edge); the first circle lines up with the title. */
+export const Circles = styled.div`
+  margin: 0 calc(-1 * ${({ theme }) => theme.layout.gutter});
+
+  ul { padding: 0 ${({ theme }) => theme.layout.gutter}; }
+
+  ${media.sm} {
+    margin: 0 calc(-1 * ${({ theme }) => theme.space.md});
+    ul { padding: 0 ${({ theme }) => theme.space.md}; }
+  }
+`;

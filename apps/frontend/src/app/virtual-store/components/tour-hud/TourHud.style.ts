@@ -61,6 +61,8 @@ export const Title = styled.div`
 
   span { opacity: 0.75; }
   ${media.sm} { span { display: none; } }
+  /* The smallest phones have room only for Leave and the cart; a cut-off "Virtua" helps no one. */
+  @media (max-width: 360px) { display: none; }
 `;
 
 export const CartPill = styled.div`
@@ -135,7 +137,8 @@ export const ZoneButton = styled.button<{ $current: boolean }>`
   &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: -2px; }
 `;
 
-export const Hint = styled.p`
+/** How to move. Bottom centre with a keyboard; on touch screens at the top, clear of the joystick and See button. */
+export const Hint = styled.p<{ $top?: boolean }>`
   ${textStyle('bodySm')}
   position: absolute;
   left: 50%;
@@ -154,4 +157,11 @@ export const Hint = styled.p`
   pointer-events: none;
 
   ${media.sm} { bottom: 64px; }
+
+  ${({ $top }) => $top && `
+    && {
+      top: calc(72px + env(safe-area-inset-top));
+      bottom: auto;
+    }
+  `}
 `;

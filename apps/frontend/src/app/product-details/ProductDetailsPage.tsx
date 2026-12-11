@@ -8,11 +8,13 @@ import {
   ProductShelf, RecentlyViewed,
 } from '@/components';
 import { useCart } from '@/context';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useQuery } from '@/hooks/useQuery';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { couponsApi, productsApi } from '@/services';
 import { HttpError } from '@/services/http';
+import { breakpoints } from '@/theme';
 import { HomeSections } from '@/components/page-sections';
 import { AboutBox } from './components/about-box';
 import { BoughtTogether } from './components/bought-together';
@@ -33,7 +35,7 @@ import { STICKY_BAR_SPACE, StickyBuyBar } from './components/sticky-buy-bar';
 import { SupportBanner } from './components/support-banner';
 import { VariantPicker } from './components/variant-picker';
 import {
-  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock,
+  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock, TitleTop,
   StockMeter, Tagline,
 } from './ProductDetailsPage.style';
 
@@ -88,6 +90,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
     linked && product.variants.some((v) => v.id === linked) ? linked : firstChoice(product),
   );
   const [quantity, setQuantity] = useState(1);
+  // Phones show the name and rating above the photos (you know what you're looking at before scrolling).
+  const phone = useMediaQuery(`(max-width: ${breakpoints.sm}px)`);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const buyRowRef = useRef<HTMLDivElement>(null);
@@ -176,6 +180,18 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const guarantee = settings?.guaranteeDays && product.type === 'PLANT' ? settings.guaranteeDays : undefined;
   const returnsDays = settings?.returnsDays;
 
+  const titleBlock = (
+    <div>
+      <Heading level={1} variant="displaySm">{product.name}</Heading>
+      {product.tagline && <Tagline>{product.tagline}</Tagline>}
+      {product.rating && (
+        <RatingLink href="#reviews">
+          <Rating value={product.rating.average} count={product.rating.count} />
+        </RatingLink>
+      )}
+    </div>
+  );
+
   return (
     <>
       <Container>
@@ -189,19 +205,13 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           </ol>
         </Crumbs>
 
+        {phone && <TitleTop>{titleBlock}</TitleTop>}
+
         <Grid>
           <Gallery photos={product.photos} name={product.name} jumpTo={variant?.photoIndex} jumpKey={variant?.id} />
 
           <Info>
-            <div>
-              <Heading level={1} variant="displaySm">{product.name}</Heading>
-              {product.tagline && <Tagline>{product.tagline}</Tagline>}
-              {product.rating && (
-                <RatingLink href="#reviews">
-                  <Rating value={product.rating.average} count={product.rating.count} />
-                </RatingLink>
-              )}
-            </div>
+            {!phone && titleBlock}
             {product.details.note && <PhotoNote><Icon name="info" size={18} /> {product.details.note}</PhotoNote>}
             {product.badge && (
               <Badges>

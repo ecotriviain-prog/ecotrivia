@@ -26,6 +26,9 @@ function sourceOf(s: HomeSection): { load: () => Promise<Product[]>; more: strin
   }
 }
 
+/** Phones show two cards and a bit of the third, like the shop grid's two columns. */
+const PER_VIEW = { lg: 4, md: 3, sm: 2.3, xs: 2.15 };
+
 /** Enough skeleton cards to fill the row on a wide screen. */
 const SKELETONS = 5;
 
@@ -48,7 +51,7 @@ export function ProductRow({ section }: { section: HomeSection }) {
   return (
     <SectionShell tone={section.tone} title={section.title} subtitle={section.subtitle} more={{ to: more, label: 'View all' }}>
       <div ref={near} aria-busy={!products}>
-        <Rail label={section.title ?? 'Products'}>
+        <Rail label={section.title ?? 'Products'} perView={PER_VIEW} dots>
           {products
             ? products.map((p) => <ProductCard key={p.id} product={p} />)
             : Array.from({ length: Math.min(SKELETONS, section.config.limit ?? 8) }, (_, i) => <ProductCardSkeleton key={i} />)}

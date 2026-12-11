@@ -75,6 +75,10 @@ export const Corner = styled.div<{ $side: 'left' | 'right'; $alone?: boolean }>`
     > span { padding: 2px 8px; font-size: 0.625rem; }
     [data-upto] { display: none; }
   }
+  /* Smallest phones in a sliding row: "13%" rather than a cut-off "13% …". */
+  @container card (max-width: 140px) {
+    [data-off] { display: none; }
+  }
 `;
 
 /** "4.8 ★ | 444" at the photo's bottom-left. */
@@ -120,7 +124,8 @@ export const Name = styled(Link)`
   overflow: hidden;
 
   &:hover { color: ${({ theme }) => theme.colors.primary}; }
-  ${NARROW} { font-size: 1rem; line-height: 1.35rem; }
+  /* Narrow cards (phones): always two lines tall, so taglines and prices line up across the grid. */
+  ${NARROW} { font-size: 1rem; line-height: 1.35rem; min-height: calc(2 * 1.35rem); }
 `;
 
 export const Tagline = styled.p`

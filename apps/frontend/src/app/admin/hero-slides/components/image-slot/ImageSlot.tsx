@@ -94,7 +94,7 @@ export function ImageSlot({ kind, value, onUploaded, disabled }: Props) {
         <Rules id={hintId}>
           <li>Best size <strong>{spec.idealWidth} × {spec.idealHeight} px</strong> ({spec.ratioLabel})</li>
           <li>At least {spec.minWidth} × {spec.minHeight} px · JPG, PNG or WebP · up to 10 MB</li>
-          <li>Other shapes are trimmed from the centre</li>
+          <li>Nearly-right shapes are trimmed from the centre; very different ones are refused, as the words would be cut</li>
         </Rules>
       )}
       {error && <Note $tone="error" role="alert">{error}</Note>}

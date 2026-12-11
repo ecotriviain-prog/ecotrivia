@@ -37,3 +37,9 @@ export const Name = styled(Link)`
   text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
+
+export const Count = styled.p`
+  ${textStyle('bodySm')}
+  margin: -${({ theme }) => theme.space.sm} 0 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+`;

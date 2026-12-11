@@ -22,7 +22,17 @@ export async function precheckImage(file: File, kind: MediaKind): Promise<{ erro
         error: `${file.name} is ${width} × ${height} px, too small. Use at least ${spec.minWidth} × ${spec.minHeight} px (best ${spec.idealWidth} × ${spec.idealHeight}).`,
       };
     }
-    if (Math.abs(width / height - spec.ratio) / spec.ratio > 0.02) {
+    // Banners carry their words in the picture, so a very different shape would lose them when trimmed:
+    // e.g. a wide computer banner dropped into the phone slot. Refuse those instead of cutting the text.
+    const off = Math.abs(width / height - spec.ratio) / spec.ratio;
+    if ((kind === 'hero-desktop' || kind === 'hero-mobile') && off > 0.25) {
+      const shape = width / height > spec.ratio ? 'wider' : 'taller';
+      return {
+        error: `${file.name} is ${width} × ${height} px, much ${shape} than a ${spec.label.toLowerCase()} (${spec.ratioLabel}). `
+          + `Trimming it would cut off its words, so make a version in this shape: best ${spec.idealWidth} × ${spec.idealHeight} px.`,
+      };
+    }
+    if (off > 0.02) {
       return { note: `${file.name} is ${width} × ${height} px, so its edges were trimmed to ${spec.ratioLabel}. Check the preview.` };
     }
     return {};

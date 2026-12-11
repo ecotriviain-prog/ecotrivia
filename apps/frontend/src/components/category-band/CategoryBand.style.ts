@@ -1,15 +1,25 @@
 import { Link } from 'react-router-dom';
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { media, textStyle } from '@/theme';
 
-/** Sits straight under the hero (or the promise bar): one stacked block at the top of the page. */
-export const Band = styled.nav`
+type Tone = { $tone: 'band' | 'light' };
+
+/** Band: sits straight under the hero (or the promise bar). Light: the first row on the phone home page. */
+export const Band = styled.nav<Tone>`
   background: ${({ theme }) => theme.colors.primaryStrong};
   padding: ${({ theme }) => theme.space.lg} 0;
 
   ${media.sm} {
     padding: ${({ theme }) => theme.space.md} 0;
   }
+
+  ${({ $tone, theme }) => $tone === 'light' && css`
+    && {
+      background: ${theme.colors.background};
+      padding: ${theme.space.sm} 0 ${theme.space.md};
+    }
+    ul { gap: ${theme.space.sm}; }
+  `}
 `;
 
 export const List = styled.ul`
@@ -33,7 +43,7 @@ export const List = styled.ul`
   }
 `;
 
-export const Tile = styled(Link)`
+export const Tile = styled(Link)<Tone>`
   ${textStyle('titleMd')}
   display: grid;
   justify-items: center;
@@ -51,10 +61,20 @@ export const Tile = styled(Link)`
     ${textStyle('labelMd')}
     width: 76px;
   }
+
+  ${({ $tone, theme }) => $tone === 'light' && css`
+    && {
+      ${textStyle('labelMd')}
+      width: 68px;
+      gap: ${theme.space.xxs};
+      color: ${theme.colors.text};
+    }
+    &&[aria-current='page'] span:last-child { font-weight: 700; color: ${theme.colors.primary}; }
+  `}
 `;
 
 /** The round picture: a photo with a white ring, or the category's emoji when it has no photo. */
-export const Circle = styled.span`
+export const Circle = styled.span<Tone>`
   width: 96px;
   height: 96px;
   display: grid;
@@ -93,4 +113,17 @@ export const Circle = styled.span`
     font-size: 1.9rem;
     border-width: 2px;
   }
+
+  /* Light: a thin green ring instead of the white one, no shadow. */
+  ${({ $tone, theme }) => $tone === 'light' && css`
+    && {
+      width: 64px;
+      height: 64px;
+      font-size: 1.8rem;
+      border: 2px solid ${theme.colors.primaryContainer};
+      box-shadow: none;
+    }
+    /* The category being looked at. */
+    a[aria-current='page'] && { border-color: ${theme.colors.primary}; border-width: 3px; }
+  `}
 `;

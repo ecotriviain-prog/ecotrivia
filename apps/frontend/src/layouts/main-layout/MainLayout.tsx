@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CustomerAuthModal } from '@/app/auth';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { AnnouncementBar, BottomNav, CartDrawer, Footer, Header, NavProgress, WhatsAppButton } from '@/components';
+import { AnnouncementBar, BottomNav, CartDrawer, CheckoutHeader, Footer, Header, NavProgress, WhatsAppButton } from '@/components';
+import { PATHS } from '@/router/paths';
 import { prefetchStorefront } from '@/router/storefrontPages';
 import { Main, Shell } from './MainLayout.style';
 
@@ -17,16 +18,25 @@ export function MainLayout() {
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
+  // Checkout keeps shoppers focused: a plain header, no announcements, footer or chat button.
+  const checkout = pathname === PATHS.checkout;
+
   return (
     <Shell>
       <NavProgress />
-      <AnnouncementBar />
-      <Header menuOpen={menuOpen} onMenuOpen={openMenu} onMenuClose={closeMenu} />
+      {checkout ? (
+        <CheckoutHeader />
+      ) : (
+        <>
+          <AnnouncementBar />
+          <Header menuOpen={menuOpen} onMenuOpen={openMenu} onMenuClose={closeMenu} />
+        </>
+      )}
       <Main>
         <Outlet />
       </Main>
-      <Footer />
-      <WhatsAppButton />
+      {!checkout && <Footer />}
+      {!checkout && <WhatsAppButton />}
       <BottomNav menuOpen={menuOpen} onMenu={openMenu} />
       <CartDrawer />
       <CustomerAuthModal />

@@ -26,7 +26,23 @@ export const Crumbs = styled.nav`
   a:hover { color: ${({ theme }) => theme.colors.primary}; text-decoration: underline; }
   li[aria-current] { color: ${({ theme }) => theme.colors.text}; overflow-wrap: anywhere; }
 
-  ${media.sm} { margin-top: ${({ theme }) => theme.space.md}; }
+  /* Phones: one line of Home › nearest category › product (any levels between are left out).
+     Long names shorten with "…", the product's first. */
+  ${media.sm} {
+    margin-top: ${({ theme }) => theme.space.sm};
+    ol { flex-wrap: nowrap; }
+    li { display: block; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    li:not(:first-child):not(:nth-last-child(-n + 2)) { display: none; }
+    li:nth-last-child(2):not(:first-child) { flex-shrink: 1; min-width: 4em; }
+    li[aria-current] { flex-shrink: 3; min-width: 3em; overflow-wrap: normal; }
+    li + li::before { margin-right: 4px; }
+  }
+`;
+
+/** Phones: name, tagline and rating sit above the photos. */
+export const TitleTop = styled.div`
+  padding-top: ${({ theme }) => theme.space.sm};
+  h1 { ${textStyle('headlineMd')} overflow-wrap: anywhere; }
 `;
 
 export const Grid = styled.div`
