@@ -387,13 +387,18 @@ def product_packs(m):
                 tu0, tu1 = e['tag'][0] * tcw / tw_, (e['tag'][0] + 1) * tcw / tw_
                 tv1 = 1 - e['tag'][1] * tch / th_
                 return (tag_mat, [(tu0, tv1 - tch / th_), (tu1, tv1 - tch / th_), (tu1, tv1), (tu0, tv1)])
-            if e['form'] == 'pl' and props_plants.has(e['name']):  # a plant as itself, its pot branded
+            if e['form'] == 'pl' and props_plants.has(e['name'], slug == 'hanging-plants', slug == 'fruit-plants'):  # a plant as itself, its pot branded
                 name = f'prod_{e["slug"]}'
-                parts, marks, plant = props_plants.build(e['name'], xl=slug == 'xl-plants')
+                seated = slug == 'hanging-plants' and e['name'] in hang_split(
+                    [x['name'] for x in info['products'] if x['form'] == 'pl'], lambda n: props_plants.model_of(n, True))[1]
+                parts, marks, plant = props_plants.build(e['name'], xl=slug == 'xl-plants', hanging=slug == 'hanging-plants', seated=seated,
+                                                     fruit=slug == 'fruit-plants', pair=slug == 'shop-by-location')
                 parts += [printed_mark(f'Mark_{e["slug"]}', spot, m, parts) for spot in marks]
                 c = proto(name, parts)
                 c['product'] = e['slug']
                 TAGS[name] = tag_uv()
+                if slug == 'hanging-plants':   # seated ones lost their lowest vines: the pot's saucer is now the bottom
+                    plant = dict(plant, height=plant['height'] - c['lo'], base=plant['base'] - c['lo'])
                 PLANT_INFO[name] = plant
                 PRODUCTS[slug].append((name, 'pl'))
                 continue
@@ -568,6 +573,7 @@ def proto(name, objs, height=None, width=None):
         o.location -= base
     c['height'] = height or (hi.z - lo.z)
     c['width'] = width or max(hi.x - lo.x, hi.y - lo.y)
+    c['lo'] = lo.z   # how far it was moved down: heights measured on the built objects shift by this
     kit.VARIANTS.setdefault(name, []).append(c)
     return c
 
@@ -1315,7 +1321,7 @@ def shopfront(m):
         beam('WingPost', (xb + s * 0.3, GLASS_FRONT - 1.6, 0), (xb + s * 0.3, GLASS_FRONT - 1.6, WING_H), 0.2, m['charcoal'], c)
         downlights([(mid + s * d, GLASS_FRONT - 0.9, WING_H) for d in (-2.2, 0, 2.2)], m, c)
         # A table of plants and big floor plants, seen through the glass
-        fill_table('indoor-plants' if s < 0 else 'hanging-plants', mid, GLASS_FRONT + 3.0, m, c)
+        fill_table('indoor-plants' if s < 0 else 'hanging-plants', mid, GLASS_FRONT + 3.0, m, c, samples=True)
         for d in (-2.4, 2.4):
             place('potted_plant_02', (mid + d, GLASS_FRONT + 1.0, 0), c, height=random.uniform(1.3, 1.7))
     return c
@@ -1624,11 +1630,12 @@ def table(cx, cy, m, coll, low=False):
     return TABLE_H + 0.025
 
 
-def label_sign(cx, cy, title, m, coll, row=0):
+def label_sign(cx, cy, title, m, coll, row=0, lift=0.0):
     """A small oak sign on two posts at the back of the table, facing the entrance. Signs further back
-    stand taller, so from the aisle each one shows above the one in front."""
+    stand taller, so from the aisle each one shows above the one in front. lift raises it further (the
+    Hanging Plants sign clears the hanging bar)."""
     y = cy + TABLE_D / 2 + 0.05
-    z = 1.78 + row * 0.26
+    z = 1.78 + row * 0.26 + lift
     for sx in (-0.75, 0.75):
         beam('SignPost', (cx + sx, y, 0), (cx + sx, y, z + 0.19), 0.04, m['steel'], coll)
     box('SignBoard', (1.85, 0.05, 0.4), (cx, y, z), m['oak_dark'], coll)
@@ -1817,6 +1824,76 @@ def real_succulents(names, cx, cy, top, m, c):
         shelf_tag(n, (tx, edge, TABLE_H - 0.02), c)
 
 
+def hang_split(names, model):
+    """Which Hanging Plants hang from the bar (7, the corded pearls pots among them, spread along it) and which
+    sit on the back step. model(name) -> props_plants model. Used both when the products are built (seated ones
+    have their lower vines trimmed) and when they are placed."""
+    pearls = [n for n in names if model(n) == 'pearls']                # corded pots: they only hang
+    hung = [n for n in names if n not in pearls][:7 - len(pearls)]
+    for k, n in enumerate(pearls):                                      # spread along the bar
+        hung.insert(1 + k * (len(hung) - 1), n)
+    return hung, [n for n in names if n not in hung]
+
+
+def real_location(names, cx, cy, top, c):
+    """Shop by Location's plants as themselves: the tall ones up on the riser, the small bouquets in front of
+    them. Tags on the table edge (front row) and the riser's face."""
+    rnd = random.Random('location')
+    by_h = sorted(names, key=lambda n: PLANT_INFO[n]['height'])
+    half = len(by_h) // 2
+    front_n, back_n = by_h[:half], by_h[half:]
+    edge = cy - TABLE_D / 2 - 0.004
+    for row, y, z, tag in ((front_n, cy - 0.3, top, lambda x: shelf_tag(n, (x, edge, TABLE_H - 0.02), c)),
+                           (back_n, cy + TABLE_D * 0.26, top + 0.24, lambda x: shelf_tag(n, (x, cy + 0.056, top + 0.12), c))):
+        w = TABLE_W - 0.6
+        for k, n in enumerate(row):
+            x = cx - w / 2 + (k + 0.5) * w / len(row)
+            place(n, (x, y, z), c, rot=rnd.uniform(-0.3, 0.3))
+            tag(x)
+
+
+def real_fruit(names, cx, cy, top, m, c):
+    """Fruit plants as themselves, in their grow bags on the low platform: the single trees across the front,
+    the combos (two or three bags) up on a low step behind, so both rows show. Tags on the edge in front of each."""
+    rnd = random.Random('fruit')
+    singles = [n for n in names if PLANT_INFO[n].get('count', 1) == 1]
+    combos = [n for n in names if n not in singles]
+    front = cy - (TABLE_D + 0.4) / 2           # the platform's front edge
+    step_y, step_h, step_d = cy + 0.38, 0.2, 0.72
+    box('FruitStep', (TABLE_W - 0.1, step_d, step_h), (cx, step_y, top + step_h / 2), m['oak'], c)
+    for row, y, z, tag_y, tag_z in ((singles, cy - 0.42, top, front - 0.004, top - 0.02),
+                                    (combos, step_y + 0.02, top + step_h, step_y - step_d / 2 - 0.004, top + step_h - 0.02)):
+        w = TABLE_W - 0.3
+        for k, n in enumerate(row):
+            x = cx - w / 2 + (k + 0.5) * w / len(row)
+            place(n, (x, y, z), c, rot=rnd.uniform(-0.25, 0.25))
+            shelf_tag(n, (x, tag_y, tag_z), c)
+
+
+def real_hanging(names, cx, cy, top, m, c):
+    """Hanging plants as themselves: seven hung from an oak bar along the front of the table at eye height, the
+    rest sat in their hanging pots along the back step, vines draping over its edge. Tags on the table edge
+    under the hung ones, lying back on the table top in front of the seated ones."""
+    rnd = random.Random('hanging')
+    hung, seated = hang_split(names, lambda n: PLANT_INFO[n]['model'])
+    bar_z, by = 2.05, cy - 0.47
+    for sx in (-1, 1):
+        px = cx + sx * (TABLE_W / 2 - 0.06)
+        beam('HangPost', (px, by, top), (px, by, bar_z + 0.03), 0.05, m['oak_dark'], c)
+    beam('HangBar', (cx - TABLE_W / 2 + 0.03, by, bar_z), (cx + TABLE_W / 2 - 0.03, by, bar_z), 0.045, m['oak_dark'], c)
+    edge = cy - TABLE_D / 2 - 0.004
+    w = TABLE_W - 0.4
+    for k, n in enumerate(hung):
+        x = cx - w / 2 + (k + 0.5) * w / len(hung)
+        place(n, (x, by, bar_z + 0.012 - PLANT_INFO[n]['height']), c, rot=rnd.uniform(-0.35, 0.35))
+        shelf_tag(n, (x, edge, TABLE_H - 0.02), c)
+    w = TABLE_W - 0.5
+    for k, n in enumerate(seated):
+        x = cx - w / 2 + (k + 0.5) * w / len(seated)
+        place(n, (x, cy + 0.2, top + 0.24 - PLANT_INFO[n]['base']), c, rot=rnd.uniform(-0.35, 0.35))
+        shelf_tag(n, (x, cy - 0.12, top + 0.004), c, tilt=math.radians(65))
+
+
 def shelf_tag(name, loc, c, tilt=0.0, turn=0.0):
     """The product's name tag, facing the aisle (tilt leans it back, for tags standing on a table; turn spins it
     about the vertical, e.g. pi/2 to face +x from a wall stand)."""
@@ -2003,8 +2080,9 @@ def real_bbq(cx, cy, top, m, c):
             shelf_tag(n, (x, edge, 0.11), c)
 
 
-def fill_table(slug, cx, cy, m, c):
-    """Sample items that look right for the category."""
+def fill_table(slug, cx, cy, m, c, samples=False):
+    """Sample items that look right for the category (samples=True: only those, e.g. the wing's table seen
+    through the front glass, so real products appear once, on their own table)."""
     low = slug in ('xl-plants', 'plant-stands', 'gazebos', 'barbeque-grills', 'fruit-plants')
     top = table(cx, cy, m, c, low=low)
     if not low:
@@ -2065,22 +2143,54 @@ def fill_table(slug, cx, cy, m, c):
             real_succulents(real, cx, cy, top, m, c)
             random.setstate(state)
     elif slug == 'hanging-plants':
-        beam('HangBar', (cx - 1.2, cy, 2.3), (cx + 1.2, cy, 2.3), 0.05, m['oak_dark'], c)
+        real = [] if samples else [n for n, f in PRODUCTS.get(slug, []) if f == 'pl']
+        target = collection('GhostHanging') if real else c   # old samples drawn out of sight: later tables keep their look
+        beam('HangBar', (cx - 1.2, cy, 2.3), (cx + 1.2, cy, 2.3), 0.05, m['oak_dark'], target)
         for sx in (-1.2, 1.2):
-            beam('HangPost', (cx + sx, cy, top), (cx + sx, cy, 2.3), 0.05, m['oak_dark'], c)
+            beam('HangPost', (cx + sx, cy, top), (cx + sx, cy, 2.3), 0.05, m['oak_dark'], target)
         for k in range(4):
             x = cx - 0.9 + k * 0.6
-            beam('Rope', (x, cy, 1.6), (x, cy, 2.3), 0.008, m['steel'], c)
-            potted((x, cy, 1.45), c, random.choice(['periwinkle_plant', 'fern_02']), 0.6, pot_r=0.13, pot='white', mats=m)
-        plants_on(['periwinkle_plant', 'fern_02'], ['white'], 0.35, 0.45, cols=4)
+            beam('Rope', (x, cy, 1.6), (x, cy, 2.3), 0.008, m['steel'], target)
+            potted((x, cy, 1.45), target, random.choice(['periwinkle_plant', 'fern_02']), 0.6, pot_r=0.13, pot='white', mats=m)
+        for p in grid(cx, cy, top, 4, 2):
+            potted(p, target, random.choice(['periwinkle_plant', 'fern_02']), R(0.35, 0.45), pot_r=0.13, pot=random.choice(['white']), mats=m)
+        for p in riser(cx, cy, top, 3):
+            potted(p, target, random.choice(['periwinkle_plant', 'fern_02']), R(0.35, 0.45) * 1.1, pot_r=0.13, pot=random.choice(['white']), mats=m)
+        if real:
+            for o in list(target.objects):
+                bpy.data.objects.remove(o)
+            bpy.data.collections.remove(target)
+            state = random.getstate()
+            real_hanging(real, cx, cy, top, m, c)
+            random.setstate(state)
     elif slug == 'fruit-plants':
+        real = [n for n, f in PRODUCTS.get(slug, []) if f == 'pl']
+        target = collection('GhostFruit') if real else c   # old samples drawn out of sight: later tables keep their look
         for x in (-0.8, 0.0, 0.8):
-            potted((cx + x, cy, top), c, 'potted_plant_01', R(1.0, 1.3), pot_r=0.28, pot='terracotta', mats=m)
+            potted((cx + x, cy, top), target, 'potted_plant_01', R(1.0, 1.3), pot_r=0.28, pot='terracotta', mats=m)
             for k in range(7):
                 a = R(0, math.tau)
-                place('fruit', (cx + x + math.cos(a) * R(0.12, 0.25), cy + math.sin(a) * R(0.12, 0.25), top + R(0.75, 1.1)), c)
+                place('fruit', (cx + x + math.cos(a) * R(0.12, 0.25), cy + math.sin(a) * R(0.12, 0.25), top + R(0.75, 1.1)), target)
+        if real:
+            for o in list(target.objects):
+                bpy.data.objects.remove(o)
+            bpy.data.collections.remove(target)
+            state = random.getstate()
+            real_fruit(real, cx, cy, top, m, c)
+            random.setstate(state)
     elif slug == 'shop-by-location':
+        real = [n for n, f in PRODUCTS.get(slug, []) if f == 'pl']
+        if real:   # draw the old samples out of sight, so every later table keeps its look
+            keep, c = c, collection('GhostLocation')
         plants_on(['potted_plant_02', 'fern_02', 'potted_plant_04', 'calathea_orbifolia_01'], ['white', 'cream'], 0.4, 0.6, cols=4)
+        if real:
+            for o in list(c.objects):
+                bpy.data.objects.remove(o)
+            bpy.data.collections.remove(c)
+            c = keep
+            state = random.getstate()
+            real_location(real, cx, cy, top, c)
+            random.setstate(state)
     elif slug in ('flower-seeds', 'vegetable-seeds', 'herb-seeds', 'fruit-seeds', 'tree-grass-seeds'):
         packets({'flower-seeds': 'flower', 'vegetable-seeds': 'vegetable', 'herb-seeds': 'herb', 'fruit-seeds': 'fruit', 'tree-grass-seeds': 'tree'}[slug])
         if slug == 'tree-grass-seeds':
@@ -2334,6 +2444,7 @@ def layout_tables(m):
         for s in walls:
             spans[s['slug']] = (ys, ys + share[s['slug']])
             ys += share[s['slug']] + 0.2
+        lifted = {}   # col -> lift; a raised sign raises every sign behind it in its column, so none hides
         for i, s in enumerate(subs):
             col, row = i // rows, i % rows
             cx, cy = cols[col], y0 + 1.2 + row * step
@@ -2356,7 +2467,9 @@ def layout_tables(m):
                                'facing': 'x', 'depth': STAND_D, 'length': sy1 - sy0})
                 continue
             fill_table(s['slug'], cx, cy, m, c)
-            label_sign(cx, cy, s['name'], m, c, row)
+            if s['slug'] == 'hanging-plants':
+                lifted[col] = 0.32
+            label_sign(cx, cy, s['name'], m, c, row, lift=lifted.get(col, 0.0))
             tables.append({'slug': s['slug'], 'name': s['name'], 'parent': area['slug'], 'parentName': area['title'],
                            'count': s['count'], 'x': cx, 'y': cy})
     random.seed(2112)  # everything after the tables keeps its look whatever the tables draw
@@ -2417,7 +2530,10 @@ def back_wall(m):
         xx += 0.32
     for i, word in enumerate(('Greener', 'Happier', 'You')):
         text(f'Neon_{i}', word, 'Brush Script.ttf', 0.95, (-0.6 + i * 0.55, y - 0.34, 3.4 - i * 0.72), (math.radians(90), 0, 0), m['neon'], c, extrude=0.02)
-    # Fountain and chair, right of the green wall
+    # Fountain and chair, right of the green wall. The old drum fountain, fern ring and chair are drawn out of
+    # sight and thrown away (so the random draws, and everything placed after, stay as before); fountain_corner()
+    # builds the new garden corner in their place.
+    keep, c = c, collection('GhostFountain')
     stone, rock, water = stone_mat('Stone', (0.2, 0.19, 0.17)), stone_mat('Rock', (0.16, 0.15, 0.13)), water_mat()
     fx, fy = 6.6, PLAZA_Y
     cylinder('Basin', 1.05, 0.48, (fx, fy, 0), stone, c, verts=64)
@@ -2429,10 +2545,263 @@ def back_wall(m):
         a = k / 10 * math.tau + 0.2
         place(random.choice(['fern_02', 'calathea_orbifolia_01']), (fx + math.cos(a) * 1.4, fy + math.sin(a) * 1.4, 0), c, height=random.uniform(0.45, 0.7))
     place('mid_century_lounge_chair', (fx + 2.2, fy - 1.0, 0), c, rot=math.radians(200), height=0.82)
+    for o in list(c.objects):
+        bpy.data.objects.remove(o)
+    bpy.data.collections.remove(c)
+    state = random.getstate()
+    fountain_corner(fx - 0.6, fy, m, keep)   # 0.6 m nearer the main aisle: a clear walkway past it on the right
+    random.setstate(state)
+
+
+def pebbles(name, cx, cy, r0, r1, n, mats, c, seed):
+    """A ring of river pebbles (one mesh): flattened, turned, in a few stone colours."""
+    rnd = random.Random(seed)
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for i in range(n):
+        a = rnd.uniform(0, math.tau)
+        rr = rnd.uniform(r0, r1)
+        sz = rnd.uniform(0.045, 0.09)
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+        vs = res['verts']
+        mi = rnd.randrange(len(mats))
+        for f in {f for v in vs for f in v.link_faces}:
+            f.material_index = mi
+            f.smooth = True
+        bmesh.ops.transform(bm, verts=vs, matrix=Matrix.Translation((cx + math.cos(a) * rr, cy + math.sin(a) * rr, sz * 0.35)) @
+                            Matrix.Rotation(rnd.uniform(0, math.tau), 4, 'Z') @ Matrix.Diagonal((sz, sz * rnd.uniform(0.6, 0.9), sz * 0.45, 1)))
+    bm.to_mesh(me)
+    bm.free()
+    for mt in mats:
+        me.materials.append(mt)
+    o = bpy.data.objects.new(name, me)
+    link(o, c)
+    return o
+
+
+def fountain_corner(fx, fy, m, c):
+    """The garden corner right of the green wall: a three-tier stone fountain in a round pool of water ringed with
+    pebbles, a mixed bed of hydrangeas, anthuriums and ferns around it, white urns with round topiary either side,
+    and a rattan seating nook (two armchairs, a hanging egg chair, a round table on a jute rug, garden lanterns).
+    Free CC0 mint.gg models; everything a shopper could walk into is listed for the website's walls."""
+    rnd = random.Random('fountain')
+    for key, (fname, how, size) in {'corner_fountain': ('stone-garden-fountain', 'height', 1.75),
+                                    'corner_armchair': ('rattan-garden-armchair', 'height', 1.02),
+                                    'corner_egg': ('hanging-rattan-swing-chair', 'height', 1.95),
+                                    'corner_urn': ('concrete-garden-urn-planter', 'height', 1.05),
+                                    'corner_lantern': ('wrought-iron-garden-lantern', 'height', 0.55),
+                                    'corner_table': ('round-coffee-table', 'width', 0.7)}.items():
+        props_watering.MINT[key] = (fname, how, size, 0, False)
+        k = props_watering.Kit()
+        props_watering.mint(k, key, key)
+        proto(key, k.parts)
+    # Pool: a low stone kerb, clear blue water, the fountain in the middle, pebbles round the outside
+    kerb = principled('PoolKerb', (0.55, 0.53, 0.5, 1), 0.7, 0.0)
+    pool_r = 1.2
+    k = props_watering.Kit()
+    k.lathe([(pool_r - 0.12, 0), (pool_r, 0), (pool_r + 0.02, 0.3), (pool_r - 0.14, 0.3), (pool_r - 0.12, 0.05),
+             (0, 0.05)], kerb, loc=(fx, fy, 0), steps=48)
+    for o in k.parts:
+        o.name = 'Basin'
+        link(o, c)
+    pool = principled('PoolWater', (0.05, 0.2, 0.24, 1), 0.04, 0.0)
+    cylinder('BasinWater', pool_r - 0.13, 0.02, (fx, fy, 0.23), pool, c, verts=48)
+    place('corner_fountain', (fx, fy, 0.05), c, rot=0.3)
+    pebbles('Pebbles', fx, fy, pool_r + 0.08, pool_r + 0.32, 90,
+            [principled(f'Pebble{i}', (*rgb, 1), 0.55, 0.0) for i, rgb in enumerate(((0.62, 0.6, 0.56), (0.42, 0.4, 0.37), (0.72, 0.68, 0.6)))],
+            c, 'pebbles')
+    # Planting bed round the pebbles, open on the aisle side (-x) so the fountain shows from the walkway
+    colours = ['pink', 'blue', 'white', 'magenta', 'purple']
+    for i in range(14):
+        a = math.radians(-130 + i * (260 / 13))      # from front-left round the back to front-right
+        rr = pool_r + 0.65 + rnd.uniform(-0.08, 0.12)
+        x, y = fx + math.cos(a) * rr, fy + math.sin(a) * rr
+        kind = i % 3
+        if kind == 0:
+            hydrangea((x, y, 0), c, m, height=rnd.uniform(0.55, 0.7), color=colours[i // 3 % len(colours)])
+        else:
+            place('anthurium_botany_01' if kind == 1 else 'fern_02', (x, y, 0), c, height=rnd.uniform(0.5, 0.75),
+                  rot=rnd.uniform(0, math.tau))
+    # White urns with topiary either side, facing the aisle
+    for side in (-1, 1):
+        place('corner_urn', (fx - 1.6, fy + side * 2.15, 0), c, rot=0)
+        SEATING.append((fx - 1.95, fy + side * 2.15 - 0.35, fx - 1.25, fy + side * 2.15 + 0.35))
+    SEATING.append((fx - pool_r - 0.4, fy - 2.05, fx + pool_r + 0.85, fy + 2.05))
+    # Rattan nook beyond the fountain, kept narrow so a 1.6 m walkway runs between it and the fountain bed (and it
+    # stays clear of the big floor plant by the wall at (12, 4)): two armchairs facing each other across a little
+    # round table on a jute rug, the hanging egg chair by the wall beyond the floor plant, lanterns.
+    nx, ny = 10.4, fy
+    rug = principled('JuteRug', (0.55, 0.42, 0.26, 1), 0.95, 0.0)
+    cylinder('JuteRug', 0.95, 0.012, (nx, ny, 0), rug, c, verts=48)
+    place('corner_table', (nx, ny, 0.012), c, rot=0)
+    place('corner_armchair', (nx, ny - 0.72, 0.012), c, rot=math.pi)     # its front faced -y: turned to face +y
+    place('corner_armchair', (nx, ny + 0.72, 0.012), c, rot=0)
+    place('anthurium_botany_01', (nx + 0.05, ny + 0.02, 0.012 + kit.VARIANTS['corner_table'][0]['height']), c, height=0.32)
+    SEATING.append((nx - 0.75, ny - 1.3, nx + 0.75, ny + 1.3))
+    place('corner_egg', (12.05, ny + 1.95, 0), c, rot=math.pi / 2 + 0.3)  # facing into the shop (-x)
+    SEATING.append((11.45, ny + 1.4, 12.8, ny + 2.5))
+    for lx, ly in ((nx + 0.85, ny - 1.15), (12.3, ny - 1.0)):
+        place('corner_lantern', (lx, ly, 0), c, rot=rnd.uniform(0, math.tau))
+
+
+LAMP_SPOTS = [(x, y) for y in (-10.0, -3.0, PLAZA_Y, 10.0) for x in (-7.4, 0, 7.4)]
+
+
+def roof_z(x):
+    """Height of the underside of the gabled glass roof above x."""
+    return EAVE + (RIDGE - EAVE) * (1 - abs(x) / HW)
+
+
+def rattan_lamp(x, y, m, c):
+    """A woven rattan dome pendant: a dense diagonal weave (real holes), a rim, a warm amber bulb inside
+    and its light, on a chain up to the roof."""
+    R, H, z0 = 0.46, 0.42, 4.95
+    rattan = m.setdefault('rattan', glow_mat('Rattan', (0.3, 0.16, 0.05), 0.0, rough=0.8))
+    b = rattan.node_tree.nodes['Principled BSDF']   # lit from the bulb inside: a faint warm glow
+    b.inputs['Emission Color'].default_value = (1.0, 0.5, 0.18, 1)
+    b.inputs['Emission Strength'].default_value = 0.22
+    # Diamond cells between rings each turned half a cell; wireframed, every strand runs diagonally: a weave
+    me = bpy.data.meshes.new('RattanShade')
+    bm = bmesh.new()
+    rings, seg = 12, 28
+    g = []
+    for i in range(rings + 1):
+        phi = math.radians(84) * i / rings
+        r, z = R * math.cos(phi), H * math.sin(phi)
+        g.append([bm.verts.new((r * math.cos(math.tau * (j + i * 0.5) / seg), r * math.sin(math.tau * (j + i * 0.5) / seg), z))
+                  for j in range(seg)])
+    for i in range(0, rings - 1, 2):
+        for j in range(seg):
+            bm.faces.new((g[i][j], g[i + 1][j], g[i + 2][(j - 1) % seg], g[i + 1][(j - 1) % seg]))
+    bmesh.ops.wireframe(bm, faces=bm.faces[:], thickness=0.024, use_replace=True, use_even_offset=True)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(rattan)
+    o = bpy.data.objects.new('RattanShade', me)
+    o.location = (x, y, z0)
+    link(o, c)
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=0.016, location=(x, y, z0))
+    rim = bpy.context.object
+    rim.name = 'RattanRim'
+    rim.data.materials.append(rattan)
+    link(rim, c)
+    glow = m.setdefault('bulb_glow', glow_mat('BulbGlow', (1.0, 0.55, 0.2), 3.5))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(x, y, z0 + H * 0.45), segments=16, ring_count=8)
+    bulb = bpy.context.object
+    bulb.name = 'LampBulb'
+    bulb.data.materials.append(glow)
+    link(bulb, c)
+    light = bpy.data.lights.new('LampLight', 'POINT')
+    light.energy, light.color, light.shadow_soft_size = 140, (1.0, 0.82, 0.6), 0.15
+    lo = bpy.data.objects.new('LampLight', light)
+    lo.location = (x, y, z0 + H * 0.45)
+    c.objects.link(lo)
+    beam('LampChain', (x, y, z0 + H), (x, y, roof_z(x)), 0.008, m['steel'], c)
+
+
+def mat_rgb(name, rgb, rough):
+    mt = bpy.data.materials.new(name)
+    mt.use_nodes = True
+    b = mt.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*rgb, 1)
+    b.inputs['Roughness'].default_value = rough
+    return mt
+
+
+def glow_mat(name, rgb, strength, rough=0.4):
+    mt = mat_rgb(name, rgb, rough)
+    b = mt.node_tree.nodes['Principled BSDF']
+    b.inputs['Emission Color'].default_value = (*rgb, 1)
+    b.inputs['Emission Strength'].default_value = strength
+    return mt
+
+
+ROOF_PLANTS = [('roof_pothos', 'Money Plant Green With Hanging Pot', False),
+               ('roof_golden', 'Money Plant Golden With Hanging Pot', False),
+               ('roof_ivy', 'English Ivy Plant In Hanging Planter', False),
+               ('roof_flowering', 'Money Plant Green With Hanging Pot', True)]
+
+
+def roof_plant_protos(m):
+    """Four hanging plants for the roof, each made once and repeated: trailing vines spilling from a white pot
+    (pothos, golden pothos, ivy, and pothos with little pink flowers)."""
+    from props_watering import Kit
+    pink = mat_rgb('RoofFlower', (0.95, 0.42, 0.62), 0.5)
+    heights = {}
+    for name, product, flowers in ROOF_PLANTS:
+        parts, _, info = props_plants.build(product, hanging=True)
+        if flowers:
+            bpy.context.view_layer.update()
+            vs = [o.matrix_world @ v.co for o in parts if o.type == 'MESH' for v in o.data.vertices]
+            top = max(v.z for v in vs)
+            far = max(math.hypot(v.x, v.y) for v in vs)
+            spots = [v for v in vs if v.z < top * 0.6 and math.hypot(v.x, v.y) > far * 0.55]
+            rnd = random.Random(name)
+            k = Kit()
+            for v in rnd.sample(spots, min(40, len(spots))):
+                k.ball(0.011, (v.x, v.y, v.z), pink)
+            parts += k.parts
+        c = proto(name, parts)
+        heights[name] = info['height'] - c['lo']
+    return heights
+
+
+def roof_garden(m, c):
+    """Hanging plants on chains all over the glass roof, at mixed heights, the way the reference greenhouse
+    has them: four rows, kept off the lamps and the gift display's hanging sign, vines well above head height."""
+    heights = roof_plant_protos(m)
+    names = [n for n, _, _ in ROOF_PLANTS]
+    rnd = random.Random('roof')
+    for col, x in enumerate((-10.3, -5.4, -2.6, 2.6, 5.4, 10.3)):
+        y = -HL + 1.6 + (col % 2) * 1.4
+        while y < HL - 1.2:
+            near_lamp = any(abs(x - lx) < 1.3 and abs(y - ly) < 1.3 for lx, ly in LAMP_SPOTS)
+            near_sign = abs(x) < 3.4 and abs(y - (PLAZA_Y - 0.4)) < 1.4
+            if not (near_lamp or near_sign):
+                n = rnd.choice(names)
+                size = rnd.uniform(0.9, 1.2)
+                ht = heights[n] * size * 2.3                   # much bigger than the table ones: they hang far up
+                roof = roof_z(x)
+                hook = rnd.uniform(max(roof - 2.0, 3.5 + ht), roof - 0.5)
+                place(n, (x, y, hook - ht), c, height=ht, rot=rnd.uniform(0, math.tau))
+                beam('PlantChain', (x, y, hook), (x, y, roof), 0.006, m['steel'], c)
+            y += rnd.uniform(2.0, 2.6)
+
+
+SEATING = []   # sofa footprints (x0, y0, x1, y1) for the website's walls
+
+
+def lounge(m):
+    """A seating corner on each side of the doors, backs to the front glass, facing into the shop: a long wicker
+    sofa with cream cushions (mint.gg CC0), a round wooden coffee table with a small EcoTrivia plant, and a tall
+    fiddle-leaf fig in an EcoTrivia pot at each end."""
+    c = collection('Lounge')
+    props_watering.MINT['lounge_sofa'] = ('wicker-patio-sofa', 'width', 2.4, 180, False)    # its front faced -y
+    props_watering.MINT['lounge_table'] = ('round-coffee-table', 'width', 0.85, 0, False)
+    for key in ('lounge_sofa', 'lounge_table'):
+        k = props_watering.Kit()
+        props_watering.mint(k, key, key)
+        proto(key, k.parts)
+    for key, product in (('lounge_fig', 'Fiddle Leaf Fig Plant XL'), ('lounge_table_plant', 'Calathea Plant')):
+        parts, marks, _ = props_plants.build(product, xl=key == 'lounge_fig')
+        parts += [printed_mark(f'Mark_{key}', spot, m, parts) for spot in marks]
+        proto(key, parts)
+    for side in (-1, 1):
+        sx = side * 7.6
+        sy = GLASS_FRONT + 0.15 + 0.5          # back just off the glass wall's base
+        place('lounge_sofa', (sx, sy, 0), c, rot=0)
+        place('lounge_table', (sx, sy + 1.15, 0), c, rot=0)
+        place('lounge_table_plant', (sx + 0.12, sy + 1.12, kit.VARIANTS['lounge_table'][0]['height']), c, rot=side * 0.4)
+        for end in (-1, 1):
+            place('lounge_fig', (sx + end * 1.65, sy - 0.05, 0), c, rot=end * 0.8)
+        SEATING.append((sx - 1.95, GLASS_FRONT, sx + 1.95, sy + 1.6))
 
 
 def lamps_and_greenery(m):
     c = collection('Lamps')
+    # The old metal lamps and terracotta baskets are drawn out of sight and thrown away, so the random draws
+    # (and so everything placed after them) stay exactly as before; the rattan lamps and roof plants replace them.
+    keep, c = c, collection('GhostRoof')
     for y in (-10.0, -3.0, PLAZA_Y, 10.0):
         for x in (-7.4, 0, 7.4):
             place('hanging_industrial_lamp', (x, y, 6.6), c, rot=0)
@@ -2454,6 +2823,15 @@ def lamps_and_greenery(m):
                 pot_instance('terracotta_mark', (xr, yy, bz), 0.2, c, rot=((yy * 3.17) % 0.7) - 0.35)
                 place(random.choice(['fern_02', 'calathea_orbifolia_01', 'periwinkle_plant']), (xr, yy, bz + 0.15), c, height=random.uniform(0.75, 1.0))
                 yy += random.uniform(1.8, 2.6)
+    for o in list(c.objects):
+        bpy.data.objects.remove(o)
+    bpy.data.collections.remove(c)
+    c = keep
+    for x, y in LAMP_SPOTS:
+        rattan_lamp(x, y, m, c)
+    state = random.getstate()
+    roof_garden(m, c)
+    random.setstate(state)
     # Big floor plants inside the entrance and along the walls
     for loc in ((-3.5, -16.4), (3.5, -16.4), (-12.0, -15.5), (12.0, -15.5), (-12.0, 17.0), (12.0, 17.0), (-12.0, 4.0), (12.0, 4.0)):
         if loc == (-12.0, 4.0):   # the water garden stands here now; draw the same numbers so nothing else moves
@@ -3006,6 +3384,14 @@ def cameras():
         'seeds_close': ((-9.6, 6.6, 1.45), (-10.3, 8.4, 0.95), 30),   # the flower seed packets, close enough to read
         'care_close': ((4.3, 6.45, 1.4), (4.5, 8.3, 0.6), 24),         # potting mix & fertiliser packs
         'cacti_close': ((-4.4, -14.9, 1.6), (-4.5, -11.8, 1.15), 20),   # cacti & succulents table
+        'hanging_close': ((-4.4, -11.2, 1.6), (-4.5, -7.9, 1.45), 20),   # hanging plants: the hung row and the back step
+        'fruit_close': ((-4.4, -7.0, 1.55), (-4.5, -4.1, 0.75), 20),     # fruit plants in grow bags, from behind Hanging Plants
+        'location_close': ((-4.4, -3.0, 1.6), (-4.5, -0.2, 1.15), 20),   # shop by location: sets and bouquets
+        'lounge_right': ((4.2, -12.6, 1.6), (7.6, -17.0, 0.7), 22),         # the sofa corner right of the doors
+        'lounge_left': ((-4.2, -12.6, 1.6), (-7.6, -17.0, 0.7), 22),
+        'fountain_corner': ((2.4, 0.6, 1.7), (8.6, 3.6, 0.8), 20),          # the garden corner right of the green wall
+        'roof_view': ((0.0, -13.5, 1.65), (0.0, 6.0, 5.6), 18),          # rattan lamps and hanging plants under the roof
+        'roof_aisle': ((-3.8, -14.5, 1.65), (-3.0, 4.0, 3.2), 20),       # walking in: tables below, plants above
         'tools_close': ((4.3, 8.7, 1.55), (4.5, 11.0, 1.2), 22),       # garden tools: tools on steps, buckets, kits
         'tools_end': ((3.4, 8.9, 1.3), (3.0, 11.0, 0.45), 30),
         'pest_close': ((10.1, 11.2, 1.45), (10.3, 13.7, 0.95), 22),      # pest control: sprays, packs, traps
@@ -3064,11 +3450,14 @@ def main():
     lamps_and_greenery(m)
     trees_outside()
     water_garden(m)
+    state = random.getstate()
+    lounge(m)
+    random.setstate(state)
     cams = cameras()
     os.makedirs(os.path.join(ROOT, 'export'), exist_ok=True)
     layout = {'building': {'halfWidth': HW, 'halfLength': HL, 'door': DOOR_W, 'wingWidth': WING_W, 'wingDepth': WING_D}, 'tables': tables,
               'table': {'w': TABLE_W, 'd': TABLE_D}, 'plaza': [0, PLAZA_Y], 'street': STREET_Y,
-              'trees': [[x, y] for x, y, _ in FRAME_TREES],
+              'trees': [[x, y] for x, y, _ in FRAME_TREES], 'seating': [list(r) for r in SEATING],
               'steps': {'landing': LANDING, 'run': STEP_RUN, 'count': STEPS, 'drop': DROP, 'half': STEP_HALF}}
     json.dump(layout, open(os.path.join(ROOT, 'export', 'store_layout.json'), 'w'), indent=1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'export', 'store.blend'))

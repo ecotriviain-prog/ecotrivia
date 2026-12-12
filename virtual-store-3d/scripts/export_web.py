@@ -28,6 +28,7 @@ OUT = os.path.normpath(os.path.join(ROOT, '..', 'apps', 'frontend', 'public', 's
 MOBILE = '--mobile' in ARGS      # the lighter model phones load: slimmer plants, smaller pictures
 NAME = f'{SCENE}_mobile' if MOBILE else SCENE
 MAX_TEX = 512 if MOBILE else 1024
+DECOR_TRIS = 5000 if MOBILE else 9000   # carved / solid decor (fountain, urns, sofas, rattan chairs): cut harder it shatters
 PLANT_TRIS = 700 if MOBILE else 1500   # small plants (shelves, wall, bushes): small on screen, used hundreds of times
 MIN_KEEP = 0.06 if MOBILE else 0.12    # never cut a plant below this share of its triangles: leaves tear into spikes
 HERO_TRIS = 1200 if MOBILE else 2500   # big floor plants you walk right past
@@ -151,17 +152,27 @@ def decimate_library():
                   else HERO_TRIS if any(k in o.name for k in ('potted_plant_01', 'pachira', 'lounge')) else PLANT_TRIS)
         if POT_TRIS and o.name.startswith(('pot_', 'planter_pot', 'v_pot')) and t > POT_TRIS:
             budget = POT_TRIS
+        decor = any(cl.name.startswith(('v_corner_', 'v_lounge_sofa', 'v_lounge_table_0')) for cl in o.users_collection)
+        if decor:
+            budget = DECOR_TRIS
         if t > budget:
             # Decimate works on the object; the mesh data is shared, so every instance gets the slimmer version.
             m = o.modifiers.new('Slim', 'DECIMATE')
             is_outdoor = any(k in o.name for k in ('tree', 'island', 'shrub'))
-            m.ratio = max(budget / t, 0.0005 if is_outdoor else MIN_KEEP)
+            m.ratio = budget / t if decor else max(budget / t, 0.0005 if is_outdoor else MIN_KEEP)
             m.use_collapse_triangulate = True
+            # Build the slimmer mesh from the evaluated object and swap it in for every user: modifier_apply
+            # refuses a mesh shared by several objects (e.g. a mint template behind several products).
             show_library(True)
-            select_only([o])
+            dg = bpy.context.evaluated_depsgraph_get()
             try:
-                bpy.ops.object.modifier_apply(modifier='Slim')
+                slim = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+                o.modifiers.remove(m)
+                old = o.data
+                old.user_remap(slim)
+                slim.name = old.name
             except RuntimeError as e:
+                o.modifiers.remove(m)
                 print('WEB slim failed', o.name, e)
             show_library(False)
             print('WEB slim', o.name, t, '->', tris(o))
@@ -572,6 +583,9 @@ def store_markers():
     if ww:
         for side in (-1, 1):
             colliders.append(rect(side * hw, -hl - 0.2, side * (hw + ww + 0.5), -hl + wd))
+    # Sofa corners either side of the doors (sofa, coffee table and plants)
+    for x0, y0, x1, y1 in lay.get('seating', []):
+        colliders.append(rect(x0, y0, x1, y1))
     # Trunks of the trees framing the front
     for tx, ty in lay.get('trees', []):
         colliders.append(rect(tx - 0.5, ty - 0.5, tx + 0.5, ty + 0.5))
