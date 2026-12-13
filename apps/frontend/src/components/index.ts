@@ -47,3 +47,7 @@ export * from './nav-progress';
 export * from './bottom-nav';
 export * from './bottom-sheet';
 export * from './search-panel';
+export * from './cart-bar';
+export * from './quick-add-sheet';
+export * from './location-bar';
+export * from './location-sheet';

@@ -47,5 +47,7 @@ export const GlobalStyles = createGlobalStyle`
   /* Phones: room kept free under fixed buttons and the page end while the bottom tab bar shows (BottomNav). */
   ${media.sm} {
     html[data-bottom-nav] { --bottom-nav-space: calc(60px + env(safe-area-inset-bottom)); }
+    /* The floating cart banner (CartBar): its height and the gap under it. */
+    html[data-cart-bar] { --cart-bar-space: 68px; }
   }
 `;

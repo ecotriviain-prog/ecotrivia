@@ -14,10 +14,24 @@ function withAdded(cart: Cart, variantId: string, quantity: number, preview?: Ca
   const items = existing
     ? cart.items.map((i) => (i.variantId === variantId ? { ...i, quantity: i.quantity + quantity } : i))
     : [...cart.items, { ...preview!, variantId, quantity }];
+  return withItems(cart, items);
+}
+
+/** The cart with a line set to `quantity` (0 takes it out). */
+function withQuantity(cart: Cart, variantId: string, quantity: number): Cart {
+  const items = quantity > 0
+    ? cart.items.map((i) => (i.variantId === variantId ? { ...i, quantity } : i))
+    : cart.items.filter((i) => i.variantId !== variantId);
+  return withItems(cart, items);
+}
+
+/** Totals for new lines. Shipping can only be guessed when the free-delivery line is crossed. */
+function withItems(cart: Cart, items: CartItem[]): Cart {
   const subtotal = items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
   const freeOver = cart.freeDeliveryOver;
   const shipping = freeOver !== undefined && subtotal >= freeOver ? 0 : cart.shipping;
-  return { ...cart, items, subtotal, shipping, total: subtotal + shipping, itemCount: cart.itemCount + quantity };
+  const itemCount = items.reduce((n, i) => n + i.quantity, 0);
+  return { ...cart, items, subtotal, shipping, total: subtotal + shipping, itemCount };
 }
 
 interface CartContextValue {
@@ -114,18 +128,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [ensureCart, refresh],
   );
 
-  const updateItem = useCallback(
-    async (variantId: string, quantity: number) => {
-      if (cart) setCart(await cartApi.updateItem(cart.id, variantId, quantity));
+  // Quantity changes show at once (the steppers on cards and in the drawer); only the latest server
+  // answer is kept, so quick taps can't be undone by an earlier reply arriving late.
+  const changeSeq = useRef(0);
+  const change = useCallback(
+    async (variantId: string, quantity: number, send: (cartId: string) => Promise<Cart>) => {
+      const shown = cartRef.current;
+      if (!shown) return;
+      const guess = withQuantity(shown, variantId, quantity);
+      cartRef.current = guess;
+      setCart(guess);
+      const seq = ++changeSeq.current;
+      try {
+        const saved = await send(shown.id);
+        if (seq === changeSeq.current) { cartRef.current = saved; setCart(saved); }
+      } catch (e) {
+        if (seq === changeSeq.current) await refresh().catch(() => { cartRef.current = shown; setCart(shown); });
+        throw e;
+      }
     },
-    [cart],
+    [refresh],
+  );
+
+  const updateItem = useCallback(
+    (variantId: string, quantity: number) => change(variantId, quantity, (id) => cartApi.updateItem(id, variantId, quantity)),
+    [change],
   );
 
   const removeItem = useCallback(
-    async (variantId: string) => {
-      if (cart) setCart(await cartApi.removeItem(cart.id, variantId));
-    },
-    [cart],
+    (variantId: string) => change(variantId, 0, (id) => cartApi.removeItem(id, variantId)),
+    [change],
   );
 
   const value = useMemo(

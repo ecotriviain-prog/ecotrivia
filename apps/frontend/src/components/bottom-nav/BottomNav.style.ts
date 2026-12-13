@@ -14,7 +14,7 @@ export const Nav = styled.nav`
     bottom: 0;
     z-index: ${({ theme }) => theme.zIndex.header};
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     height: calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     background: ${({ theme }) => theme.colors.surface};

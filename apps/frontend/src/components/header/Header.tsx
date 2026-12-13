@@ -8,6 +8,7 @@ import { Button } from '../button';
 import { Container } from '../container';
 import { Icon } from '../icon';
 import { IconButton } from '../icon-button';
+import { LocationBar } from '../location-bar';
 import { MainMenu } from '../main-menu';
 import { MenuDrawer } from '../menu-drawer';
 import { NavPill } from '../nav-pill';
@@ -21,7 +22,6 @@ import {
   Logo,
   MenuToggle,
   NotOnPhone,
-  PhoneOnly,
   SearchForm,
   Top,
   VirtualStoreLink,
@@ -32,28 +32,27 @@ interface Props {
   menuOpen: boolean;
   onMenuOpen: () => void;
   onMenuClose: () => void;
+  /** The search panel; its state lives in the layout so the phone tab bar can open it too. */
+  searchOpen: boolean;
+  onSearchClose: () => void;
 }
 
 const EXTRA_LINKS = [{ to: PATHS.virtualStore, label: 'Virtual store (3D)', icon: 'box' as const }];
 
 /**
  * Store header. Desktop: logo · search · icons, then the admin-managed menu bar.
- * Tablet: ☰ opens the same menu in a drawer. Phone: one slim row (☰ · logo · search · cart);
- * search opens a full-screen panel, and account / menu also sit in the bottom tab bar.
+ * Tablet: ☰ opens the same menu in a drawer. Phone: "Delivering to …" with a small logo; menu, search,
+ * cart and account all sit in the bottom tab bar (search opens a full-screen panel).
  */
-export function Header({ menuOpen, onMenuOpen, onMenuClose }: Props) {
+export function Header({ menuOpen, onMenuOpen, onMenuClose, searchOpen, onSearchClose }: Props) {
   const { cart, openCart } = useCart();
   const { user, logout } = useAuth();
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const menu = useNavMenu();
-  const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const searchTerm = new URLSearchParams(search).get('search') ?? '';
-
-  // Any navigation closes the search panel.
-  useEffect(() => setSearchOpen(false), [pathname, search]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -93,6 +92,8 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose }: Props) {
             onClick={onMenuOpen}
           />
 
+          <LocationBar />
+
           <Logo to={PATHS.home} aria-label={`${BRAND_NAME} home`}>
             <BrandLogo height={52} />
           </Logo>
@@ -130,13 +131,6 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose }: Props) {
           </DesktopActions>
 
           <CompactActions>
-            <PhoneOnly
-              icon="search"
-              aria-label="Search"
-              aria-haspopup="dialog"
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen(true)}
-            />
             <NotOnPhone icon="box" aria-label="Virtual store" onClick={() => navigate(PATHS.virtualStore)} />
             <NotOnPhone icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
             <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
@@ -146,7 +140,7 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose }: Props) {
 
       {!!menu?.length && <MainMenu items={menu} />}
 
-      <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} initialTerm={searchTerm} browse={menu} />
+      <SearchPanel open={searchOpen} onClose={onSearchClose} initialTerm={searchTerm} browse={menu} />
 
       <MenuDrawer
         open={menuOpen}

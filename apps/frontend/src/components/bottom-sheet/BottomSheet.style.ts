@@ -46,6 +46,7 @@ export const Head = styled.div`
   align-items: center;
   justify-content: space-between;
   padding: ${({ theme }) => theme.space.xxs} ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.xxs} ${({ theme }) => theme.space.md};
+  gap: ${({ theme }) => theme.space.xs};
   border-bottom: 1px solid ${({ theme }) => theme.colors.outlineVariant};
 
   h2 { ${textStyle('titleLg')} margin: 0; color: ${({ theme }) => theme.colors.text}; }
@@ -54,4 +55,10 @@ export const Head = styled.div`
 export const Body = styled.div`
   overflow-y: auto;
   overscroll-behavior: contain;
+`;
+
+export const Foot = styled.div`
+  padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+  border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  background: ${({ theme }) => theme.colors.surface};
 `;

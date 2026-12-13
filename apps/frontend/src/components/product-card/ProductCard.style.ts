@@ -138,12 +138,14 @@ export const Tagline = styled.p`
 `;
 
 /** Price on the left, the action on the right, pinned to the card's bottom. */
-export const Footer = styled.div`
+export const Footer = styled.div<{ $wrap?: boolean }>`
   margin-top: auto;
   padding-top: ${({ theme }) => theme.space.sm};
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* With the − 1 + stepper, which is wider than the bag, a long price pushes it to its own line. */
+  flex-wrap: ${({ $wrap }) => ($wrap ? 'wrap' : 'nowrap')};
   gap: ${({ theme }) => theme.space.xs};
 `;
 
@@ -194,6 +196,16 @@ export const Action = styled.button`
   }
 `;
 
+/** Phones: − 2 + in place of the bag once a simple product is in the cart. */
+export const Stepper = styled.div`
+  flex-shrink: 0;
+
+  > div { background: ${({ theme }) => theme.colors.primary}; border-color: ${({ theme }) => theme.colors.primary}; }
+  button, span { color: ${({ theme }) => theme.colors.onPrimary}; }
+  button { width: 28px; height: 34px; }
+  button:hover:not(:disabled) { background: ${({ theme }) => theme.colors.primaryHover}; }
+  span { min-width: 18px; }
+`;
 
 /** Read out by screen readers only (the rating chip sits inside the hidden photo link). */
 export const Hidden = styled.span`

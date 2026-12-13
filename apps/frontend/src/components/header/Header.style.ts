@@ -21,8 +21,8 @@ export const Top = styled.div`
   gap: ${({ theme }) => theme.space.lg};
 
   ${media.md} { height: 64px; gap: ${({ theme }) => theme.space.sm}; }
-  /* Phone: one slim row with the logo in the middle (Logo is centred absolutely). */
-  ${media.sm} { position: relative; height: 56px; gap: 0; }
+  /* Phone: "Delivering to …" filling the row, the logo small at the right. */
+  ${media.sm} { height: 56px; gap: ${({ theme }) => theme.space.sm}; }
 `;
 
 /** ☰ — only where the menu bar is hidden. */
@@ -31,6 +31,7 @@ export const MenuToggle = styled(IconButton)`
   margin-left: -${({ theme }) => theme.space.xs};
 
   ${media.md} { display: inline-flex; }
+  ${media.sm} { display: none; }
 `;
 
 export const Logo = styled(NavLink)`
@@ -42,10 +43,8 @@ export const Logo = styled(NavLink)`
     img { height: 42px; width: auto; }
   }
   ${media.sm} {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    img { height: 38px; }
+    order: 1;
+    img { height: 32px; }
   }
 `;
 
@@ -83,13 +82,6 @@ export const VirtualStoreLink = styled(Link)`
   ${media.md} { display: none; }
 `;
 
-/** Phones only: the search icon (opens SearchPanel). */
-export const PhoneOnly = styled(IconButton)`
-  display: none;
-
-  ${media.sm} { display: inline-flex; }
-`;
-
 /** Tablet icons that phones get from the bottom tab bar / menu instead. */
 export const NotOnPhone = styled(IconButton)`
   ${media.sm} { display: none; }
@@ -113,7 +105,8 @@ export const CompactActions = styled.div`
   ${media.md} { display: flex; }
   /* Tablet: search sits between logo and icons, so no auto margin needed. */
   ${media.md} { margin-left: 0; }
-  ${media.sm} { margin-left: auto; }
+  /* Phones: all of these are in the bottom tab bar. */
+  ${media.sm} { display: none; }
 `;
 
 export const DrawerAccount = styled.p`

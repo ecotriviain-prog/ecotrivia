@@ -17,3 +17,4 @@ export * from './home-section';
 export * from './review';
 export * from './corporate';
 export * from './newsletter';
+export * from './geo';

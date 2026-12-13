@@ -3,7 +3,7 @@ import { formatPrice, INDIAN_STATES } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Button, Container, Field, Icon, Input, LoadError, PhoneInput, Select } from '@/components';
-import { useAuth, useAuthModal, useCart } from '@/context';
+import { useAuth, useAuthModal, useCart, useDeliveryLocation } from '@/context';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { newsletterApi, ordersApi } from '@/services';
@@ -39,7 +39,14 @@ export function CheckoutPage() {
   const settings = useStoreSettings();
   const [email, setEmail] = useState(user?.email ?? '');
   const [news, setNews] = useState(false);
-  const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
+  // The "Delivering to" place (phone location or PIN) starts the city, state and PIN code.
+  const { place } = useDeliveryLocation();
+  const [address, setAddress] = useState<ShippingAddress>(() => ({
+    ...EMPTY_ADDRESS,
+    city: place?.city ?? '',
+    state: INDIAN_STATES.find((s) => s.toLowerCase() === place?.state?.toLowerCase()) ?? '',
+    postalCode: place?.postalCode ?? '',
+  }));
   const [payment, setPayment] = useState<PaymentMethod>('COD');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
