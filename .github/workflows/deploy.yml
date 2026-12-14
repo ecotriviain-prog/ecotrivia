@@ -1,0 +1,66 @@
+# Deploys to the AWS server whenever main changes (a push, or a merged pull request).
+# Runs the same script as a manual deploy: deploy/aws/deploy.sh.
+#
+# Needs three repository secrets (Settings → Secrets and variables → Actions):
+#   AWS_SSH_KEY          the whole .pem private key used to log in to the server
+#   AWS_SSH_KNOWN_HOSTS  the server's host key line (from: ssh-keyscan -t ed25519 <server IP>)
+#   AWS_HOST             ubuntu@<server IP>
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # a "Run workflow" button on the Actions tab, for redeploying by hand
+
+# One deploy at a time; a newer push waits for the running one instead of cancelling it halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Install packages
+        run: yarn install --frozen-lockfile
+
+      - name: Build the shared package (the type-check needs it)
+        run: yarn workspace @ecotrivia/shared-utility build
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.AWS_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ecotrivia.pem
+          chmod 600 ~/.ssh/ecotrivia.pem
+          printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          ECOTRIVIA_HOST: ${{ secrets.AWS_HOST }}
+          ECOTRIVIA_KEY: /home/runner/.ssh/ecotrivia.pem
+        run: ./deploy/aws/deploy.sh
+
+      - name: Check the live site
+        run: |
+          sleep 20
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors https://ecotrivia.in/api/health
+          curl -fsS -o /dev/null https://ecotrivia.in/
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/ecotrivia.pem
