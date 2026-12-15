@@ -17,8 +17,9 @@ export interface StoredObject {
 }
 
 /**
- * Talks to Backblaze B2 through its S3-compatible API. Knows nothing about images:
- * it puts, gets and deletes objects by key. Keys are stored in the DB, never full URLs.
+ * Talks to the image bucket: Amazon S3 (with the server's IAM role) when S3_BUCKET is set, otherwise
+ * Backblaze B2 through its S3-compatible API. Knows nothing about images: it puts, gets and deletes
+ * objects by key. Keys are stored in the DB, never full URLs, so the bucket can change freely.
  */
 @Injectable()
 export class StorageService implements OnModuleInit {
@@ -30,8 +31,17 @@ export class StorageService implements OnModuleInit {
 
   onModuleInit() {
     const c = this.config.getOrThrow<Record<string, string | undefined>>('storage');
+    if (c.s3Bucket) {
+      this.bucket = c.s3Bucket;
+      // No credentials here: the SDK finds the EC2 instance role (or AWS_* variables locally).
+      this.s3 = new S3Client({ region: c.s3Region });
+      this.logger.log(`Images: Amazon S3 bucket ${this.bucket} (${c.s3Region})`);
+      return;
+    }
     const missing = ['keyId', 'applicationKey', 'bucket', 'endpoint', 'region'].filter((k) => !c[k]);
-    if (missing.length) throw new Error(`Storage is not configured: set ${missing.join(', ')} (B2_* in apps/backend/.env)`);
+    if (missing.length) {
+      throw new Error(`Storage is not configured: set S3_BUCKET, or ${missing.join(', ')} (B2_* in apps/backend/.env)`);
+    }
     this.bucket = c.bucket!;
     this.s3 = new S3Client({
       endpoint: c.endpoint,
@@ -41,6 +51,7 @@ export class StorageService implements OnModuleInit {
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
     });
+    this.logger.log(`Images: Backblaze B2 bucket ${this.bucket}`);
   }
 
   /** Public address of a key, as browsers should request it. */
@@ -85,7 +96,7 @@ export class StorageService implements OnModuleInit {
     );
     const failed = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
     if (failed.length) {
-      this.logger.warn(`Couldn't delete ${failed.length} file(s) from B2: ${(failed[0].reason as Error).message}`);
+      this.logger.warn(`Couldn't delete ${failed.length} file(s) from ${this.bucket}: ${(failed[0].reason as Error).message}`);
     }
   }
 }

@@ -10,8 +10,13 @@ export default () => ({
       .map((o) => o.trim())
       .filter(Boolean),
   },
-  /** Backblaze B2 (S3-compatible API). The bucket is private: images are served via /api/media. */
+  /**
+   * Image storage. The bucket is private: images are served via /api/media (or a CDN in front of it).
+   * With S3_BUCKET set, Amazon S3 is used with the server's IAM role (no keys); otherwise Backblaze B2.
+   */
   storage: {
+    s3Bucket: process.env.S3_BUCKET,
+    s3Region: process.env.S3_REGION ?? 'ap-southeast-2',
     keyId: process.env.B2_KEY_ID,
     applicationKey: process.env.B2_APPLICATION_KEY,
     bucket: process.env.B2_BUCKET,
