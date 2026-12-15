@@ -14,6 +14,7 @@ import { CartPill, Hint, Leave, Title, Top } from '../components/tour-hud/TourHu
 import { Overlay, Page, Progress, Stage } from '../VirtualStorePage.style';
 import { Percent, RotateCard, SeeButton, Tools, ToolPill } from './Hall3DPage.style';
 import { HallScene, Pins } from './HallScene';
+import { HdLabels } from './HdLabels';
 import { Hall, loadHall, StoreTable } from './loadHall';
 import type { WalkApi } from './WalkControls';
 
@@ -95,6 +96,24 @@ export function Hall3DPage() {
     return () => clearTimeout(t);
   }, [drawn, hint]);
 
+  // Local dev only: lets browser tests walk straight to a table (window.__vsWalk.current.goTo(...)).
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const w = window as unknown as { __vsWalk?: typeof walk };
+    w.__vsWalk = walk;
+    return () => { delete w.__vsWalk; };
+  }, []);
+
+  // Sideways in full screen, Android leaves the camera notch's strip black unless the page may draw there.
+  // The store's controls keep clear of it (safe-area insets), so let the picture fill it, on this page only.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name=viewport]');
+    if (!meta) return;
+    const before = meta.content;
+    if (!before.includes('viewport-fit')) meta.content = `${before}, viewport-fit=cover`;
+    return () => { meta.content = before; };
+  }, []);
+
   useEffect(() => {
     const mq = window.matchMedia('(orientation: portrait)');
     const onTurn = () => setPortrait(mq.matches);
@@ -159,6 +178,7 @@ export function Hall3DPage() {
               onChange={({ factor }) => setDpr(Math.round((1 + (maxDpr - 1) * factor) * 4) / 4)}
               onFallback={() => setDpr(1)}
             />
+            {hall.file === 'store_mobile' && <HdLabels hall={hall} />}
             <HallScene
               hall={hall}
               quality={quality}

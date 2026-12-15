@@ -47,6 +47,8 @@ export interface StoreTable {
 }
 
 export interface Hall {
+  /** Which model this is: 'store' (full) or 'store_mobile' (lighter, for phones). */
+  file: string;
   scene: Object3D;
   sky: Texture;
   data: HallData;
@@ -86,7 +88,7 @@ export async function loadHall(name: string, onProgress: (f: number) => void): P
       m.receiveShadow = !glass;
     });
   }
-  return { scene, sky, data };
+  return { file: name, scene, sky, data };
 }
 
 /** Downloads the model's parts side by side and joins them into one buffer, reporting progress as they arrive. */
