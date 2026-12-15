@@ -1,4 +1,5 @@
 import type { Product } from '@ecotrivia/shared-utility';
+import { PerformanceMonitor } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { AgXToneMapping } from 'three';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,10 +12,16 @@ import { Joystick } from '../components/joystick';
 import { ProductPanel } from '../components/product-panel';
 import { CartPill, Hint, Leave, Title, Top } from '../components/tour-hud/TourHud.style';
 import { Overlay, Page, Progress, Stage } from '../VirtualStorePage.style';
-import { Percent, SeeButton } from './Hall3DPage.style';
+import { Percent, RotateCard, SeeButton, Tools, ToolPill } from './Hall3DPage.style';
 import { HallScene, Pins } from './HallScene';
 import { Hall, loadHall, StoreTable } from './loadHall';
 import type { WalkApi } from './WalkControls';
+
+type Lockable = ScreenOrientation & { lock?: (o: 'landscape') => Promise<void>; unlock?: () => void };
+const orientation = () => (typeof screen !== 'undefined' ? (screen.orientation as Lockable | undefined) : undefined);
+/** Android Chrome can go full screen and hold the phone sideways; iPhones can't (the shopper turns it). */
+const canLock = () => !!document.documentElement.requestFullscreen && !!orientation()?.lock;
+const ASKED = 'ecotrivia:vs-sideways-asked';
 
 const hasWebGL = () => {
   try {
@@ -52,6 +59,17 @@ export function Hall3DPage() {
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     return (touch && Math.min(window.screen.width, window.screen.height) < 900) || (memory !== undefined && memory <= 4);
   }, [touch]);
+  // Sharpness: draw at up to 2 screen pixels per CSS pixel on phones (their screens have ~3); the monitor
+  // below steps it down if the phone can't keep up, and back up when it can.
+  const maxDpr = useMemo(() => {
+    const device = window.devicePixelRatio || 1;
+    return Math.max(1, Math.min(device, touch ? 2 : quality === 'high' ? 1.75 : 1.5));
+  }, [touch, quality]);
+  const [dpr, setDpr] = useState(maxDpr);
+  const phone = useMemo(() => touch && Math.min(window.screen.width, window.screen.height) < 600, [touch]);
+  const [portrait, setPortrait] = useState(() => window.matchMedia('(orientation: portrait)').matches);
+  const [full, setFull] = useState(false);
+  const [sideways, setSideways] = useState<'offer' | 'turn'>();
   const instant = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
   useEffect(() => {
@@ -77,13 +95,51 @@ export function Hall3DPage() {
     return () => clearTimeout(t);
   }, [drawn, hint]);
 
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: portrait)');
+    const onTurn = () => setPortrait(mq.matches);
+    const onFull = () => setFull(!!document.fullscreenElement);
+    mq.addEventListener('change', onTurn);
+    document.addEventListener('fullscreenchange', onFull);
+    return () => {
+      mq.removeEventListener('change', onTurn);
+      document.removeEventListener('fullscreenchange', onFull);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  // Held upright once the store appears: suggest turning sideways (once per visit to the site).
+  useEffect(() => {
+    if (!drawn || !phone || !portrait || sessionStorage.getItem(ASKED)) return;
+    sessionStorage.setItem(ASKED, '1');
+    setSideways('offer');
+  }, [drawn, phone, portrait]);
+  useEffect(() => { if (!portrait) setSideways(undefined); }, [portrait]);
+
+  const goSideways = async () => {
+    if (!canLock()) { setSideways('turn'); return; }
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await orientation()!.lock!('landscape');
+      setSideways(undefined);
+    } catch {
+      setSideways('turn');
+    }
+  };
+  const goUpright = () => {
+    orientation()?.unlock?.();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  };
+
   const closePanel = useCallback(() => setSelected(undefined), []);
   const closeSheet = useCallback(() => { setSheet(undefined); setSelected(undefined); }, []);
   const tables = hall?.data.tables ?? [];
   const sheetTable = tables.find((t) => t.slug === sheet);
   // Chips: the other tables of the same area (the plaza's two tables go together).
   const siblings = sheetTable ? tables.filter((t) => t.parent === sheetTable.parent) : [];
-  const leave = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(PATHS.home));
+  const leave = () => {
+    goUpright();
+    return window.history.state?.idx > 0 ? navigate(-1) : navigate(PATHS.home);
+  };
 
   return (
     <Page aria-label="EcoTrivia virtual store">
@@ -91,12 +147,18 @@ export function Hall3DPage() {
         {webgl && hall && (
           <Canvas
             shadows={quality === 'high' && !hall.data.lightmap}
-            dpr={quality === 'high' ? [1, 1.75] : [1, 1.25]}
+            dpr={dpr}
             camera={{ fov: 62, near: 0.05, far: 300 }}
             gl={{ antialias: true, powerPreference: 'high-performance' }}
             // The baked light was made to be seen through Blender's AgX curve: use the same one.
             onCreated={({ gl }) => { if (hall.data.lightmap) gl.toneMapping = AgXToneMapping; }}
           >
+            <PerformanceMonitor
+              factor={1}
+              flipflops={3}
+              onChange={({ factor }) => setDpr(Math.round((1 + (maxDpr - 1) * factor) * 4) / 4)}
+              onFallback={() => setDpr(1)}
+            />
             <HallScene
               hall={hall}
               quality={quality}
@@ -115,9 +177,22 @@ export function Hall3DPage() {
       <Top>
         <Leave type="button" onClick={leave}><Icon name="arrowLeft" size={18} /> Leave store</Leave>
         <Title><Icon name="box" size={18} /> <span>EcoTrivia</span> Virtual Store</Title>
-        <CartPill>
-          <IconButton icon="cart" aria-label={`Cart, ${cart?.itemCount ?? 0} items`} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
-        </CartPill>
+        <Tools>
+          {phone && (full || portrait || canLock()) && (
+            <ToolPill>
+              {full ? (
+                <IconButton icon="shrink" aria-label="Exit full screen" onClick={goUpright} />
+              ) : portrait ? (
+                <IconButton icon="rotate" aria-label="Turn sideways" onClick={() => void goSideways()} />
+              ) : (
+                <IconButton icon="expand" aria-label="Full screen" onClick={() => void goSideways()} />
+              )}
+            </ToolPill>
+          )}
+          <CartPill>
+            <IconButton icon="cart" aria-label={`Cart, ${cart?.itemCount ?? 0} items`} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
+          </CartPill>
+        </Tools>
       </Top>
       {drawn && hint && (
         <Hint role="note" $top={touch}>
@@ -138,6 +213,25 @@ export function Hall3DPage() {
           <Progress />
           <Percent>{Math.round(progress * 100)}%</Percent>
         </Overlay>
+      )}
+
+      {sideways && portrait && (
+        <RotateCard role="dialog" aria-labelledby="vs-sideways-title">
+          <Icon name="rotate" size={40} />
+          <h2 id="vs-sideways-title">Turn your phone sideways</h2>
+          {sideways === 'offer' ? (
+            <>
+              <p>The store is wider and sharper in landscape.</p>
+              <Button startIcon="rotate" onClick={() => void goSideways()}>Turn sideways</Button>
+              <Button variant="ghost" onClick={() => setSideways(undefined)}>Stay upright</Button>
+            </>
+          ) : (
+            <>
+              <p>Rotate your phone and the store turns with it. If it doesn't, switch off your phone's rotation lock.</p>
+              <Button variant="ghost" onClick={() => setSideways(undefined)}>OK</Button>
+            </>
+          )}
+        </RotateCard>
       )}
 
       {drawn && touch && !sheetTable && <Joystick value={joystick} />}

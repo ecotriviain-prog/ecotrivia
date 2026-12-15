@@ -23,6 +23,11 @@ export const Top = styled.div`
 
   > * { pointer-events: auto; }
   ${media.sm} { padding: ${({ theme }) => theme.space.sm}; }
+  /* Sideways phone: a slimmer bar, kept clear of the notch on either side */
+  ${media.phoneLandscape} {
+    padding: ${({ theme }) => theme.space.xs} max(${({ theme }) => theme.space.sm}, env(safe-area-inset-right))
+      0 max(${({ theme }) => theme.space.sm}, env(safe-area-inset-left));
+  }
 `;
 
 export const Leave = styled.button`
@@ -41,6 +46,7 @@ export const Leave = styled.button`
 
   &:hover { background: #fff; }
   &:focus-visible { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+  ${media.phoneLandscape} { height: 40px; }
 `;
 
 /** "360° Virtual Store · Main hall" */
@@ -61,8 +67,8 @@ export const Title = styled.div`
 
   span { opacity: 0.75; }
   ${media.sm} { span { display: none; } }
-  /* The smallest phones have room only for Leave and the cart; a cut-off "Virtua" helps no one. */
-  @media (max-width: 360px) { display: none; }
+  /* Upright phones have room only for Leave and the round buttons; a cut-off "Virtua" helps no one. */
+  @media (max-width: 440px) { display: none; }
 `;
 
 export const CartPill = styled.div`
@@ -164,4 +170,5 @@ export const Hint = styled.p<{ $top?: boolean }>`
       bottom: auto;
     }
   `}
+  ${media.phoneLandscape} { && { top: 60px; bottom: auto; } }
 `;

@@ -58,6 +58,9 @@ export const ICONS = {
   grip: ['M9 6h.01', 'M15 6h.01', 'M9 12h.01', 'M15 12h.01', 'M9 18h.01', 'M15 18h.01'],
   archive: ['M3.5 4.5h17v4h-17z', 'M5 8.5V19.5h14V8.5', 'M10 12.5h4'],
   box: ['M12 3 20 7.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5', 'M12 12v9'],
+  // A phone turning sideways: the landscape phone, and an arrow curving round to it.
+  rotate: ['M3.5 13.5h17v6h-17z', 'M17.5 16.5h.01', 'M6 10V8.5A4.5 4.5 0 0 1 10.5 4H14', 'M12 2l2 2-2 2'],
+  shrink: ['M9 4v5H4', 'M15 4v5h5', 'M9 20v-5H4', 'M15 20v-5h5'],
   expand: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
   chevronUp2: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'],
   gift: ['M4 9h16v4H4z', 'M5.5 13v7.5h13V13', 'M12 9v11.5', 'M12 9C10.5 5 6.5 4.5 6.5 7c0 1.5 2.5 2 5.5 2z', 'M12 9c1.5-4 5.5-4.5 5.5-2 0 1.5-2.5 2-5.5 2z'],

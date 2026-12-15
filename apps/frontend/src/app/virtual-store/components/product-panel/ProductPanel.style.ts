@@ -38,6 +38,15 @@ export const Panel = styled.aside<{ $beside?: boolean }>`
     align-items: start;
     @keyframes vs-panel-in { from { opacity: 0; transform: translateY(24px); } }
   }
+  /* Sideways phone: a compact card (photo beside the text) left of the product list */
+  ${media.phoneLandscape} {
+    top: 56px;
+    right: ${({ theme, $beside }) => ($beside ? `calc(min(420px, 50vw) + ${theme.space.sm} + ${theme.space.xs} + env(safe-area-inset-right))` : `max(${theme.space.sm}, env(safe-area-inset-right))`)};
+    width: min(380px, calc(50vw - 32px));
+    max-height: calc(100% - 64px);
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+  }
 `;
 
 export const Close = styled.div`
@@ -65,6 +74,7 @@ export const Info = styled.div`
   p { ${textStyle('bodyMd')} margin: 0; color: ${({ theme }) => theme.colors.textSecondary}; }
 
   ${media.sm} { h2 { ${textStyle('titleLg')} padding-right: 40px; } }
+  ${media.phoneLandscape} { h2 { ${textStyle('titleLg')} padding-right: 40px; } }
 `;
 
 export const Actions = styled.div`
@@ -72,6 +82,7 @@ export const Actions = styled.div`
   gap: ${({ theme }) => theme.space.xs};
 
   ${media.sm} { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  ${media.phoneLandscape} { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
 `;
 
 export const Details = styled(Link)`

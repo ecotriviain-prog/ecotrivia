@@ -42,6 +42,8 @@ export const media = {
   sm: `@media (max-width: ${breakpoints.sm}px)`,
   md: `@media (max-width: ${breakpoints.md}px)`,
   lg: `@media (max-width: ${breakpoints.lg}px)`,
+  /** A phone held sideways: wide but short. Full-screen pages (the 3D store) compact their controls. */
+  phoneLandscape: '@media (orientation: landscape) and (max-height: 500px)',
 } as const;
 
 export const transition = {

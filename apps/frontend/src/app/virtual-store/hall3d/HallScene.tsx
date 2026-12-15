@@ -1,6 +1,6 @@
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { MutableRefObject, Ref, useEffect, useMemo, useRef } from 'react';
-import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { Material, MathUtils, Mesh, PerspectiveCamera, Texture, Vector3 } from 'three';
 import type { Hall, StoreTable } from './loadHall';
 import { Rect, Spot, WalkApi, WalkControls } from './WalkControls';
 
@@ -31,6 +31,14 @@ const NEAR_ROUND = 4.6;
 
 /** Cards further away than this are hidden: you're not browsing them from across the hall. */
 const SHOW_WITHIN = 6.5;
+/** The camera's vertical view on wide screens (as set on the Canvas). */
+const BASE_FOV = 62;
+/**
+ * Held upright, a phone is tall and thin: at the same vertical view you'd see only a ~30° slice of the
+ * store. Widen the view until about this much shows across, up to a limit past which the edges stretch.
+ */
+const UPRIGHT_ACROSS = 60;
+const MAX_FOV = 88;
 const projected = new Vector3();
 const toPin = new Vector3();
 const forward = new Vector3();
@@ -58,6 +66,35 @@ export function HallScene({ hall, quality, instant, walk, pins, onInteract, onRe
       threeScene.background = null;
     };
   }, [threeScene, hall.sky, gl, data.lightmap]);
+
+  useEffect(() => {
+    const cam = camera as PerspectiveCamera;
+    const aspect = size.width / size.height;
+    const forAcross = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(UPRIGHT_ACROSS / 2)) / aspect));
+    cam.fov = MathUtils.clamp(forAcross, BASE_FOV, MAX_FOV);
+    cam.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+
+  // Floors, tables and signs are seen at a slant: anisotropic filtering keeps their pictures crisp
+  // instead of smearing them a few metres away.
+  useEffect(() => {
+    const level = Math.min(gl.capabilities.getMaxAnisotropy(), high ? 8 : 4);
+    const done = new Set<Texture>();
+    hall.scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        for (const v of Object.values(m as Material & Record<string, unknown>)) {
+          const t = v as Texture | null;
+          if (t?.isTexture && !done.has(t)) {
+            done.add(t);
+            t.anisotropy = level;
+            t.needsUpdate = true;
+          }
+        }
+      }
+    });
+  }, [hall.scene, gl, high]);
 
   const groundAt = useMemo(() => {
     const st = data.steps;

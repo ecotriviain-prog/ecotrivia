@@ -32,6 +32,13 @@ export const Sheet = styled.section`
     border-radius: ${({ theme }) => theme.radius.lg} ${({ theme }) => theme.radius.lg} 0 0;
     @keyframes vs-sheet-in { from { opacity: 0; transform: translateY(32px); } }
   }
+  /* Sideways phone: a panel down the right, from under the top bar to the bottom */
+  ${media.phoneLandscape} {
+    top: 56px;
+    right: max(${({ theme }) => theme.space.sm}, env(safe-area-inset-right));
+    bottom: ${({ theme }) => theme.space.sm};
+    width: min(420px, 50vw);
+  }
 `;
 
 export const Head = styled.header`
@@ -44,6 +51,12 @@ export const Head = styled.header`
   small { ${textStyle('labelMd')} display: block; color: ${({ theme }) => theme.colors.primary}; letter-spacing: 0.08em; text-transform: uppercase; }
   h2 { ${textStyle('headlineSm')} margin: 2px 0 0; color: ${({ theme }) => theme.colors.text}; }
   p { ${textStyle('bodySm')} margin: 2px 0 0; color: ${({ theme }) => theme.colors.textSecondary}; }
+  /* Sideways phone: little height to spare, so a slimmer heading */
+  ${media.phoneLandscape} {
+    padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md};
+    h2 { ${textStyle('titleLg')} margin: 0; }
+    p { margin: 0; }
+  }
 `;
 
 export const Chips = styled.div`
@@ -51,6 +64,7 @@ export const Chips = styled.div`
   gap: 6px;
   padding: 0 ${({ theme }) => theme.space.md} ${({ theme }) => theme.space.sm};
   overflow-x: auto;
+  ${media.phoneLandscape} { padding-bottom: ${({ theme }) => theme.space.xs}; }
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 `;
@@ -87,6 +101,7 @@ export const Grid = styled.ul`
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: ${({ theme }) => theme.space.sm};
   ${media.sm} { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  ${media.phoneLandscape} { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: ${({ theme }) => theme.space.xs}; }
 `;
 
 export const Tile = styled.button`

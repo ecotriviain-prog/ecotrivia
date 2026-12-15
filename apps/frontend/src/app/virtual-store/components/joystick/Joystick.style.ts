@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { media } from '@/theme';
 
 /** Bottom-left thumb pad: a frosted ring with a knob you drag. */
 export const Base = styled.div`
@@ -15,6 +16,14 @@ export const Base = styled.div`
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+
+  /* Sideways phone: a little smaller and lower, so more of the store shows */
+  ${media.phoneLandscape} {
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: 112px;
+    height: 112px;
+  }
 `;
 
 export const Knob = styled.div`
