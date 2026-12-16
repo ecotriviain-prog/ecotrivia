@@ -115,6 +115,21 @@ export const Subheading = styled.p`
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
 
+/** Why the dialog opened (e.g. saving to the wishlist), in a soft green strip. */
+export const Reason = styled.p`
+  ${textStyle('bodyMd')}
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme }) => theme.colors.primaryContainer};
+  color: ${({ theme }) => theme.colors.onPrimaryContainer};
+  font-weight: 600;
+  svg { flex-shrink: 0; color: ${({ theme }) => theme.colors.error}; }
+`;
+
 export const Divider = styled.div`
   ${textStyle('labelMd')}
   display: flex;

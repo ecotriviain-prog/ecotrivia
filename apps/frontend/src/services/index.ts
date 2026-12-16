@@ -18,3 +18,6 @@ export * from './enquiries.api';
 export * from './newsletter.api';
 export * from './geo.api';
 export * from './payments.api';
+export * from './wishlist.api';
+export * from './addresses.api';
+export * from './account.api';

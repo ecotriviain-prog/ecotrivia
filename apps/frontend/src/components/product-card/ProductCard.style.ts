@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { fonts, textStyle } from '@/theme';
+import { WishlistHeart } from '../wishlist-heart';
 
 /** Cards narrower than this (2-up on phones, the cart drawer) get a round icon button and smaller type. */
 const NARROW = '@container card (max-width: 250px)';
@@ -42,6 +43,20 @@ export const Card = styled.article<{ $soldOut: boolean }>`
 `;
 
 /** The photo, edge to edge at the top of the card. */
+/** The photo link plus the wishlist heart (a button can't sit inside the link). */
+export const PhotoBox = styled.div`
+  position: relative;
+`;
+
+export const SaveHeart = styled(WishlistHeart)`
+  position: absolute;
+  right: ${({ theme }) => theme.space.sm};
+  bottom: ${({ theme }) => theme.space.sm};
+  z-index: 1;
+
+  ${NARROW} { right: ${({ theme }) => theme.space.xs}; bottom: ${({ theme }) => theme.space.xs}; width: 32px; height: 32px; }
+`;
+
 export const Media = styled(Link)`
   position: relative;
   display: block;

@@ -19,3 +19,11 @@ export interface UpdateProfileInput {
 
 /** Length of the one-time codes Clerk emails (sign-in, sign-up verification). */
 export const AUTH_CODE_LENGTH = 6;
+
+/** The account page's header and settings: when they joined, how many orders, and the newsletter switch. */
+export interface AccountSummary {
+  memberSince: string;
+  orderCount: number;
+  /** Signed up for offers and plant tips by email. */
+  newsletter: boolean;
+}

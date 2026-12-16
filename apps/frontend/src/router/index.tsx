@@ -18,6 +18,9 @@ import { storefront } from './storefrontPages';
 /** Nothing until a lazily loaded first page is ready (it's quick; a spinner would only flash). */
 const Blank = () => null;
 
+/** The account area: one download for its layout and every section. */
+const account = () => import('@/app/account');
+
 const admin = {
   orders: () => import('@/app/admin/orders'),
   products: () => import('@/app/admin/products'),
@@ -43,9 +46,17 @@ export const router = createBrowserRouter([
       { path: '/sso-callback', element: <SsoCallbackPage /> },
       {
         path: '/account',
-        lazy: page(() => import('@/app/account'), (m) => function Account() {
-          return <ProtectedRoute><m.AccountPage /></ProtectedRoute>;
+        lazy: page(account, (m) => function Account() {
+          return <ProtectedRoute><m.AccountLayout /></ProtectedRoute>;
         }),
+        children: [
+          { index: true, element: <Navigate to="orders" replace /> },
+          { path: 'orders', lazy: page(account, (m) => m.AccountOrders) },
+          { path: 'orders/:orderId', lazy: page(account, (m) => m.AccountOrderDetails) },
+          { path: 'wishlist', lazy: page(account, (m) => m.AccountWishlist) },
+          { path: 'addresses', lazy: page(account, (m) => m.AccountAddresses) },
+          { path: 'settings', lazy: page(account, (m) => m.AccountSettings) },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

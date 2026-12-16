@@ -241,6 +241,26 @@ export class ProductsService {
     return this.rated(rows.map(this.card));
   }
 
+  /** Which of these products are on sale now (the rest are hidden, archived or in a hidden category). */
+  async onStoreIds(ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.prisma.productCatalog.findMany({
+      where: { id: { in: ids }, ...this.onStore(await this.categories.visibleIds()) },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** Shop cards for these products, in the order given; ones not on sale now are left out. */
+  async cardsByIds(ids: string[]): Promise<Product[]> {
+    if (!ids.length) return [];
+    const rows = await this.prisma.productCatalog.findMany({
+      where: { id: { in: ids }, ...this.onStore(await this.categories.visibleIds()) },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return this.rated(ids.flatMap((id) => (byId.has(id) ? [this.card(byId.get(id)!)] : [])));
+  }
+
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
     const [details, breadcrumbs, bundle, sizeGuide, companions, ratingSummary] = await Promise.all([

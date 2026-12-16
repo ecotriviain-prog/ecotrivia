@@ -21,6 +21,7 @@ import {
   Perk,
   Perks,
   Split,
+  Reason,
   Subheading,
   Tab,
   Tabs,
@@ -41,7 +42,7 @@ const CODE_COPY = { title: 'Check your email', subtitle: 'Enter the code to cont
 
 /** Customer sign-in / sign-up dialog. Opened from anywhere via useAuthModal().openAuth(). */
 export function CustomerAuthModal() {
-  const { view, redirectTo, setView, closeAuth } = useAuthModal();
+  const { view, redirectTo, reason, setView, closeAuth, dismissAuth } = useAuthModal();
   const navigate = useNavigate();
   const { signIn } = useSignIn();
   const [codeStep, setCodeStep] = useState(false);
@@ -80,7 +81,7 @@ export function CustomerAuthModal() {
   };
 
   return (
-    <Modal open onClose={closeAuth} labelledBy="auth-modal-title" size="lg">
+    <Modal open onClose={dismissAuth} labelledBy="auth-modal-title" size="lg">
       <Split>
         <BrandPanel aria-hidden>
           <BrandLogo variant="mark" height={64} />
@@ -110,6 +111,12 @@ export function CustomerAuthModal() {
               <Heading id="auth-modal-title">{copy.title}</Heading>
               <Subheading>{copy.subtitle}</Subheading>
             </div>
+            {reason && !codeStep && (
+              <Reason>
+                <Icon name="heart" size={18} filled />
+                {reason}
+              </Reason>
+            )}
 
             {!codeStep && (
               <>

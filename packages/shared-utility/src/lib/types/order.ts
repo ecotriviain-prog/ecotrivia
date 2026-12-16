@@ -72,6 +72,14 @@ export interface Order {
   courier?: string;
   trackingNumber?: string;
   createdAt: string;
+  /** What has happened to the order so far, oldest first (sent with the shopper's own orders). */
+  timeline?: OrderStep[];
+}
+
+/** One step of an order as the shopper sees it. */
+export interface OrderStep {
+  status: OrderStatus;
+  at: string;
 }
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {

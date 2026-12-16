@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AdminOrdersService } from './admin-orders.service';
 import { OrdersService } from './orders.service';
+import { MailService } from '../../mail/mail.service';
 
 const order = (status: string) => ({
   id: 'EG-1',
@@ -27,7 +28,11 @@ describe('AdminOrdersService status changes', () => {
       order: { findUnique: jest.fn() },
       $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
     };
-    service = new AdminOrdersService(prisma as unknown as PrismaService, { toOrder: jest.fn() } as unknown as OrdersService);
+    service = new AdminOrdersService(
+      prisma as unknown as PrismaService,
+      { toOrder: jest.fn() } as unknown as OrdersService,
+      { sendOrderShipped: jest.fn(), sendOrderDelivered: jest.fn(), sendOrderCancelled: jest.fn() } as unknown as MailService,
+    );
     jest.spyOn(service, 'get').mockResolvedValue({} as never);
   });
 

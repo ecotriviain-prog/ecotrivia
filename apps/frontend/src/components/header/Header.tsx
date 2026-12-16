@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth, useAuthModal, useCart } from '@/context';
+import { useAuth, useAuthModal, useCart, useWishlist } from '@/context';
 import { useNavMenu } from '@/hooks/useNavMenu';
 import { PATHS } from '@/router/paths';
 import { BRAND_NAME, BrandLogo } from '../brand-logo';
@@ -46,6 +46,7 @@ const EXTRA_LINKS = [{ to: PATHS.virtualStore, label: 'Virtual store (3D)', icon
  */
 export function Header({ menuOpen, onMenuOpen, onMenuClose, searchOpen, onSearchClose }: Props) {
   const { cart, openCart } = useCart();
+  const wishlist = useWishlist();
   const { user, logout } = useAuth();
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
@@ -69,6 +70,9 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose, searchOpen, onSearch
 
   const goAccount = () => (user ? navigate(PATHS.account) : openAuth('login'));
   const cartLabel = `Cart, ${cart?.itemCount ?? 0} items`;
+  const wishLabel = user ? `Wishlist, ${wishlist.count} saved` : 'Wishlist';
+  // Guests are asked to sign in by the account page itself, then land on their wishlist.
+  const goWishlist = () => (user ? navigate(PATHS.accountWishlist) : openAuth('login', PATHS.accountWishlist, 'Sign in to see the plants you’ve saved.'));
 
   const searchField = (
     <SearchInput
@@ -112,8 +116,15 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose, searchOpen, onSearch
               <IconButton
                 icon="user"
                 aria-label={user ? 'My account' : 'Sign in'}
-                variant={pathname === PATHS.account ? 'primary' : 'ghost'}
+                variant={pathname.startsWith(PATHS.account) && pathname !== PATHS.accountWishlist ? 'primary' : 'ghost'}
                 onClick={goAccount}
+              />
+              <IconButton
+                icon="heart"
+                aria-label={wishLabel}
+                count={user ? wishlist.count : undefined}
+                variant={pathname === PATHS.accountWishlist ? 'primary' : 'ghost'}
+                onClick={goWishlist}
               />
               <IconButton
                 icon="cart"
@@ -133,6 +144,7 @@ export function Header({ menuOpen, onMenuOpen, onMenuClose, searchOpen, onSearch
           <CompactActions>
             <NotOnPhone icon="box" aria-label="Virtual store" onClick={() => navigate(PATHS.virtualStore)} />
             <NotOnPhone icon="user" aria-label={user ? 'My account' : 'Sign in'} onClick={goAccount} />
+            <IconButton icon="heart" aria-label={wishLabel} count={user ? wishlist.count : undefined} onClick={goWishlist} />
             <IconButton icon="cart" aria-label={cartLabel} count={cart?.itemCount} aria-haspopup="dialog" onClick={openCart} />
           </CompactActions>
         </Top>

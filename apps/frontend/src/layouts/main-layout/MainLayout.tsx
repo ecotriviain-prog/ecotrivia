@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { CustomerAuthModal } from '@/app/auth';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import {
-  AnnouncementBar, BottomNav, CartDrawer, CheckoutHeader, Footer, Header, LocationSheet, NavProgress, QuickAddSheet, WhatsAppButton,
+  AnnouncementBar, BottomNav, CartDrawer, CheckoutHeader, Footer, Header, LocationSheet, NavProgress, QuickAddSheet, WhatsAppButton, WishlistToast,
 } from '@/components';
 import { LocationProvider, QuickAddProvider } from '@/context';
 import { PATHS } from '@/router/paths';
@@ -51,6 +51,7 @@ export function MainLayout() {
           <QuickAddSheet />
           <LocationSheet />
           <CustomerAuthModal />
+          <WishlistToast />
         </Shell>
       </QuickAddProvider>
     </LocationProvider>

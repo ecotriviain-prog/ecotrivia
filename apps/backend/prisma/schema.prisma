@@ -139,10 +139,12 @@ model User {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  carts   Cart[]
-  orders  Order[]
-  reviews Review[]
-  uploads MediaAsset[] @relation("MediaUploader")
+  carts    Cart[]
+  orders   Order[]
+  reviews  Review[]
+  uploads  MediaAsset[]   @relation("MediaUploader")
+  wishlist WishlistItem[]
+  addresses Address[]
 
   @@index([phone])
   @@map("users")
@@ -170,13 +172,13 @@ model Category {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  image     MediaAsset? @relation("CategoryImage", fields: [imageId], references: [id], onDelete: SetNull)
-  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children  Category[] @relation("CategoryTree")
-  products  Product[]
+  image         MediaAsset?            @relation("CategoryImage", fields: [imageId], references: [id], onDelete: SetNull)
+  parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Category[]             @relation("CategoryTree")
+  products      Product[]
   /// Products from other categories listed here too ("Also show in").
   extraProducts ProductExtraCategory[]
-  menuItems MenuItem[]
+  menuItems     MenuItem[]
 
   @@index([parentId])
   @@index([imageId])
@@ -214,21 +216,22 @@ model Product {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category    Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  sizeGuide   SizeGuide?         @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict)
-  variants    ProductVariant[]
-  images      ProductImage[]
-  highlights  ProductHighlight[]
-  orderItems  OrderItem[]
+  category        Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sizeGuide       SizeGuide?             @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict)
+  variants        ProductVariant[]
+  images          ProductImage[]
+  highlights      ProductHighlight[]
+  orderItems      OrderItem[]
   /// Bundles only: the products inside.
-  bundleItems BundleItem[]       @relation("BundleContents")
+  bundleItems     BundleItem[]           @relation("BundleContents")
   /// Bundles that include this product.
-  inBundles   BundleItem[]       @relation("BundledProduct")
+  inBundles       BundleItem[]           @relation("BundledProduct")
   /// "Frequently bought together": up to 3 other products offered beside this one.
-  companions  ProductCompanion[] @relation("CompanionsOf")
-  companionOf ProductCompanion[] @relation("CompanionProduct")
-  reviews     Review[]
-  enquiries   CorporateEnquiry[]
+  companions      ProductCompanion[]     @relation("CompanionsOf")
+  companionOf     ProductCompanion[]     @relation("CompanionProduct")
+  reviews         Review[]
+  enquiries       CorporateEnquiry[]
+  wishlistedBy    WishlistItem[]
   /// "Also show in": other categories that list this product too.
   extraCategories ProductExtraCategory[]
 
@@ -366,8 +369,8 @@ model Order {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  items  OrderItem[]
+  user     User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
   events   OrderEvent[]
   payments Payment[]
   coupon   Coupon?      @relation(fields: [couponId], references: [id], onDelete: SetNull)
@@ -560,24 +563,24 @@ view ProductDetail {
 
 /// Category with live product counts and starting price.
 view CategorySummary {
-  id           String   @unique @db.Uuid
-  slug         String   @unique
-  name         String
-  description  String
-  icon         String
-  sortOrder    Int      @map("sort_order")
-  parentId     String?  @map("parent_id") @db.Uuid
-  parentSlug   String?  @map("parent_slug")
+  id            String   @unique @db.Uuid
+  slug          String   @unique
+  name          String
+  description   String
+  icon          String
+  sortOrder     Int      @map("sort_order")
+  parentId      String?  @map("parent_id") @db.Uuid
+  parentSlug    String?  @map("parent_slug")
   /// Includes products in its subcategories.
-  productCount Int      @map("product_count")
-  inStockCount Int      @map("in_stock_count")
-  minPrice     Decimal? @map("min_price") @db.Decimal(10, 2)
+  productCount  Int      @map("product_count")
+  inStockCount  Int      @map("in_stock_count")
+  minPrice      Decimal? @map("min_price") @db.Decimal(10, 2)
   /// The admin's own photo, if any.
-  imageId      String?  @map("image_id") @db.Uuid
+  imageId       String?  @map("image_id") @db.Uuid
   /// [{ width, height, key }]: the admin's photo, or else a product photo from the category.
-  imageVariants Json?   @map("image_variants")
+  imageVariants Json?    @map("image_variants")
   /// Up to 6 products' photos (best first) for categories without their own: neighbours can differ.
-  photoChoices Json     @map("photo_choices")
+  photoChoices  Json     @map("photo_choices")
 
   @@map("category_summary")
   @@schema("semantic")
@@ -1083,5 +1086,44 @@ model NewsletterSubscriber {
 
   @@index([status, createdAt])
   @@map("newsletter_subscribers")
+  @@schema("ingestdb")
+}
+
+/// A product a signed-in shopper saved to their wishlist. Saving twice is a no-op.
+model WishlistItem {
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([userId, createdAt])
+  @@index([productId])
+  @@map("wishlist_items")
+  @@schema("ingestdb")
+}
+
+/// A delivery address saved to a shopper's account. One per user is the default while any exist.
+model Address {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  label      String?
+  fullName   String   @map("full_name")
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String   @map("postal_code")
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("addresses")
   @@schema("ingestdb")
 }

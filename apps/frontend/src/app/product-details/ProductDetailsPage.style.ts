@@ -45,6 +45,16 @@ export const TitleTop = styled.div`
   h1 { ${textStyle('headlineMd')} overflow-wrap: anywhere; }
 `;
 
+/** The name, tagline and rating, with the wishlist heart on the right. */
+export const TitleRow = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+  > div { min-width: 0; }
+  ${media.sm} { > button { width: 44px; height: 44px; } }
+`;
+
 export const Grid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

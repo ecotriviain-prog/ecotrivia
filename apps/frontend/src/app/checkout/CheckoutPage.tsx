@@ -1,6 +1,6 @@
-import type { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
+import type { PaymentMethod, SavedAddress, ShippingAddress } from '@ecotrivia/shared-utility';
 import type { ReactNode } from 'react';
-import { formatPrice, INDIAN_STATES, isOnlinePayment } from '@ecotrivia/shared-utility';
+import { formatPrice, INDIAN_STATES, isOnlinePayment, sameAddress, toShippingAddress } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useTheme } from 'styled-components';
@@ -11,7 +11,8 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePaymentConfig } from '@/hooks/usePaymentConfig';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
-import { newsletterApi, ordersApi } from '@/services';
+import { addressesApi, newsletterApi, ordersApi } from '@/services';
+import { AddressPicker, NEW_ADDRESS } from './components/address-picker';
 import { ParcelArt, ShieldArt } from './components/checkout-art';
 import { CheckoutSummary, payable } from './components/checkout-summary';
 import { CheckoutSteps } from './components/checkout-steps';
@@ -77,6 +78,10 @@ export function CheckoutPage() {
   const stepped = useMediaQuery('(max-width: 900px)');
   const [step, setStep] = useState<1 | 2>(1);
   const formRef = useRef<HTMLFormElement>(null);
+  // Signed-in shoppers pick from their saved addresses (default first) or type a new one, saved for next time.
+  const [saved, setSaved] = useState<SavedAddress[]>();
+  const [choice, setChoice] = useState<string>(NEW_ADDRESS);
+  const [saveNew, setSaveNew] = useState(true);
 
   // Signing in (here or in another tab) fills what's still blank.
   useEffect(() => {
@@ -88,6 +93,39 @@ export function CheckoutPage() {
       phone: a.phone || (user.phone ?? '').replace(/\D/g, '').slice(-10),
     }));
   }, [user]);
+
+  // Load the saved addresses once signed in, and start with the default.
+  useEffect(() => {
+    if (!user) {
+      setSaved(undefined);
+      setChoice(NEW_ADDRESS);
+      return;
+    }
+    let live = true;
+    addressesApi.list().then((list) => {
+      if (!live) return;
+      setSaved(list);
+      const first = list.find((a) => a.isDefault) ?? list[0];
+      if (first) {
+        setChoice(first.id);
+        setAddress(toShippingAddress(first));
+      }
+    }).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
+
+  const chooseAddress = (value: string) => {
+    setChoice(value);
+    const a = saved?.find((x) => x.id === value);
+    setAddress(a ? toShippingAddress(a) : {
+      ...EMPTY_ADDRESS,
+      fullName: user?.name ?? '',
+      phone: (user?.phone ?? '').replace(/\D/g, '').slice(-10),
+    });
+  };
+  const typing = choice === NEW_ADDRESS;
 
   if (!cart && cartError) {
     return <Container><LoadError title="We couldn't load your cart" error={cartError} onRetry={() => void refresh().catch(() => undefined)} /></Container>;
@@ -117,6 +155,11 @@ export function CheckoutPage() {
       });
       // Only when ticked; a failed sign-up never gets in the way of the order.
       if (news) void newsletterApi.subscribe({ email, source: 'CHECKOUT' }).catch(() => undefined);
+      // A new address is kept for next time (unless unticked, or it's one they already have).
+      if (user && typing && saveNew && !saved?.some((a) => sameAddress(a, address))) {
+        const { country: _india, ...rest } = address;
+        void addressesApi.create({ ...rest, label: 'Home', line2: address.line2 || undefined }).catch(() => undefined);
+      }
       // Online: the order is saved (stock held); pay now, or later from the order page.
       // A payment problem is shown there, since the order already exists.
       let paymentError: string | undefined;
@@ -200,38 +243,49 @@ export function CheckoutPage() {
 
                 <Section aria-labelledby="co-delivery">
                   {sectionHead('pin', 'co-delivery', 'Delivery', 'Where should we deliver your order?')}
-                  <Field>
-                    <span className="visually-hidden">Country / region</span>
-                    <Lead><Flag aria-hidden>🇮🇳</Flag><Select value="India" onChange={() => undefined} aria-label="Country / region" aria-describedby="co-country-note"><option>India</option></Select></Lead>
-                  </Field>
-                  <Note id="co-country-note"><Icon name="check" size={14} strokeWidth={2.4} /> We deliver within India only.</Note>
-                  <Two>
-                    <Field>Full name<Lead><Icon name="user" size={18} /><Input required minLength={2} autoComplete="name" placeholder="Your name" value={address.fullName} onChange={set('fullName')} /></Lead></Field>
-                    <Field>
-                      Phone
-                      <PhoneInput required value={address.phone} onChange={(phone) => setAddress((a) => ({ ...a, phone }))} aria-label="Phone" />
-                    </Field>
-                  </Two>
-                  <Field>
-                    Address
-                    <Lead><Icon name="home" size={18} /><Input required minLength={3} autoComplete="address-line1" placeholder="House number, street, area" value={address.line1} onChange={set('line1')} /></Lead>
-                    <Lead><Icon name="box" size={18} /><Input autoComplete="address-line2" placeholder="Apartment, landmark, etc. (optional)" aria-label="Apartment, landmark, etc. (optional)" value={address.line2} onChange={set('line2')} /></Lead>
-                  </Field>
-                  <Three>
-                    <Field>City<Lead><Icon name="locate" size={18} /><Input required autoComplete="address-level2" placeholder="City" value={address.city} onChange={set('city')} /></Lead></Field>
-                    <Field>
-                      State
-                      <Select required autoComplete="address-level1" value={address.state} onChange={set('state')}>
-                        <option value="" disabled>Choose…</option>
-                        {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </Select>
-                    </Field>
-                    <Field>
-                      PIN code
-                      <Lead><Icon name="pin" size={18} /><Input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} title="6-digit PIN code" placeholder="6 digits"
-                        value={address.postalCode} onChange={(e) => setAddress((a) => ({ ...a, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} /></Lead>
-                    </Field>
-                  </Three>
+                  {!!saved?.length && <AddressPicker addresses={saved} value={choice} onChange={chooseAddress} />}
+                  {typing && (
+                    <>
+                      <Field>
+                        <span className="visually-hidden">Country / region</span>
+                        <Lead><Flag aria-hidden>🇮🇳</Flag><Select value="India" onChange={() => undefined} aria-label="Country / region" aria-describedby="co-country-note"><option>India</option></Select></Lead>
+                      </Field>
+                      <Note id="co-country-note"><Icon name="check" size={14} strokeWidth={2.4} /> We deliver within India only.</Note>
+                      <Two>
+                        <Field>Full name<Lead><Icon name="user" size={18} /><Input required minLength={2} autoComplete="name" placeholder="Your name" value={address.fullName} onChange={set('fullName')} /></Lead></Field>
+                        <Field>
+                          Phone
+                          <PhoneInput required value={address.phone} onChange={(phone) => setAddress((a) => ({ ...a, phone }))} aria-label="Phone" />
+                        </Field>
+                      </Two>
+                      <Field>
+                        Address
+                        <Lead><Icon name="home" size={18} /><Input required minLength={3} autoComplete="address-line1" placeholder="House number, street, area" value={address.line1} onChange={set('line1')} /></Lead>
+                        <Lead><Icon name="box" size={18} /><Input autoComplete="address-line2" placeholder="Apartment, landmark, etc. (optional)" aria-label="Apartment, landmark, etc. (optional)" value={address.line2} onChange={set('line2')} /></Lead>
+                      </Field>
+                      <Three>
+                        <Field>City<Lead><Icon name="locate" size={18} /><Input required autoComplete="address-level2" placeholder="City" value={address.city} onChange={set('city')} /></Lead></Field>
+                        <Field>
+                          State
+                          <Select required autoComplete="address-level1" value={address.state} onChange={set('state')}>
+                            <option value="" disabled>Choose…</option>
+                            {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </Select>
+                        </Field>
+                        <Field>
+                          PIN code
+                          <Lead><Icon name="pin" size={18} /><Input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} title="6-digit PIN code" placeholder="6 digits"
+                            value={address.postalCode} onChange={(e) => setAddress((a) => ({ ...a, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} /></Lead>
+                        </Field>
+                      </Three>
+                      {user && (
+                        <Check>
+                          <input type="checkbox" checked={saveNew} onChange={(e) => setSaveNew(e.target.checked)} />
+                          Save this address to my account for next time
+                        </Check>
+                      )}
+                    </>
+                  )}
                   {settings?.giftNotes && (
                     <GiftNote isGift={isGift} onGiftChange={setIsGift} message={giftMessage} onMessageChange={setGiftMessage} />
                   )}

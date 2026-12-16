@@ -15,6 +15,12 @@ import { CreateOrderDto } from './dto/create-order.dto';
 
 export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
+/** Items plus the status history the shopper sees: when each step happened, never the team's notes or names. */
+const WITH_TIMELINE = {
+  ...WITH_ITEMS,
+  events: { orderBy: { createdAt: 'asc' }, select: { status: true, createdAt: true } },
+} satisfies Prisma.OrderInclude;
+type TimelineRow = Prisma.OrderGetPayload<{ include: typeof WITH_TIMELINE }>;
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -123,18 +129,23 @@ export class OrdersService implements OnModuleInit {
   }
 
   async findMine(userId: string): Promise<Order[]> {
-    const rows = await this.prisma.order.findMany({ where: { userId }, include: WITH_ITEMS, orderBy: { createdAt: 'desc' } });
-    return rows.map((r) => this.toOrder(r));
+    const rows = await this.prisma.order.findMany({ where: { userId }, include: WITH_TIMELINE, orderBy: { createdAt: 'desc' } });
+    return rows.map((r) => this.withTimeline(r));
   }
 
   async findOne(id: string, user?: AuthUser): Promise<Order> {
-    const row = await this.prisma.order.findUnique({ where: { id }, include: WITH_ITEMS });
+    const row = await this.prisma.order.findUnique({ where: { id }, include: WITH_TIMELINE });
     if (!row) throw new NotFoundException('Order not found');
     if (row.userId && row.userId !== user?.sub && user?.role !== 'ADMIN') {
       throw new ForbiddenException();
     }
-    return this.toOrder(row);
+    return this.withTimeline(row);
   }
+
+  private withTimeline = (row: TimelineRow): Order => ({
+    ...this.toOrder(row),
+    timeline: row.events.map((e) => ({ status: e.status, at: e.createdAt.toISOString() })),
+  });
 
   /** A stored order as the API returns it (also used by the admin orders service). */
   /** A tidied gift message, or null; refused while gift notes are switched off. */

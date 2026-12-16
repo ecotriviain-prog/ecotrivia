@@ -12,6 +12,11 @@ export const PATHS = {
   login: '/login',
   register: '/register',
   account: '/account',
+  accountOrders: '/account/orders',
+  accountOrder: (id: string) => `/account/orders/${encodeURIComponent(id)}`,
+  accountWishlist: '/account/wishlist',
+  accountAddresses: '/account/addresses',
+  accountSettings: '/account/settings',
   /** Google sign-in lands here, then moves on. */
   ssoCallback: '/sso-callback',
   admin: '/admin',

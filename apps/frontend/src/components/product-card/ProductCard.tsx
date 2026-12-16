@@ -9,8 +9,9 @@ import { Badge } from '../badge';
 import { Icon } from '../icon';
 import { ProductImage } from '../product-image';
 import { QuantityInput } from '../quantity-input';
+import { WishlistHeart } from '../wishlist-heart';
 import {
-  Action, Body, Card, Corner, Footer, Hidden, HoverPhoto, MainPhoto, Media, Name, Price, RatingChip, Stepper, Tagline,
+  Action, Body, Card, Corner, Footer, Hidden, HoverPhoto, MainPhoto, Media, Name, PhotoBox, Price, RatingChip, SaveHeart, Stepper, Tagline,
 } from './ProductCard.style';
 
 /** Grid columns: 2 on phones, 3 on tablets, 4 on computers (see ProductGrid). */
@@ -72,22 +73,25 @@ export function ProductCard({ product, eager }: { product: Product; eager?: bool
 
   return (
     <Card $soldOut={!product.inStock}>
-      <Media ref={photoRef} to={href} tabIndex={-1} aria-hidden>
-        <MainPhoto><ProductImage photo={main} sizes={SIZES} alt="" eager={eager} /></MainPhoto>
-        {hover && <HoverPhoto><ProductImage photo={hover} sizes={SIZES} alt="" /></HoverPhoto>}
-        <Corner $side="left" $alone={!(product.inStock && product.discountPercent > 0)}>
-          {!product.inStock ? <Badge $tone="neutral">Sold out</Badge>
-            : product.badge && <Badge $tone="secondary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>}
-        </Corner>
-        {product.inStock && product.discountPercent > 0 && (
-          <Corner $side="right"><Badge $tone="tertiary">{hasRange && <span data-upto>Up to </span>}{product.discountPercent}%<span data-off> off</span></Badge></Corner>
-        )}
-        {product.rating && (
-          <RatingChip>
-            {product.rating.average.toFixed(1)} <Icon name="star" size={12} filled strokeWidth={1.2} /> <small>| {product.rating.count}</small>
-          </RatingChip>
-        )}
-      </Media>
+      <PhotoBox>
+        <Media ref={photoRef} to={href} tabIndex={-1} aria-hidden>
+          <MainPhoto><ProductImage photo={main} sizes={SIZES} alt="" eager={eager} /></MainPhoto>
+          {hover && <HoverPhoto><ProductImage photo={hover} sizes={SIZES} alt="" /></HoverPhoto>}
+          <Corner $side="left" $alone={!(product.inStock && product.discountPercent > 0)}>
+            {!product.inStock ? <Badge $tone="neutral">Sold out</Badge>
+              : product.badge && <Badge $tone="secondary">{PRODUCT_BADGE_LABEL[product.badge]}</Badge>}
+          </Corner>
+          {product.inStock && product.discountPercent > 0 && (
+            <Corner $side="right"><Badge $tone="tertiary">{hasRange && <span data-upto>Up to </span>}{product.discountPercent}%<span data-off> off</span></Badge></Corner>
+          )}
+          {product.rating && (
+            <RatingChip>
+              {product.rating.average.toFixed(1)} <Icon name="star" size={12} filled strokeWidth={1.2} /> <small>| {product.rating.count}</small>
+            </RatingChip>
+          )}
+        </Media>
+        <SaveHeart product={product} />
+      </PhotoBox>
       <Body>
         <Name to={href}>{product.name}</Name>
         {product.tagline && <Tagline>{product.tagline}</Tagline>}

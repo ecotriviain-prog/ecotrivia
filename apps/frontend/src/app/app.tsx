@@ -1,7 +1,7 @@
 import { ClerkProvider } from '@clerk/react';
 import { RouterProvider } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
-import { AuthModalProvider, AuthProvider, CartProvider } from '@/context';
+import { AuthModalProvider, AuthProvider, CartProvider, WishlistProvider } from '@/context';
 import { router } from '@/router';
 import { GlobalStyles, theme } from '@/theme';
 
@@ -21,7 +21,9 @@ export default function App() {
         <AuthProvider>
           <CartProvider>
             <AuthModalProvider>
-              <RouterProvider router={router} />
+              <WishlistProvider>
+                <RouterProvider router={router} />
+              </WishlistProvider>
             </AuthModalProvider>
           </CartProvider>
         </AuthProvider>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Container, FormError, Heading, Icon, LoadError, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
-  ProductShelf, RecentlyViewed, GardenGround,
+  ProductShelf, RecentlyViewed, GardenGround, WishlistHeart,
 } from '@/components';
 import { useCart } from '@/context';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -35,7 +35,7 @@ import { STICKY_BAR_SPACE, StickyBuyBar } from './components/sticky-buy-bar';
 import { SupportBanner } from './components/support-banner';
 import { VariantPicker } from './components/variant-picker';
 import {
-  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock, TitleTop,
+  Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock, TitleRow, TitleTop,
   StockMeter, Tagline,
 } from './ProductDetailsPage.style';
 
@@ -181,15 +181,18 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
   const returnsDays = settings?.returnsDays;
 
   const titleBlock = (
-    <div>
-      <Heading level={1} variant="displaySm">{product.name}</Heading>
-      {product.tagline && <Tagline>{product.tagline}</Tagline>}
-      {product.rating && (
-        <RatingLink href="#reviews">
-          <Rating value={product.rating.average} count={product.rating.count} />
-        </RatingLink>
-      )}
-    </div>
+    <TitleRow>
+      <div>
+        <Heading level={1} variant="displaySm">{product.name}</Heading>
+        {product.tagline && <Tagline>{product.tagline}</Tagline>}
+        {product.rating && (
+          <RatingLink href="#reviews">
+            <Rating value={product.rating.average} count={product.rating.count} />
+          </RatingLink>
+        )}
+      </div>
+      <WishlistHeart product={product} look="page" />
+    </TitleRow>
   );
 
   return (

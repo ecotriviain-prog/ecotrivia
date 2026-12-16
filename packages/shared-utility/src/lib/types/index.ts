@@ -19,3 +19,5 @@ export * from './corporate';
 export * from './newsletter';
 export * from './geo';
 export * from './payment';
+export * from './wishlist';
+export * from './address';
