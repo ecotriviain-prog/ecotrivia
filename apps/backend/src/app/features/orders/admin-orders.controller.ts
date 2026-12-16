@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
@@ -32,5 +32,11 @@ export class AdminOrdersController {
   @Patch(':id/note')
   saveNote(@Param('id') id: string, @Body() dto: OrderNoteDto) {
     return this.orders.saveNote(id, dto.note);
+  }
+
+  /** Refund what a cancelled order still owes through Razorpay (retry of a failed refund). */
+  @Post(':id/refund')
+  refund(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.orders.refundNow(id, user.email);
   }
 }

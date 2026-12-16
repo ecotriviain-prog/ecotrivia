@@ -13,7 +13,7 @@ const plan: DeliveryPlan = {
   rest: { minDays: 4, maxDays: 8 },
 };
 const input = (over: Partial<StoreSettingsInput> = {}): StoreSettingsInput => ({
-  giftNotes: false, delivery: { fee: 79, freeOver: 999 }, estimateOn: false, plan, returnsDays: null, guaranteeDays: null, support: {}, ...over,
+  giftNotes: false, delivery: { fee: 79, freeOver: 999 }, estimateOn: false, plan, returnsDays: null, guaranteeDays: null, returnFee: 0, support: {}, ...over,
 });
 
 describe('delivery estimate', () => {
@@ -82,7 +82,7 @@ describe('support contact', () => {
 describe('SettingsService', () => {
   const row = (over: Record<string, unknown> = {}) => ({
     id: 1, giftNotes: false, deliveryFee: new Prisma.Decimal(79), freeDeliveryOver: new Prisma.Decimal(999), estimateOn: false,
-    deliveryPlan: plan, returnsDays: null, guaranteeDays: null, supportWhatsapp: null, supportPhone: null, supportEmail: null, supportHours: null, updatedAt: new Date(), updatedBy: null, ...over,
+    deliveryPlan: plan, returnsDays: null, guaranteeDays: null, returnFee: new Prisma.Decimal(0), supportWhatsapp: null, supportPhone: null, supportEmail: null, supportHours: null, updatedAt: new Date(), updatedBy: null, ...over,
   });
   const make = (r: unknown) => {
     const prisma = { storeSettings: { findUnique: jest.fn().mockResolvedValue(r), upsert: jest.fn() } };

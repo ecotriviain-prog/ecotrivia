@@ -101,6 +101,7 @@ export function settingsProblems(s: StoreSettingsInput): string[] {
     }
   }
   if (s.returnsDays !== null && !wholeIn(s.returnsDays, 1, L.returnsDaysMax)) out.push(`Returns: 1 to ${L.returnsDaysMax} days`);
+  if (!wholeIn(s.returnFee, 0, L.returnFeeMax)) out.push(`Return fee: ₹0 to ₹${L.returnFeeMax}, whole rupees`);
   if (s.guaranteeDays !== null && !wholeIn(s.guaranteeDays, 1, L.guaranteeDaysMax)) out.push(`Plant guarantee: 1 to ${L.guaranteeDaysMax} days to report`);
   const c = s.support;
   if (c.whatsapp !== undefined && !MOBILE_PATTERN.test(c.whatsapp)) out.push('WhatsApp: a 10-digit Indian mobile number');

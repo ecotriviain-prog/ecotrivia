@@ -30,6 +30,7 @@ export const PATHS = {
   adminProductNew: '/admin/products/new',
   adminProduct: (id: string) => `/admin/products/${id}`,
   adminOrders: '/admin/orders',
+  adminReturns: '/admin/orders/returns',
   adminOrder: (id: string) => `/admin/orders/${encodeURIComponent(id)}`,
   adminCoupons: '/admin/coupons',
   adminReviews: '/admin/reviews',

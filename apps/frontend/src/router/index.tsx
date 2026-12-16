@@ -87,6 +87,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="orders" replace /> },
       { path: 'orders', lazy: page(admin.orders, (m) => m.OrdersAdminPage) },
+      { path: 'orders/returns', lazy: page(admin.orders, (m) => m.ReturnsAdminPage) },
       { path: 'orders/:id', lazy: page(admin.orders, (m) => m.OrderDetailPage) },
       { path: 'coupons', lazy: page(() => import('@/app/admin/coupons'), (m) => m.CouponsAdminPage) },
       { path: 'reviews', lazy: page(() => import('@/app/admin/reviews'), (m) => m.ReviewsAdminPage) },

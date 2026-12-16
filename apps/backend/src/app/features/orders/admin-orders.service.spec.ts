@@ -30,7 +30,7 @@ describe('AdminOrdersService status changes', () => {
     };
     service = new AdminOrdersService(
       prisma as unknown as PrismaService,
-      { toOrder: jest.fn() } as unknown as OrdersService,
+      { toOrder: jest.fn(), refundCancelled: jest.fn() } as unknown as OrdersService,
       { sendOrderShipped: jest.fn(), sendOrderDelivered: jest.fn(), sendOrderCancelled: jest.fn() } as unknown as MailService,
     );
     jest.spyOn(service, 'get').mockResolvedValue({} as never);
@@ -62,5 +62,28 @@ describe('AdminOrdersService status changes', () => {
     prisma.order.findUnique.mockResolvedValue(order('PENDING'));
     tx.order.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.setStatus('EG-1', { status: 'PAID' }, 'a@b.c')).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('AdminOrdersService.refundNow', () => {
+  const make = (refundable: number) => {
+    const prisma = { orderEvent: { create: jest.fn() } };
+    const orders = { refundCancelled: jest.fn().mockResolvedValue('started') };
+    const service = new AdminOrdersService(prisma as never, orders as never, {} as never);
+    jest.spyOn(service, 'get').mockResolvedValue({ status: 'CANCELLED', refundable } as never);
+    return { prisma, orders, service };
+  };
+
+  it('refuses when nothing is owed', async () => {
+    const { service, orders } = make(0);
+    await expect(service.refundNow('EG-1', 'admin@x')).rejects.toBeInstanceOf(BadRequestException);
+    expect(orders.refundCancelled).not.toHaveBeenCalled();
+  });
+
+  it('logs who started it and refunds', async () => {
+    const { service, orders, prisma } = make(1499);
+    await service.refundNow('EG-1', 'admin@x');
+    expect(prisma.orderEvent.create.mock.calls[0][0].data).toMatchObject({ actor: 'admin@x', note: 'Refund started from admin' });
+    expect(orders.refundCancelled).toHaveBeenCalledWith('EG-1', true);
   });
 });

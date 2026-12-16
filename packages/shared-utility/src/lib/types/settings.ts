@@ -51,6 +51,8 @@ export interface StoreSettings {
   estimate?: DeliveryPlan;
   /** Returns accepted within this many days of delivery (absent while off). */
   returnsDays?: number;
+  /** Taken off the refund of a change-of-mind return (absent while returns are off or it's 0). */
+  returnFee?: number;
   /** Plants that arrive damaged are replaced if reported within this many days (absent while off). */
   guaranteeDays?: number;
   /** Absent while no WhatsApp, phone or email is set. */
@@ -65,6 +67,8 @@ export interface AdminStoreSettings {
   plan: DeliveryPlan;
   returnsDays: number | null;
   guaranteeDays: number | null;
+  /** ₹ taken off change-of-mind refunds (0 = free returns). */
+  returnFee: number;
   support: SupportContact;
   updatedAt?: string;
   /** Admin email of the last change. */
@@ -98,6 +102,7 @@ export const SETTINGS_LIMITS = {
   zoneLabelMax: 30,
   prefixesMax: 60,
   returnsDaysMax: 60,
+  returnFeeMax: 1000,
   guaranteeDaysMax: 15,
   supportEmailMax: 120,
   supportHoursMax: 60,

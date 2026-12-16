@@ -36,6 +36,7 @@ interface Draft {
   rest: { minDays: string; maxDays: string };
   returnsOn: boolean;
   returnsDays: string;
+  returnFee: string;
   guaranteeOn: boolean;
   guaranteeDays: string;
   whatsapp: string;
@@ -61,6 +62,7 @@ const toDraft = (s: AdminStoreSettings): Draft => ({
   rest: { minDays: String(s.plan.rest.minDays), maxDays: String(s.plan.rest.maxDays) },
   returnsOn: s.returnsDays !== null,
   returnsDays: String(s.returnsDays ?? 7),
+  returnFee: String(s.returnFee),
   guaranteeOn: s.guaranteeDays !== null,
   guaranteeDays: String(s.guaranteeDays ?? 2),
   whatsapp: s.support.whatsapp ?? '',
@@ -86,6 +88,7 @@ const fromDraft = (d: Draft): StoreSettingsInput => {
     plan,
     returnsDays: d.returnsOn ? n(d.returnsDays) : null,
     guaranteeDays: d.guaranteeOn ? n(d.guaranteeDays) : null,
+    returnFee: n(d.returnFee),
     support: cleanSupport({ whatsapp: d.whatsapp, phone: d.phone, email: d.email, hours: d.hours }),
   };
 };
@@ -277,10 +280,17 @@ export function StoreSettingsPage() {
                   <span>Returns accepted within <Hint>(days of delivery)</Hint></span>
                   <Input type="number" min={1} max={L.returnsDaysMax} value={draft.returnsDays} onChange={(e) => set({ returnsDays: e.target.value })} />
                 </Field>
+                <Field>
+                  <span>Return fee <Hint>(₹, change-of-mind returns only)</Hint></span>
+                  <Input type="number" min={0} max={L.returnFeeMax} value={draft.returnFee} onChange={(e) => set({ returnFee: e.target.value })} />
+                </Field>
               </Inline>
             )}
             <Points>
               <li>Shoppers see: “Returns accepted within {draft.returnsDays || '…'} days of delivery”.</li>
+              <li>Live plants are never sent back: damaged or dead plants are reported under the plant guarantee below.</li>
+              <li>The return fee is taken off the refund when a shopper changed their mind (damaged or wrong items are free; 0 = always free).</li>
+              <li>You approve or reject every request in Orders → Returns.</li>
               <li>Turn it on only when you can collect returns and refund them.</li>
             </Points>
           </Panel>

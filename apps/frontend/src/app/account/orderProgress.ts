@@ -1,4 +1,4 @@
-import type { Order, OrderStatus } from '@ecotrivia/shared-utility';
+import { formatPrice, type Order, type OrderStatus } from '@ecotrivia/shared-utility';
 
 /** How the shopper sees an order: a short status, its colour, and where it is on the way. */
 export type OrderStage = 'payment' | 'placed' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -63,3 +63,21 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-I
 export const dayMonth = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 export const dayTime = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+
+/**
+ * Where a refund goes. Razorpay always returns money to where it came from, which can differ from the
+ * method picked at checkout (the payment window lets the shopper switch), so this never names one.
+ */
+export const REFUND_TO = 'the account you paid from';
+
+/** Was this order paid before it was cancelled? */
+export const wasPaid = (o: Pick<Order, 'paymentMethod' | 'timeline'>) =>
+  o.paymentMethod !== 'COD' && (o.timeline?.some((e) => e.status === 'PAID') ?? false);
+
+/** One line on what happened to the money of a cancelled order; undefined when nothing was paid. */
+export function refundLine(o: Pick<Order, 'paymentMethod' | 'timeline' | 'refund'>): string | undefined {
+  const r = o.refund;
+  if (r?.status === 'REFUNDED') return `${formatPrice(r.amount)} refunded on ${shortDate(r.refundedAt ?? r.startedAt)}.`;
+  if (r) return `Refund of ${formatPrice(r.amount)} started on ${shortDate(r.startedAt)}.`;
+  return wasPaid(o) ? 'The amount paid is refunded to the same account.' : undefined;
+}

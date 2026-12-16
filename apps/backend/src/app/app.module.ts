@@ -24,6 +24,7 @@ import { EnquiriesModule } from './features/enquiries/enquiries.module';
 import { NewsletterModule } from './features/newsletter/newsletter.module';
 import { UsersModule } from './features/users/users.module';
 import { WishlistModule } from './features/wishlist/wishlist.module';
+import { ReturnsModule } from './features/returns/returns.module';
 import { AddressesModule } from './features/addresses/addresses.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
@@ -44,6 +45,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     PaymentsModule,
     ReviewsModule,
     WishlistModule,
+    ReturnsModule,
     AddressesModule,
     EnquiriesModule,
     NewsletterModule,

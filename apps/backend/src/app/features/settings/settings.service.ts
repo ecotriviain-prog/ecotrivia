@@ -45,6 +45,7 @@ export class SettingsService {
       delivery: s.delivery,
       ...(s.estimateOn && { estimate: s.plan }),
       ...(s.returnsDays !== null && { returnsDays: s.returnsDays }),
+      ...(s.returnsDays !== null && s.returnFee > 0 && { returnFee: s.returnFee }),
       ...(s.guaranteeDays !== null && { guaranteeDays: s.guaranteeDays }),
       ...((s.support.whatsapp || s.support.phone || s.support.email) && { support: s.support }),
     };
@@ -66,6 +67,7 @@ export class SettingsService {
       deliveryPlan: input.plan as unknown as Prisma.InputJsonObject,
       returnsDays: input.returnsDays,
       guaranteeDays: input.guaranteeDays,
+      returnFee: input.returnFee,
       supportWhatsapp: input.support.whatsapp ?? null,
       supportPhone: input.support.phone ?? null,
       supportEmail: input.support.email ?? null,
@@ -80,7 +82,7 @@ export class SettingsService {
   private async load(): Promise<AdminStoreSettings> {
     const row = await this.prisma.storeSettings.findUnique({ where: { id: 1 } });
     if (!row) {
-      return { giftNotes: false, delivery: DEFAULT_DELIVERY_CHARGES, estimateOn: false, plan: DEFAULT_DELIVERY_PLAN, returnsDays: null, guaranteeDays: null, support: {} };
+      return { giftNotes: false, delivery: DEFAULT_DELIVERY_CHARGES, estimateOn: false, plan: DEFAULT_DELIVERY_PLAN, returnsDays: null, guaranteeDays: null, returnFee: 0, support: {} };
     }
     const freeOver = toNumber(row.freeDeliveryOver);
     return {
@@ -90,6 +92,7 @@ export class SettingsService {
       plan: { ...DEFAULT_DELIVERY_PLAN, ...(row.deliveryPlan as unknown as Partial<DeliveryPlan>) },
       returnsDays: row.returnsDays,
       guaranteeDays: row.guaranteeDays,
+      returnFee: row.returnFee.toNumber(),
       support: {
         ...(row.supportWhatsapp && { whatsapp: row.supportWhatsapp }),
         ...(row.supportPhone && { phone: row.supportPhone }),

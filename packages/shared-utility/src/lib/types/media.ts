@@ -7,7 +7,7 @@ export interface MediaVariant {
 }
 
 /** What an uploaded image is for; decides its shape and sizes. */
-export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product' | 'promo' | 'tile' | 'logo' | 'review';
+export type MediaKind = 'hero-desktop' | 'hero-mobile' | 'product' | 'promo' | 'tile' | 'logo' | 'review' | 'return';
 
 export interface MediaAsset {
   id: string;
@@ -65,8 +65,10 @@ export interface PhotoCreditEntry {
 export interface MediaSpec {
   /** Shown to the admin, e.g. "Desktop banner". */
   label: string;
-  /** Width ÷ height the image is cropped to. */
+  /** Width ÷ height the image is cropped to (ignored with keepShape). */
   ratio: number;
+  /** Never cropped: the whole picture is kept at its own shape (photos used as evidence). */
+  keepShape?: boolean;
   /** Shown to the admin, e.g. "3 : 1". */
   ratioLabel: string;
   /** Recommended upload size. */
@@ -153,10 +155,22 @@ export const MEDIA_SPECS: Record<MediaKind, MediaSpec> = {
     minHeight: 300,
     widths: [1000, 400],
   },
+  // Customers' photos of a damaged or wrong item (a return request): kept whole, never cropped.
+  return: {
+    label: 'Return photo',
+    ratio: 1,
+    ratioLabel: 'any shape',
+    keepShape: true,
+    idealWidth: 1600,
+    idealHeight: 1200,
+    minWidth: 300,
+    minHeight: 300,
+    widths: [1600, 400],
+  },
 };
 
-/** Kinds the admin uploads (review photos come from customers). */
-export const ADMIN_MEDIA_KINDS = (Object.keys(MEDIA_SPECS) as MediaKind[]).filter((k) => k !== 'review');
+/** Kinds the admin uploads (review and return photos come from customers). */
+export const ADMIN_MEDIA_KINDS = (Object.keys(MEDIA_SPECS) as MediaKind[]).filter((k) => k !== 'review' && k !== 'return');
 
 export const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 export const MEDIA_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];

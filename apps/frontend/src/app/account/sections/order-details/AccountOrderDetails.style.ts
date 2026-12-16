@@ -39,7 +39,7 @@ export const Cards = styled.div`
   gap: ${({ theme }) => theme.space.md};
 `;
 
-export const Notice = styled.div<{ $tone?: 'warning' | 'error' }>`
+export const Notice = styled.div<{ $tone?: 'warning' | 'error' | 'success' }>`
   ${textStyle('bodyMd')}
   display: flex;
   flex-wrap: wrap;
@@ -50,16 +50,25 @@ export const Notice = styled.div<{ $tone?: 'warning' | 'error' }>`
   ${({ theme, $tone = 'warning' }) =>
     $tone === 'error'
       ? css`background: ${theme.colors.errorContainer}; color: ${theme.colors.error};`
-      : css`background: ${theme.colors.tertiaryContainer}; color: ${theme.colors.onTertiaryContainer};`}
+      : $tone === 'success'
+        ? css`background: ${theme.colors.primaryContainer}; color: ${theme.colors.onPrimaryContainer};`
+        : css`background: ${theme.colors.tertiaryContainer}; color: ${theme.colors.onTertiaryContainer};`}
 
   > span { flex: 1 1 240px; }
   > svg { flex-shrink: 0; }
 `;
 
+/** "Back" on the left; Cancel and Buy again together on the right. */
 export const Actions = styled.div`
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: ${({ theme }) => theme.space.sm};
-  ${media.sm} { > * { flex: 1 1 100%; } }
+  > :first-child { margin-right: auto; }
+  ${media.sm} { > * { flex: 1 1 100%; } > :first-child { margin-right: 0; } }
+`;
+
+export const Aside = styled.p`
+  ${textStyle('bodySm')}
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
 `;

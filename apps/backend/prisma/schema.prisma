@@ -98,7 +98,8 @@ model Payment {
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds Refund[]
 
   @@index([orderId])
   @@map("payments")
@@ -110,6 +111,45 @@ enum PaymentStatus {
   PAID
   FAILED
 
+  @@schema("ingestdb")
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+
+  @@schema("ingestdb")
+}
+
+/// The full amount of a paid online payment, sent back through Razorpay when its order is cancelled.
+/// One per payment for a cancellation (so a retry can never refund twice), plus one per return request.
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  orderId          String       @map("order_id")
+  /// Unique while returnId is null (one cancellation refund per payment): a partial index in the migration.
+  paymentId        String       @map("payment_id") @db.Uuid
+  /// The return request this refund pays for (part of the payment); null for a cancelled order's refund.
+  returnId         String?      @unique @map("return_id")
+  /// Razorpay's refund id (rfnd_…), once Razorpay has accepted the refund.
+  providerRefundId String?      @unique @map("provider_refund_id")
+  amount           Decimal      @db.Decimal(10, 2)
+  /// PENDING: asked for, on its way (banks take 5–7 working days). PROCESSED: money sent back.
+  /// FAILED: Razorpay refused or failed it; the team refunds it by hand.
+  status           RefundStatus @default(PENDING)
+  error            String?
+  processedAt      DateTime?    @map("processed_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment Payment        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  request ReturnRequest? @relation(fields: [returnId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([status])
+  @@map("refunds")
   @@schema("ingestdb")
 }
 
@@ -139,12 +179,13 @@ model User {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  carts    Cart[]
-  orders   Order[]
-  reviews  Review[]
-  uploads  MediaAsset[]   @relation("MediaUploader")
-  wishlist WishlistItem[]
+  carts     Cart[]
+  orders    Order[]
+  reviews   Review[]
+  uploads   MediaAsset[]    @relation("MediaUploader")
+  wishlist  WishlistItem[]
   addresses Address[]
+  returns   ReturnRequest[]
 
   @@index([phone])
   @@map("users")
@@ -369,11 +410,13 @@ model Order {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user     User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user     User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   items    OrderItem[]
   events   OrderEvent[]
   payments Payment[]
-  coupon   Coupon?      @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  refunds  Refund[]
+  returns  ReturnRequest[]
+  coupon   Coupon?         @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([createdAt])
@@ -449,6 +492,7 @@ model MediaAsset {
 
   uploadedBy   User?         @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
   reviewPhotos ReviewPhoto[]
+  returnPhotos ReturnPhoto[]
 
   heroDesktop      HeroSlide[]       @relation("HeroDesktopImage")
   categoryImages   Category[]        @relation("CategoryImage")
@@ -630,6 +674,8 @@ view OrderSummary {
   shipName      String?       @map("ship_name")
   phone         String?
   isGift        Boolean       @map("is_gift")
+  /// FAILED / NEEDED (team must refund) · PENDING · PROCESSED · null when nothing to refund.
+  refundStatus  String?       @map("refund_status")
 
   @@map("order_summary")
   @@schema("semantic")
@@ -807,6 +853,8 @@ model StoreSettings {
   supportEmail     String?  @map("support_email")
   /// When the team answers, e.g. "Mon–Sat, 9:30 am – 6:30 pm".
   supportHours     String?  @map("support_hours")
+  /// Taken off the refund of a change-of-mind return (0 = free returns).
+  returnFee        Decimal  @default(0) @map("return_fee") @db.Decimal(10, 2)
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Admin email of the last change.
   updatedBy        String?  @map("updated_by")
@@ -1125,5 +1173,123 @@ model Address {
 
   @@index([userId, createdAt])
   @@map("addresses")
+  @@schema("ingestdb")
+}
+
+enum ReturnStatus {
+  /// Waiting for the team.
+  REQUESTED
+  /// Accepted: items are to be sent back (plants: a replacement or refund follows).
+  APPROVED
+  REJECTED
+  /// The returned items reached the shop.
+  RECEIVED
+  REFUNDED
+  REPLACED
+  /// The shopper took the request back before the team decided.
+  WITHDRAWN
+
+  @@schema("ingestdb")
+}
+
+enum ReturnReason {
+  DAMAGED
+  DEAD_PLANT
+  WRONG_ITEM
+  NOT_AS_DESCRIBED
+  CHANGED_MIND
+
+  @@schema("ingestdb")
+}
+
+enum ReturnResolution {
+  REFUND
+  REPLACEMENT
+
+  @@schema("ingestdb")
+}
+
+/// A shopper's return or "arrived damaged" report for some lines of a delivered order (id like RT-1A2B3C4D).
+model ReturnRequest {
+  id              String           @id
+  orderId         String           @map("order_id")
+  userId          String?          @map("user_id") @db.Uuid
+  status          ReturnStatus     @default(REQUESTED)
+  reason          ReturnReason
+  resolution      ReturnResolution
+  details         String?
+  /// What the returned items cost; the refund is that less the fee (change-of-mind returns only).
+  itemsTotal      Decimal          @map("items_total") @db.Decimal(10, 2)
+  fee             Decimal          @default(0) @db.Decimal(10, 2)
+  refundAmount    Decimal          @map("refund_amount") @db.Decimal(10, 2)
+  /// The team's words to the shopper (why rejected, what happens next).
+  teamNote        String?          @map("team_note")
+  decidedAt       DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decidedBy       String?          @map("decided_by")
+  /// Cash on delivery: the UPI ID the customer wants the refund sent to.
+  refundUpi       String?          @map("refund_upi")
+  /// A refund paid by hand: the team's reference (UPI transaction id).
+  refundReference String?          @map("refund_reference")
+  refundedAt      DateTime?        @map("refunded_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order  Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items  ReturnItem[]
+  photos ReturnPhoto[]
+  events ReturnEvent[]
+  refund Refund?
+
+  @@index([orderId])
+  @@index([status])
+  @@map("return_requests")
+  @@schema("ingestdb")
+}
+
+/// A step in a return request's life, who took it and the note given then.
+model ReturnEvent {
+  id        String       @id @default(uuid()) @db.Uuid
+  returnId  String       @map("return_id")
+  status    ReturnStatus
+  note      String?
+  /// Admin email, or "Customer".
+  actor     String?
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@index([returnId, createdAt])
+  @@map("return_events")
+  @@schema("ingestdb")
+}
+
+/// One order line in a return: how many, and its price and kind when ordered.
+model ReturnItem {
+  returnId  String  @map("return_id")
+  lineNo    Int     @map("line_no")
+  quantity  Int
+  unitPrice Decimal @map("unit_price") @db.Decimal(10, 2)
+  isPlant   Boolean @map("is_plant")
+
+  request ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@id([returnId, lineNo])
+  @@map("return_items")
+  @@schema("ingestdb")
+}
+
+/// Up to 5 photos of what arrived, in order.
+model ReturnPhoto {
+  returnId String @map("return_id")
+  mediaId  String @map("media_id") @db.Uuid
+  position Int    @db.SmallInt
+
+  request ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  media   MediaAsset    @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([returnId, position])
+  @@unique([mediaId])
+  @@map("return_photos")
   @@schema("ingestdb")
 }

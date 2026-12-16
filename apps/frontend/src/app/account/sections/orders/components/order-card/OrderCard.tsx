@@ -1,16 +1,20 @@
-import { formatPrice, type Order } from '@ecotrivia/shared-utility';
+import { canShopperCancel, formatPrice, type Order } from '@ecotrivia/shared-utility';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Icon } from '@/components';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
+import { CancelOrderDialog } from '../../../../components/cancel-order-dialog';
 import { OrderStatusPill } from '../../../../components/order-status-pill';
 import { OrderTracker } from '../../../../components/order-tracker';
-import { cancelledAt, shortDate } from '../../../../orderProgress';
+import { cancelledAt, refundLine, shortDate } from '../../../../orderProgress';
 import { useBuyAgain } from '../../../../useBuyAgain';
 import { Actions, Card, Facts, Head, Note, Notice, Photo, Summary, Title, Total } from './OrderCard.style';
 
 /** One order on My Orders: photo, number and date, total and status, the tracker, and what can be done next. */
-export function OrderCard({ order }: { order: Order }) {
+export function OrderCard({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
   const navigate = useNavigate();
+  const [cancelling, setCancelling] = useState(false);
   const { buyAgain, adding, error: addError } = useBuyAgain(order);
 
   const first = order.items[0];
@@ -20,6 +24,11 @@ export function OrderCard({ order }: { order: Order }) {
   const cancelled = order.status === 'CANCELLED';
   const delivered = order.status === 'DELIVERED';
   const cancelDay = cancelledAt(order);
+  // A delivered order still inside a return or plant-damage window gets a shortcut to the form.
+  const settings = useStoreSettings();
+  const deliveredAt = order.timeline?.find((e) => e.status === 'DELIVERED')?.at;
+  const windowDays = Math.max(settings?.returnsDays ?? 0, settings?.guaranteeDays ?? 0);
+  const canReturn = delivered && !!deliveredAt && windowDays > 0 && Date.now() < new Date(deliveredAt).getTime() + windowDays * 86_400_000;
 
   return (
     <Card aria-labelledby={`order-${order.id}`}>
@@ -52,7 +61,7 @@ export function OrderCard({ order }: { order: Order }) {
         <Notice $tone="error">
           <Icon name="close" size={16} />
           {cancelDay ? `Cancelled on ${shortDate(cancelDay)}.` : 'This order was cancelled.'}
-          {order.paymentMethod !== 'COD' && ' Any amount paid is refunded to the same account.'}
+          {refundLine(order) && ` ${refundLine(order)}`}
         </Notice>
       ) : (
         <OrderTracker order={order} />
@@ -85,6 +94,16 @@ export function OrderCard({ order }: { order: Order }) {
             {adding ? 'Adding…' : 'Buy again'}
           </Button>
         )}
+        {canShopperCancel(order) && (
+          <Button variant="ghost" size="sm" startIcon="close" onClick={() => setCancelling(true)}>
+            Cancel order
+          </Button>
+        )}
+        {canReturn && (
+          <Button variant="ghost" size="sm" startIcon="returns" onClick={() => navigate(`${PATHS.accountOrder(order.id)}?return=1`)}>
+            Return or report a problem
+          </Button>
+        )}
         {delivered && products.length === 1 && (
           <Button variant="ghost" size="sm" startIcon="star" onClick={() => navigate(`${PATHS.product(products[0].slug)}?review=1#reviews`)}>
             Write a review
@@ -106,6 +125,7 @@ export function OrderCard({ order }: { order: Order }) {
         </Notice>
       )}
       {addError && <Notice $tone="error" role="alert"><Icon name="alert" size={16} />{addError}</Notice>}
+      {cancelling && <CancelOrderDialog order={order} onCancelled={onChange} onClose={() => setCancelling(false)} />}
     </Card>
   );
 }

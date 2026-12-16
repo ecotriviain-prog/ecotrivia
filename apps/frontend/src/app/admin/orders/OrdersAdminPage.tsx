@@ -6,8 +6,8 @@ import { PATHS } from '@/router/paths';
 import { adminOrdersApi } from '@/services';
 import { Cell, EmptyRow, Muted, Table, TableWrap, Td, Th, Tr } from '../shared/AdminTable.style';
 import { PageHeader, SearchBox, SegmentButton, Segmented, Toolbar, Wrapper } from '../shared/AdminUi.style';
-import { formatWhen, PAYMENT_LABEL, STATUS_TONE } from './orderFormat';
-import { Count, Customer, GiftTag, Money, OrderId, Pager } from './OrdersAdminPage.style';
+import { formatWhen, PAYMENT_LABEL, REFUND_LABEL, REFUND_TONE, STATUS_TONE } from './orderFormat';
+import { Count, Customer, GiftTag, Money, NeedsRefund, OrderId, Pager, PaymentCell, ReturnsLink } from './OrdersAdminPage.style';
 
 const PAGE_SIZE = 20;
 const FILTERS: (OrderStatus | '')[] = ['', 'PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
@@ -19,6 +19,7 @@ export function OrdersAdminPage() {
   const search = params.get('q') ?? '';
   const status = (params.get('status') ?? '') as OrderStatus | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const attention = params.get('refund') === 'attention';
 
   const [data, setData] = useState<AdminOrderList>();
   const [error, setError] = useState<string>();
@@ -44,13 +45,13 @@ export function OrdersAdminPage() {
   useEffect(() => {
     let live = true;
     adminOrdersApi
-      .list({ search: search || undefined, status: status || undefined, page, pageSize: PAGE_SIZE })
+      .list({ search: search || undefined, status: status || undefined, refund: attention ? 'attention' : undefined, page, pageSize: PAGE_SIZE })
       .then((d) => live && (setData(d), setError(undefined)))
       .catch((err: Error) => live && setError(err.message));
     return () => {
       live = false;
     };
-  }, [search, status, page]);
+  }, [search, status, attention, page]);
 
   const all = data ? Object.values(data.counts).reduce((n, c) => n + c, 0) : 0;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -60,7 +61,7 @@ export function OrdersAdminPage() {
       <PageHeader>
         <div>
           <Heading level={1} variant="headlineLg">Orders</Heading>
-          <Text tone="secondary">New orders first. Open one to mark it paid, shipped or delivered, or to cancel it (the stock goes back).</Text>
+          <Text tone="secondary">New orders first. Open one to mark it paid, shipped or delivered, or to cancel it (the stock goes back and online payments are refunded).</Text>
         </div>
       </PageHeader>
 
@@ -73,6 +74,17 @@ export function OrdersAdminPage() {
             </SegmentButton>
           ))}
         </Segmented>
+        {data && (data.needsRefund > 0 || attention) && (
+          <NeedsRefund type="button" aria-pressed={attention} onClick={() => update({ refund: attention ? undefined : 'attention' })}>
+            <Icon name="returns" size={16} /> Needs refund <Count>{data.needsRefund}</Count>
+          </NeedsRefund>
+        )}
+        {data && (
+          <ReturnsLink to={PATHS.adminReturns} $waiting={data.returnsWaiting > 0}>
+            <Icon name="returns" size={16} /> Returns
+            {data.returnsWaiting > 0 && <Count>{data.returnsWaiting} waiting</Count>}
+          </ReturnsLink>
+        )}
         <SearchBox>
           <SearchInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Order no., name, email or phone" aria-label="Search orders" />
         </SearchBox>
@@ -118,7 +130,12 @@ export function OrdersAdminPage() {
                   </Td>
                   <Td $align="center"><Muted>{o.itemCount}</Muted></Td>
                   <Td $align="right"><Money>{formatPrice(o.total)}</Money></Td>
-                  <Td><Muted>{PAYMENT_LABEL[o.paymentMethod]}</Muted></Td>
+                  <Td>
+                    <PaymentCell>
+                      <Muted>{PAYMENT_LABEL[o.paymentMethod]}</Muted>
+                      {o.refund && <Badge $tone={REFUND_TONE[o.refund]}>{REFUND_LABEL[o.refund]}</Badge>}
+                    </PaymentCell>
+                  </Td>
                   <Td data-keep><Badge $tone={STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge></Td>
                   <Td $align="right" data-keep>
                     <Cell $align="right">

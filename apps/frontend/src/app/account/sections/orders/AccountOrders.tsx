@@ -1,5 +1,5 @@
 import type { Order } from '@ecotrivia/shared-utility';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, LoadError, StatusMessage } from '@/components';
 import { Skeleton } from '@/components/skeleton';
@@ -37,7 +37,11 @@ function inPeriod(order: Order, period: string, now: number) {
 export function AccountOrders() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { data: orders, loading, error, retry } = useAsync(ordersApi.mine, []);
+  const { data: loaded, loading, error, retry } = useAsync(ordersApi.mine, []);
+  // Orders changed here (cancelled), shown as they are now without reloading the list.
+  const [changed, setChanged] = useState<Record<string, Order>>({});
+  const orders = useMemo(() => loaded?.map((o) => changed[o.id] ?? o), [loaded, changed]);
+  const onChange = (o: Order) => setChanged((c) => ({ ...c, [o.id]: o }));
 
   const asked = params.get('show');
   const group: OrderGroup = ORDER_GROUPS.some((g) => g.id === asked) ? (asked as OrderGroup) : 'all';
@@ -93,7 +97,7 @@ export function AccountOrders() {
           {shown.length ? (
             <List>
               {shown.map((o) => (
-                <li key={o.id}><OrderCard order={o} /></li>
+                <li key={o.id}><OrderCard order={o} onChange={onChange} /></li>
               ))}
             </List>
           ) : (

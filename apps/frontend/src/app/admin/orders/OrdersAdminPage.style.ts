@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { textStyle } from '@/theme';
 
@@ -60,4 +61,46 @@ export const GiftTag = styled.span`
   border-radius: ${({ theme }) => theme.radius.pill};
   background: ${({ theme }) => theme.colors.tertiaryContainer};
   color: ${({ theme }) => theme.colors.onTertiaryContainer};
+`;
+
+export const PaymentCell = styled.div`
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+`;
+
+/** "Needs refund": a filter of its own, in the error colour so it stands out while anything waits. */
+export const NeedsRefund = styled.button`
+  ${textStyle('labelLg')}
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid ${({ theme }) => theme.colors.error};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.error};
+  font-weight: 600;
+  cursor: pointer;
+  &[aria-pressed='true'] { background: ${({ theme }) => theme.colors.errorContainer}; }
+  &:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
+`;
+
+/** To the returns list; stands out (tertiary) while requests wait for an answer. */
+export const ReturnsLink = styled(Link)<{ $waiting: boolean }>`
+  ${textStyle('labelLg')}
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid ${({ theme, $waiting }) => ($waiting ? theme.colors.tertiary : theme.colors.outline)};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme, $waiting }) => ($waiting ? theme.colors.tertiaryContainer : theme.colors.surface)};
+  color: ${({ theme, $waiting }) => ($waiting ? theme.colors.onTertiaryContainer : theme.colors.textSecondary)};
+  font-weight: 600;
+  text-decoration: none;
+  &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
+  &:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
 `;

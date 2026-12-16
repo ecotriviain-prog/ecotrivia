@@ -31,6 +31,7 @@ const FOLDER: Record<MediaKind, string> = {
   tile: 'home/tile',
   logo: 'home/logo',
   review: 'reviews',
+  return: 'returns',
 };
 
 /** Keys we serve: our own folders, lowercase, WebP only. Anything else is refused. */
@@ -83,9 +84,10 @@ export class MediaService {
       );
     }
 
-    // Largest centred box with the kind's shape.
-    const crop =
-      width / height > spec.ratio
+    // Largest centred box with the kind's shape (the whole picture for kinds that keep their shape).
+    const crop = spec.keepShape
+      ? { width, height }
+      : width / height > spec.ratio
         ? { width: Math.round(height * spec.ratio), height }
         : { width, height: Math.round(width / spec.ratio) };
     if (crop.width < spec.minWidth || crop.height < spec.minHeight) {
@@ -103,11 +105,13 @@ export class MediaService {
     // A fresh random name per upload: files never change once written (safe to cache forever),
     // and two uploads of the same picture never share files.
     const hash = randomBytes(8).toString('hex');
-    const widths = spec.widths.filter((w) => w <= crop.width);
+    const fitting = spec.widths.filter((w) => w <= crop.width);
+    // Evidence photos smaller than the largest size are also kept at their own width, never only shrunk.
+    const widths = spec.keepShape && crop.width < spec.widths[0] && !fitting.includes(crop.width) ? [crop.width, ...fitting] : fitting;
     const variants: StoredVariant[] = [];
     try {
       for (const w of widths) {
-        const h = Math.round(w / spec.ratio);
+        const h = spec.keepShape ? Math.round((w * crop.height) / crop.width) : Math.round(w / spec.ratio);
         const body = await sharp(file.buffer, { limitInputPixels: 60_000_000 })
           .rotate()
           .extract(region)
@@ -145,7 +149,7 @@ export class MediaService {
     if (!isUuid(id)) return false;
     const row = await this.prisma.mediaAsset.findUnique({
       where: { id },
-      include: { _count: { select: { heroDesktop: true, heroMobile: true, categoryImages: true, productImages: true, homeImages: true, homeMobileImages: true, reviewPhotos: true } } },
+      include: { _count: { select: { heroDesktop: true, heroMobile: true, categoryImages: true, productImages: true, homeImages: true, homeMobileImages: true, reviewPhotos: true, returnPhotos: true } } },
     });
     if (!row || Object.values(row._count).some((n) => n > 0)) return false;
     await this.prisma.mediaAsset.delete({ where: { id } });

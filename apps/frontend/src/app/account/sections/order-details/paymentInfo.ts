@@ -11,6 +11,7 @@ export function paymentInfo(order: Order): { method: string; status: string; pai
   }
   if (order.awaitingPayment) return { method, status: 'Not paid yet', paid: false };
   if (order.status === 'CANCELLED') {
+    if (order.refund) return { method, status: order.refund.status === 'REFUNDED' ? 'Refunded' : 'Refund in progress', paid: false };
     return { method, status: wasPaid ? 'Refunded to the same account' : 'Not charged', paid: false };
   }
   return { method, status: 'Paid online', paid: true };

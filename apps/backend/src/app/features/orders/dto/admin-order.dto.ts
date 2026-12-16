@@ -8,6 +8,7 @@ const trimOrUndefined = ({ value }: { value: unknown }) => (typeof value === 'st
 export class AdminOrderQueryDto implements AdminOrderQuery {
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   @IsOptional() @IsIn(STATUSES) status?: OrderStatus;
+  @IsOptional() @IsIn(['attention']) refund?: 'attention';
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
 }

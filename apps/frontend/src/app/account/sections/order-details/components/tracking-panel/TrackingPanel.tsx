@@ -1,7 +1,7 @@
 import type { Order } from '@ecotrivia/shared-utility';
 import { DECOR, Icon } from '@/components';
 import { OrderTracker } from '../../../../components/order-tracker';
-import { cancelledAt, dayTime, stageOf } from '../../../../orderProgress';
+import { cancelledAt, dayTime, refundLine, stageOf } from '../../../../orderProgress';
 import { Cancelled, Intro, Panel } from './TrackingPanel.style';
 
 const LINE: Record<ReturnType<typeof stageOf>, string> = {
@@ -29,7 +29,8 @@ export function TrackingPanel({ order }: { order: Order }) {
           <Icon name="close" size={18} />
           <span>
             Cancelled{cancelDay ? ` on ${dayTime(cancelDay)}` : ''}.
-            {order.paymentMethod !== 'COD' && ' Any amount paid is refunded to the same account.'}
+            {/* With a refund, the Refund panel below tells the story. */}
+            {!order.refund && refundLine(order) && ` ${refundLine(order)}`}
           </span>
         </Cancelled>
       ) : (

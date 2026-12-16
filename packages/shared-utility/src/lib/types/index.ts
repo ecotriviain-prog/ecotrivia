@@ -21,3 +21,4 @@ export * from './geo';
 export * from './payment';
 export * from './wishlist';
 export * from './address';
+export * from './returns';

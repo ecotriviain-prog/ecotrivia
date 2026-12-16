@@ -1,11 +1,12 @@
-import { formatPrice, type Order } from '@ecotrivia/shared-utility';
-import type { ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { canShopperCancel, formatPrice, type Order } from '@ecotrivia/shared-utility';
+import { useState, type ReactNode } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Icon, LoadError, StatusMessage } from '@/components';
 import { Skeleton } from '@/components/skeleton';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
 import { HttpError, ordersApi } from '@/services';
+import { CancelOrderDialog } from '../../components/cancel-order-dialog';
 import { SectionHead } from '../../components/section-head';
 import { useBuyAgain } from '../../useBuyAgain';
 import { InfoCard } from './components/info-card';
@@ -13,8 +14,10 @@ import { OrderIdCard } from './components/order-id-card';
 import { OrderItems } from './components/order-items';
 import { OrderReceipt } from './components/order-receipt';
 import { OrderTotals } from './components/order-totals';
+import { RefundPanel } from './components/refund-panel';
+import { ReturnsPanel } from './components/returns-panel';
 import { TrackingPanel } from './components/tracking-panel';
-import { Actions, BackLink, Cards, Columns, HeadSide, Notice } from './AccountOrderDetails.style';
+import { Actions, Aside, BackLink, Cards, Columns, HeadSide, Notice } from './AccountOrderDetails.style';
 
 /** One order in full: tracking with times, items, totals and payment, address, receipt, and what to do next. */
 export function AccountOrderDetails() {
@@ -55,8 +58,13 @@ export function AccountOrderDetails() {
   return <Details order={order} back={back} />;
 }
 
-function Details({ order, back }: { order: Order; back: ReactNode }) {
+function Details({ order: loaded, back }: { order: Order; back: ReactNode }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // After a cancel here, the page shows the order as it is now.
+  const [order, setOrder] = useState(loaded);
+  const [cancelling, setCancelling] = useState(false);
+  const [justCancelled, setJustCancelled] = useState(false);
   const { buyAgain, adding, error: addError } = useBuyAgain(order);
   const a = order.shippingAddress;
 
@@ -74,7 +82,18 @@ function Details({ order, back }: { order: Order; back: ReactNode }) {
         }
       />
 
+      {justCancelled && (
+        <Notice $tone="success" role="status">
+          <Icon name="check" size={18} />
+          <span>
+            Your order is cancelled and we’ve emailed you a confirmation.
+            {order.refund && ' Your refund has been started: see below.'}
+          </span>
+        </Notice>
+      )}
+
       <TrackingPanel order={order} />
+      {order.refund && <RefundPanel refund={order.refund} />}
 
       {order.awaitingPayment && (
         <Notice role="note">
@@ -83,6 +102,8 @@ function Details({ order, back }: { order: Order; back: ReactNode }) {
           <Button startIcon="lock" onClick={() => navigate(PATHS.orderSuccess(order.id))}>Pay now · {formatPrice(order.total)}</Button>
         </Notice>
       )}
+
+      {order.status === 'DELIVERED' && <ReturnsPanel orderId={order.id} autoOpen={params.get('return') === '1'} />}
 
       <Columns>
         <OrderItems order={order} />
@@ -121,10 +142,23 @@ function Details({ order, back }: { order: Order; back: ReactNode }) {
       {addError && <Notice $tone="error" role="alert"><Icon name="alert" size={18} /><span>{addError}</span></Notice>}
       <Actions>
         <Button variant="outlined" startIcon="arrowLeft" onClick={() => navigate(PATHS.accountOrders)}>Back to My Orders</Button>
+        {canShopperCancel(order) && (
+          <Button variant="ghost" startIcon="close" onClick={() => setCancelling(true)}>Cancel order</Button>
+        )}
         {!order.awaitingPayment && (
           <Button startIcon="cart" onClick={() => void buyAgain()} disabled={adding}>{adding ? 'Adding…' : 'Buy again'}</Button>
         )}
       </Actions>
+      {order.status === 'SHIPPED' && (
+        <Aside>This order has shipped, so it can no longer be cancelled. Need help with it? Contact us and we’ll sort it out.</Aside>
+      )}
+      {cancelling && (
+        <CancelOrderDialog
+          order={order}
+          onCancelled={(o) => { setOrder(o); setJustCancelled(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onClose={() => setCancelling(false)}
+        />
+      )}
 
       <OrderReceipt order={order} />
     </>

@@ -1,13 +1,14 @@
-import { AdminOrder, formatPrice, ORDER_LIMITS, ORDER_NEXT_STATUS, ORDER_STATUS_LABEL, OrderStatus } from '@ecotrivia/shared-utility';
+import { AdminOrder, AdminReturn, formatPrice, ORDER_LIMITS, ORDER_NEXT_STATUS, ORDER_STATUS_LABEL, OrderStatus } from '@ecotrivia/shared-utility';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Badge, Button, Field, FormError, FormRow, Heading, Icon, Input, Loader, StatusMessage, TextArea } from '@/components';
 import { PATHS } from '@/router/paths';
-import { adminOrdersApi } from '@/services';
+import { adminOrdersApi, adminReturnsApi } from '@/services';
+import { ReturnReview } from './components/return-review';
 import { Bar, BarActions, BarTitle, Columns, Panel, PanelHead, SaveState, Stack } from '../products/ProductEditPage.style';
 import { Hint } from '../shared/AdminUi.style';
-import { Facts, Final, GiftCard, GiftHeading, LineMoney, LineName, Lines, LineThumb, NextSteps, Timeline, Totals } from './OrderDetailPage.style';
-import { formatWhen, PAYMENT_LABEL, STATUS_TONE } from './orderFormat';
+import { Facts, Final, GiftCard, GiftHeading, LineMoney, LineName, Lines, LineThumb, NextSteps, RefundError, RefundList, Timeline, Totals } from './OrderDetailPage.style';
+import { formatWhen, PAYMENT_LABEL, razorpayRefundUrl, REFUND_STATUS_LABEL, REFUND_STATUS_TONE, STATUS_TONE } from './orderFormat';
 
 /** What each next-step button says. */
 const ACTION: Record<OrderStatus, string> = {
@@ -32,6 +33,9 @@ export function OrderDetailPage() {
   const [tracking, setTracking] = useState('');
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [returns, setReturns] = useState<AdminReturn[]>([]);
+  const { hash } = useLocation();
+  const focusReturn = hash.startsWith('#return-') ? hash.slice('#return-'.length) : undefined;
 
   useEffect(() => {
     let live = true;
@@ -40,10 +44,18 @@ export function OrderDetailPage() {
       setOrder(o);
       setNote(o.adminNote ?? '');
     }).catch((err: Error) => live && setLoadError(err.message));
+    adminReturnsApi.forOrder(id).then((r) => live && setReturns(r)).catch(() => undefined);
     return () => {
       live = false;
     };
   }, [id]);
+
+  // Opened from the returns list or an email: bring that request into view once it has loaded.
+  useEffect(() => {
+    if (order && focusReturn && returns.some((r) => r.id === focusReturn)) {
+      document.getElementById(`return-${focusReturn}`)?.scrollIntoView({ block: 'start' });
+    }
+  }, [order, returns, focusReturn]);
 
   useEffect(() => {
     if (order) document.title = `${order.id} | Orders`;
@@ -57,7 +69,14 @@ export function OrderDetailPage() {
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
 
   const apply = async (status: OrderStatus) => {
-    if (status === 'CANCELLED' && !window.confirm(`Cancel ${order.id}? The ${itemCount} item${itemCount === 1 ? '' : 's'} go back into stock. This can't be undone.`)) return;
+    const paidOnline = order.status === 'PAID' && order.paymentMethod !== 'COD';
+    if (
+      status === 'CANCELLED' &&
+      !window.confirm(
+        `Cancel ${order.id}? The ${itemCount} ${itemCount === 1 ? 'item goes' : 'items go'} back into stock` +
+          `${paidOnline ? ` and ${formatPrice(order.total)} is refunded to the customer through Razorpay` : ''}. This can't be undone.`,
+      )
+    ) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -69,6 +88,19 @@ export function OrderDetailPage() {
       setOrder(o);
       setStep(undefined);
       setStepNote('');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refundNow = async () => {
+    if (!window.confirm(`Refund ${formatPrice(order.refundable)} to the customer through Razorpay?`)) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setOrder(await adminOrdersApi.refund(order.id));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -131,6 +163,23 @@ export function OrderDetailPage() {
             </Totals>
           </Panel>
 
+          {returns.length > 0 && (
+            <Panel aria-labelledby="o-returns">
+              <PanelHead>
+                <h2 id="o-returns">Returns ({returns.length})</h2>
+                <p>Your note on each step is shown to the customer and emailed to them.</p>
+              </PanelHead>
+              {returns.map((r) => (
+                <ReturnReview key={r.id} request={r} focus={r.id === focusReturn}
+                  onChange={(next) => {
+                    setReturns((list) => list.map((x) => (x.id === next.id ? next : x)));
+                    // A refund shows in the order's Refund panel and history too.
+                    if (next.status === 'REFUNDED' || next.refundError) adminOrdersApi.get(order.id).then(setOrder).catch(() => undefined);
+                  }} />
+              ))}
+            </Panel>
+          )}
+
           <Panel aria-labelledby="o-history">
             <PanelHead><h2 id="o-history">History</h2></PanelHead>
             <Timeline>
@@ -155,13 +204,63 @@ export function OrderDetailPage() {
               <GiftCard>{order.giftMessage}</GiftCard>
             </Panel>
           )}
+          {(order.refunds.length > 0 || order.refundable > 0) && (
+            <Panel aria-labelledby="o-refund">
+              <PanelHead>
+                <h2 id="o-refund">Refund</h2>
+                {order.refundable > 0 ? (
+                  <p>{formatPrice(order.refundable)} paid online hasn’t been refunded yet.</p>
+                ) : order.status === 'CANCELLED' ? (
+                  <p>Sent back through Razorpay automatically when the order was cancelled.</p>
+                ) : (
+                  <p>Refunds for returns, sent back through Razorpay (see Returns).</p>
+                )}
+              </PanelHead>
+              {order.refunds.length > 0 && (
+                <RefundList>
+                  {order.refunds.map((r, n) => (
+                    <li key={n}>
+                      <div>
+                        <strong>{formatPrice(r.amount)}</strong>
+                        <Badge $tone={REFUND_STATUS_TONE[r.status]}>{REFUND_STATUS_LABEL[r.status]}</Badge>
+                      </div>
+                      <small>
+                        Started {formatWhen(r.startedAt)}
+                        {r.processedAt && ` · refunded ${formatWhen(r.processedAt)}`}
+                      </small>
+                      {r.returnId && <small>For return <a href={`#return-${r.returnId}`}>{r.returnId}</a></small>}
+                      {r.reference && (
+                        <small>
+                          <a href={razorpayRefundUrl(r.reference)} target="_blank" rel="noopener noreferrer">
+                            {r.reference} <Icon name="external" size={12} />
+                          </a>
+                        </small>
+                      )}
+                      {r.status === 'FAILED' && r.error && <RefundError>{r.error}</RefundError>}
+                    </li>
+                  ))}
+                </RefundList>
+              )}
+              {order.refundable > 0 && (
+                <>
+                  <NextSteps>
+                    <Button type="button" startIcon="returns" onClick={refundNow} disabled={busy}>
+                      {busy ? 'Refunding…' : `Refund ${formatPrice(order.refundable)} now`}
+                    </Button>
+                  </NextSteps>
+                  <Hint>Already refunded it in the Razorpay dashboard? This finds that refund and records it instead.</Hint>
+                </>
+              )}
+            </Panel>
+          )}
+
           <Panel aria-labelledby="o-next">
             <PanelHead>
               <h2 id="o-next">Next step</h2>
               {order.status === 'PENDING' && order.paymentMethod === 'COD' && <p>Cash on delivery: ship it now and mark it paid when the money arrives.</p>}
             </PanelHead>
             {next.length === 0 ? (
-              <Final>{order.status === 'DELIVERED' ? 'Delivered. Nothing more to do.' : 'Cancelled. The stock was put back.'}</Final>
+              <Final>{order.status === 'DELIVERED' ? 'Delivered. Nothing more to do.' : `Cancelled. The stock was put back${order.refundable > 0 ? ', but the payment still needs a refund (see Refund).' : order.refunds.length ? ' and the payment refunded.' : '.'}`}</Final>
             ) : step ? (
               <>
                 {step === 'SHIPPED' && (

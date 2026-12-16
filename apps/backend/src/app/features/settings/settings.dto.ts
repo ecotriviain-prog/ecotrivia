@@ -52,5 +52,6 @@ export class StoreSettingsDto implements StoreSettingsInput {
   @ValidateNested() @Type(() => DeliveryPlanDto) plan: DeliveryPlanDto;
   @ValidateIf((_, v) => v !== null) @IsInt() returnsDays: number | null;
   @ValidateIf((_, v) => v !== null) @IsInt() guaranteeDays: number | null;
+  @IsInt() returnFee: number;
   @ValidateNested() @Type(() => SupportContactDto) support: SupportContactDto;
 }

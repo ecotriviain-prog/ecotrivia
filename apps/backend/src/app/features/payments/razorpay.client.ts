@@ -23,6 +23,16 @@ export interface RazorpayPayment {
   error_description?: string | null;
 }
 
+/** The parts of a Razorpay refund we use. */
+export interface RazorpayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  status: 'pending' | 'processed' | 'failed';
+  /** What we sent with it (orderId, returnId). */
+  notes?: Record<string, string> | unknown[];
+}
+
 /** Same length and same bytes, compared in constant time. */
 const sameText = (a: string, b: string) => {
   const x = Buffer.from(a);
@@ -78,6 +88,20 @@ export class RazorpayClient {
     return this.call<RazorpayPayment>('POST', `/payments/${encodeURIComponent(paymentId)}/capture`, { amount, currency });
   }
 
+  /** Sends back `amount` paise of a captured payment (normal speed: 5–7 working days). */
+  refund(paymentId: string, amount: number, notes: Record<string, string>): Promise<RazorpayRefund> {
+    return this.call<RazorpayRefund>('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, speed: 'normal', notes });
+  }
+
+  /** Every refund of a payment, newest first (also those made by hand in the dashboard). */
+  async listRefunds(paymentId: string): Promise<RazorpayRefund[]> {
+    return (await this.call<{ items: RazorpayRefund[] }>('GET', `/payments/${encodeURIComponent(paymentId)}/refunds`)).items ?? [];
+  }
+
+  getRefund(refundId: string): Promise<RazorpayRefund> {
+    return this.call<RazorpayRefund>('GET', `/refunds/${encodeURIComponent(refundId)}`);
+  }
+
   /** The signature the payment window returns: HMAC-SHA256 of "order_id|payment_id" with the key secret. */
   checkPaymentSignature(razorpayOrderId: string, paymentId: string, signature: string): boolean {
     return sameText(hmac(this.keys().secret, `${razorpayOrderId}|${paymentId}`), signature);
@@ -114,7 +138,10 @@ export class RazorpayClient {
     const data = (await res.json().catch(() => ({}))) as T & { error?: { description?: string } };
     if (!res.ok) {
       this.logger.error(`Razorpay ${method} ${path} → ${res.status}: ${data.error?.description ?? 'no details'}`);
-      throw new ServiceUnavailableException('The payment service refused the request. Please try again.');
+      // Razorpay's reason rides along as the cause (recorded on a failed refund), never shown to shoppers.
+      throw new ServiceUnavailableException('The payment service refused the request. Please try again.', {
+        cause: new Error(data.error?.description ?? `HTTP ${res.status}`),
+      });
     }
     return data;
   }

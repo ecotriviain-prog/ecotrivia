@@ -2,7 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { isOnlinePayment, ONLINE_PAYMENT_METHODS, PaymentConfig, RazorpayCheckout, ShippingAddress, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { RazorpayClient, RazorpayPayment } from './razorpay.client';
+import { RazorpayClient, RazorpayPayment, RazorpayRefund } from './razorpay.client';
+import { RefundsService } from './refunds.service';
 import { VerifyPaymentDto } from './dto/verify-payment.dto';
 
 const PROVIDER = 'razorpay';
@@ -13,7 +14,7 @@ const SWEEP_EVERY_MS = 5 * 60 * 1000;
 /** A Razorpay webhook body (only the parts we read). */
 interface RazorpayEvent {
   event: string;
-  payload?: { payment?: { entity?: RazorpayPayment } };
+  payload?: { payment?: { entity?: RazorpayPayment }; refund?: { entity?: RazorpayRefund } };
 }
 
 /**
@@ -32,6 +33,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly razorpay: RazorpayClient,
+    private readonly refunds: RefundsService,
   ) {}
 
   private readonly paidListeners: ((orderId: string) => Promise<void>)[] = [];
@@ -134,6 +136,11 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Bad signature');
     }
     const body = JSON.parse(rawBody.toString('utf8')) as RazorpayEvent;
+    const refund = body.payload?.refund?.entity;
+    if (body.event.startsWith('refund.') && refund) {
+      await this.refunds.onWebhook(refund);
+      return;
+    }
     const payment = body.payload?.payment?.entity;
     if (!payment?.order_id) return;
 
@@ -191,16 +198,17 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         });
         return true;
       }
-      // Paid after the order was cancelled (e.g. right at the time limit): flag it for a refund.
+      // Paid after the order was cancelled (e.g. right at the time limit): the money goes straight back.
       const order = await tx.order.findUniqueOrThrow({ where: { id: row.orderId } });
       await tx.orderEvent.create({
-        data: { orderId: row.orderId, status: order.status, note: `Payment ${payment.id} arrived after the order was ${order.status.toLowerCase()}: refund it in the Razorpay dashboard` },
+        data: { orderId: row.orderId, status: order.status, note: `Payment ${payment.id} arrived after the order was ${order.status.toLowerCase()}: refunding it` },
       });
-      this.logger.warn(`Order ${row.orderId} is ${order.status} but payment ${payment.id} was captured: needs a refund`);
-      return false;
+      this.logger.warn(`Order ${row.orderId} is ${order.status} but payment ${payment.id} was captured: refunding it`);
+      return 'late' as const;
     });
 
-    if (becamePaid) this.notify(this.paidListeners, row.orderId);
+    if (becamePaid === true) this.notify(this.paidListeners, row.orderId);
+    if (becamePaid === 'late') await this.refunds.refundOrder(row.orderId);
   }
 
   /** Cancels online-payment orders still unpaid after UNPAID_ORDER_MINUTES and returns their stock. */

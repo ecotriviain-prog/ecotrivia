@@ -4,10 +4,12 @@ import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { mkdir, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { Order, User } from '@ecotrivia/shared-utility';
+import { Order, ReturnAction, ReturnRequest, User } from '@ecotrivia/shared-utility';
 import { Brand, Email } from './templates/layout';
-import { adminNewOrder, orderCancelled, orderConfirmed, orderDelivered, orderShipped } from './templates/order-emails';
+import { adminNewOrder, adminShopperCancelled, orderCancelled, refundProcessed, orderConfirmed, orderDelivered, orderShipped } from './templates/order-emails';
 import { welcome } from './templates/welcome';
+import { adminReturnRequested, returnRefunded, returnRequested, ReturnContact, returnUpdated } from './templates/return-emails';
+import type { RefundOutcome } from '../features/payments/refunds.service';
 
 /**
  * Sends the store's emails through Amazon SES (with the server's IAM role, no keys) when MAIL_FROM
@@ -57,6 +59,32 @@ export class MailService {
 
   sendOrderCancelled(order: Order, opts: { reason?: string; refund: boolean }) {
     this.deliver(order.email, orderCancelled(this.brand, order, opts));
+  }
+
+  /** The refund of a cancelled order has gone through. */
+  sendRefundProcessed(order: Order, amount: number) {
+    this.deliver(order.email, refundProcessed(this.brand, order, amount));
+  }
+
+  /** A new return request: a receipt to the shopper, and to the team to decide. */
+  sendReturnRequested(who: ReturnContact, request: ReturnRequest) {
+    this.deliver(who.email, returnRequested(this.brand, who, request));
+    for (const to of this.teamEmails) this.deliver(to, adminReturnRequested(this.brand, who, request));
+  }
+
+  /** To the shopper: the team approved, rejected, received or replaced their request. */
+  sendReturnUpdated(who: ReturnContact, request: ReturnRequest, action: ReturnAction) {
+    this.deliver(who.email, returnUpdated(this.brand, who, request, action));
+  }
+
+  /** To the shopper: a return's refund went through at Razorpay. */
+  sendReturnRefunded(who: ReturnContact, request: ReturnRequest) {
+    this.deliver(who.email, returnRefunded(this.brand, who, request));
+  }
+
+  /** To the team: a shopper cancelled from their account (stop packing; refund if it was paid). */
+  sendShopperCancelledToTeam(order: Order, opts: { reason: string; refund: RefundOutcome }) {
+    for (const to of this.teamEmails) this.deliver(to, adminShopperCancelled(this.brand, order, opts));
   }
 
   /** Sends in the background; never throws. */

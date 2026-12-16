@@ -126,3 +126,23 @@ export const GiftHeading = styled.h2`
   gap: ${({ theme }) => theme.space.xs};
   color: ${({ theme }) => theme.colors.tertiaryStrong};
 `;
+
+export const RefundList = styled.ul`
+  display: grid;
+  gap: ${({ theme }) => theme.space.sm};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: grid; gap: 2px; }
+  li > div { display: flex; align-items: center; gap: ${({ theme }) => theme.space.sm}; }
+  strong { ${textStyle('titleSm')} font-variant-numeric: tabular-nums; color: ${({ theme }) => theme.colors.text}; }
+  small { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textMuted}; }
+  a { display: inline-flex; align-items: center; gap: 4px; color: ${({ theme }) => theme.colors.primary}; }
+`;
+
+export const RefundError = styled.p`
+  ${textStyle('bodySm')}
+  margin: 2px 0 0;
+  color: ${({ theme }) => theme.colors.error};
+`;

@@ -172,6 +172,26 @@ export function orderCancelled(brand: Brand, order: Order, opts: { reason?: stri
   };
 }
 
+/** The refund went through at Razorpay: the money is on its way back to the shopper's account. */
+export function refundProcessed(brand: Brand, order: Order, amount: number): Email {
+  // Razorpay refunds to where the money came from, which may not be the method picked at checkout.
+  const where = 'the account you paid from';
+  const link = order.userId ? `${brand.site}/account/orders/${encodeURIComponent(order.id)}` : orderLink(brand, order);
+  return {
+    subject: `Refund of ${formatPrice(amount)} processed · Order ${order.id} · EcoTrivia`,
+    html: layout(brand, {
+      preheader: `We’ve sent ${formatPrice(amount)} back to ${where}.`,
+      body: `
+        ${heading('Your refund is on its way')}
+        ${summaryLine(order)}
+        ${para(`Hi ${esc(firstName(order))}, we’ve sent ${formatPrice(amount)} for your cancelled order ${esc(order.id)} back to ${where}.`)}
+        ${panel(esc('Banks usually show it within 5–7 working days. If it isn’t there after that, reply to this email and we’ll help.'))}
+        ${button('View your order', link)}`,
+    }),
+    text: `Your refund of ${formatPrice(amount)} for order ${order.id} has been sent back to ${where}. Banks usually show it within 5–7 working days.\n\n${link}`,
+  };
+}
+
 /** To the team: a new order to pack. */
 export function adminNewOrder(brand: Brand, order: Order): Email {
   const link = `${brand.site}/admin/orders/${encodeURIComponent(order.id)}`;
@@ -186,5 +206,29 @@ export function adminNewOrder(brand: Brand, order: Order): Email {
         ${orderDetails(order)}`,
     }),
     text: `New order ${order.id}\n${order.email}\n\n${orderText(brand, order)}\n\nAdmin: ${link}`,
+  };
+}
+
+/** To the team: the shopper cancelled from their account. */
+export function adminShopperCancelled(brand: Brand, order: Order, opts: { reason: string; refund: 'none' | 'started' | 'failed' }): Email {
+  const link = `${brand.site}/admin/orders/${encodeURIComponent(order.id)}`;
+  const todo = {
+    none: 'Nothing was paid online, so there is nothing to refund.',
+    started: `It was paid online: the refund of ${formatPrice(order.total)} has been started automatically through Razorpay.`,
+    failed: `It was paid online, but the automatic refund of ${formatPrice(order.total)} failed: refund it in the Razorpay dashboard.`,
+  }[opts.refund];
+  return {
+    subject: `Cancelled by customer: ${order.id} · ${formatPrice(order.total)}${opts.refund === 'failed' ? ' · REFUND BY HAND' : ''}`,
+    html: layout(brand, {
+      preheader: opts.reason,
+      body: `
+        ${heading(`Order ${esc(order.id)} was cancelled`)}
+        ${para(`${esc(order.shippingAddress.fullName)} · ${esc(order.email)} · ${esc(order.shippingAddress.city)}`, { muted: true, size: 13 })}
+        ${para(esc(opts.reason))}
+        ${panel(esc(`Don’t pack or ship it. The stock is back on the shelf. ${todo}`))}
+        ${button('Open in admin', link)}
+        ${orderDetails(order)}`,
+    }),
+    text: `Order ${order.id} was cancelled.\n${opts.reason}\nDon’t pack or ship it. ${todo}\n\nAdmin: ${link}`,
   };
 }

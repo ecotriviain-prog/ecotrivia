@@ -74,6 +74,21 @@ export interface Order {
   createdAt: string;
   /** What has happened to the order so far, oldest first (sent with the shopper's own orders). */
   timeline?: OrderStep[];
+  /** The money going back after a cancel, once a refund has been started (shopper's own orders). */
+  refund?: OrderRefund;
+}
+
+/**
+ * A refund as the shopper sees it: started, then refunded. (One that failed at Razorpay shows as
+ * started: the team then refunds it by hand.)
+ */
+export interface OrderRefund {
+  amount: number;
+  status: 'STARTED' | 'REFUNDED';
+  startedAt: string;
+  refundedAt?: string;
+  /** Razorpay's refund id, to quote when asking about it. */
+  reference?: string;
 }
 
 /** One step of an order as the shopper sees it. */
@@ -104,6 +119,33 @@ export const ORDER_NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
 
 export const ORDER_LIMITS = { noteMax: 1000, courierMax: 60, trackingMax: 60 } as const;
 
+// ───────────────────────────── shopper cancels ─────────────────────────────
+
+/** Why a shopper cancels: picked from a short list (the team sees it on the order). */
+export const ORDER_CANCEL_REASONS = [
+  { id: 'MISTAKE', label: 'Ordered by mistake' },
+  { id: 'CHANGED_MIND', label: 'Changed my mind' },
+  { id: 'BETTER_PRICE', label: 'Found a better price elsewhere' },
+  { id: 'TOO_SLOW', label: 'Delivery is taking too long' },
+  { id: 'CHANGE_ORDER', label: 'Want to change the items or address' },
+  { id: 'OTHER', label: 'Something else' },
+] as const;
+export type OrderCancelReason = (typeof ORDER_CANCEL_REASONS)[number]['id'];
+export const ORDER_CANCEL_DETAILS_MAX = 300;
+
+export interface CancelOrderInput {
+  reason: OrderCancelReason;
+  /** Optional words of their own (asked for with "Something else"). */
+  details?: string;
+}
+
+/**
+ * A shopper can cancel until the order ships. Not while an online payment is still open:
+ * that one cancels itself if it isn't paid in time.
+ */
+export const canShopperCancel = (o: Pick<Order, 'status' | 'awaitingPayment'>) =>
+  !o.awaitingPayment && (o.status === 'PENDING' || o.status === 'PAID');
+
 // ───────────────────────────── admin ─────────────────────────────
 
 /** A row in /admin/orders. */
@@ -120,6 +162,29 @@ export interface AdminOrderRow {
   total: number;
   /** Has a gift message to pack. */
   isGift: boolean;
+  /** Where its refund stands, when there is money to send back. */
+  refund?: AdminRefundState;
+}
+
+/**
+ * An order's refund in the admin list. FAILED and NEEDED need the team: a refund that failed, or a
+ * cancelled order paid online with no refund started (e.g. cancelled before automatic refunds).
+ */
+export type AdminRefundState = 'FAILED' | 'NEEDED' | 'PENDING' | 'PROCESSED';
+export const REFUND_ATTENTION: AdminRefundState[] = ['FAILED', 'NEEDED'];
+
+/** One refund on the admin order page. */
+export interface AdminRefund {
+  amount: number;
+  status: 'PENDING' | 'PROCESSED' | 'FAILED';
+  /** Razorpay's refund id. */
+  reference?: string;
+  /** Why it failed (Razorpay's words). */
+  error?: string;
+  startedAt: string;
+  processedAt?: string;
+  /** Set when it pays for a return request (part of the payment). */
+  returnId?: string;
 }
 
 /** The admin list, plus how many orders are in each status (ignoring the status filter). */
@@ -129,12 +194,18 @@ export interface AdminOrderList {
   page: number;
   pageSize: number;
   counts: Record<OrderStatus, number>;
+  /** Orders whose refund needs the team (FAILED or NEEDED), ignoring the filters. */
+  needsRefund: number;
+  /** Return requests waiting for the team's answer. */
+  returnsWaiting: number;
 }
 
 export interface AdminOrderQuery {
   /** Order id, customer name, email or phone. */
   search?: string;
   status?: OrderStatus;
+  /** Only orders whose refund needs the team. */
+  refund?: 'attention';
   page?: number;
   pageSize?: number;
 }
@@ -154,6 +225,9 @@ export interface AdminOrder extends Order {
   events: OrderEvent[];
   /** Signed-in shopper's account, when there is one. */
   hasAccount: boolean;
+  refunds: AdminRefund[];
+  /** Money paid online for this cancelled order that can be refunded now (0 when none). */
+  refundable: number;
 }
 
 export interface OrderStatusInput {

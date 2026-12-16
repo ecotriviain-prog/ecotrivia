@@ -1,6 +1,16 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { cleanGiftMessage, GIFT_NOTE_MAX, isOnlinePayment, Order, ShippingAddress, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
+import {
+  canShopperCancel,
+  cleanGiftMessage,
+  GIFT_NOTE_MAX,
+  isOnlinePayment,
+  ORDER_CANCEL_REASONS,
+  Order,
+  OrderRefund,
+  ShippingAddress,
+  UNPAID_ORDER_MINUTES,
+} from '@ecotrivia/shared-utility';
 import { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
@@ -10,7 +20,9 @@ import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { PaymentsService } from '../payments/payments.service';
+import { RefundOutcome, RefundsService } from '../payments/refunds.service';
 import { SettingsService } from '../settings/settings.service';
+import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 
 export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Prisma.OrderInclude;
@@ -19,8 +31,36 @@ export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
 const WITH_TIMELINE = {
   ...WITH_ITEMS,
   events: { orderBy: { createdAt: 'asc' }, select: { status: true, createdAt: true } },
+  // The cancelled order's refund; a return's refund shows on its return request.
+  refunds: { where: { returnId: null }, orderBy: { createdAt: 'asc' }, select: { amount: true, status: true, providerRefundId: true, createdAt: true, processedAt: true } },
 } satisfies Prisma.OrderInclude;
 type TimelineRow = Prisma.OrderGetPayload<{ include: typeof WITH_TIMELINE }>;
+
+/** A cancelled order's items go back on the shelf (options deleted since have nothing to return to). */
+export async function returnStock(tx: Prisma.TransactionClient, items: OrderRow['items']) {
+  for (const item of items) {
+    if (item.variantId) {
+      await tx.productVariant.updateMany({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } });
+    }
+  }
+}
+
+/** An order's refunds (normally one) as the shopper sees them: refunded only once all are processed. */
+export function shopperRefund(refunds: TimelineRow['refunds']): OrderRefund | undefined {
+  if (!refunds.length) return undefined;
+  const done = refunds.every((r) => r.status === 'PROCESSED');
+  const last = refunds[refunds.length - 1];
+  return {
+    amount: refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
+    status: done ? 'REFUNDED' : 'STARTED',
+    startedAt: refunds[0].createdAt.toISOString(),
+    refundedAt: done ? (last.processedAt ?? last.createdAt).toISOString() : undefined,
+    reference: last.providerRefundId ?? undefined,
+  };
+}
+
+/** Paid online and not yet refunded: cancelling it means the money has to go back. */
+export const needsRefund = (row: Pick<OrderRow, 'paymentMethod' | 'status'>) => isOnlinePayment(row.paymentMethod) && row.status === 'PAID';
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -32,11 +72,15 @@ export class OrdersService implements OnModuleInit {
     private readonly coupons: CouponsService,
     private readonly settings: SettingsService,
     private readonly payments: PaymentsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   /** Online orders are confirmed by email once paid; unpaid ones get a cancellation note. */
   onModuleInit() {
     this.payments.onPaid(async (id) => this.mail.sendOrderPlaced(await this.load(id)));
+    this.refunds.onSettled(async (e) => {
+      if (e.status === 'PROCESSED' && !e.returnId) this.mail.sendRefundProcessed(await this.load(e.orderId), e.amount);
+    });
     this.payments.onExpired(async (id) =>
       this.mail.sendOrderCancelled(await this.load(id), {
         reason: `Payment wasn’t completed within ${UNPAID_ORDER_MINUTES} minutes, so the items went back on the shelf.`,
@@ -142,9 +186,50 @@ export class OrdersService implements OnModuleInit {
     return this.withTimeline(row);
   }
 
+  /**
+   * The shopper cancels their own order, until it ships. Same as a cancel from admin: stock goes back,
+   * the step is logged (with their reason, for the team) and both sides get an email.
+   */
+  async cancelMine(id: string, userId: string, dto: CancelOrderDto): Promise<Order> {
+    const row = await this.prisma.order.findUnique({ where: { id }, include: WITH_ITEMS });
+    if (!row || row.userId !== userId) throw new NotFoundException('Order not found');
+    const before = this.toOrder(row);
+    if (!canShopperCancel(before)) {
+      throw new BadRequestException(
+        before.status === 'CANCELLED'
+          ? 'This order is already cancelled.'
+          : before.awaitingPayment
+            ? 'This order is waiting for payment. If you don’t pay, it cancels itself shortly.'
+            : 'This order has already shipped, so it can’t be cancelled now. Please contact us and we’ll help.',
+      );
+    }
+
+    const reason = ORDER_CANCEL_REASONS.find((r) => r.id === dto.reason)?.label ?? dto.reason;
+    const note = `Cancelled by the customer: ${reason}${dto.details ? ` (“${dto.details}”)` : ''}`;
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({ where: { id, status: row.status }, data: { status: 'CANCELLED' } });
+      if (!count) throw new ConflictException('This order was just updated. Reload the page to see where it is.');
+      await returnStock(tx, row.items);
+      await tx.orderEvent.create({ data: { orderId: id, status: 'CANCELLED', note, actor: 'Customer' } });
+    });
+
+    const refund = needsRefund(row);
+    const refunded = await this.refundCancelled(id, refund);
+    const order = await this.findOne(id, { sub: userId } as AuthUser);
+    this.mail.sendOrderCancelled(order, { reason: 'You cancelled it from your account.', refund });
+    this.mail.sendShopperCancelledToTeam(order, { reason: note, refund: refunded });
+    return order;
+  }
+
+  /** A just-cancelled order that was paid online: its money goes back through Razorpay (never throws). */
+  async refundCancelled(id: string, paid: boolean): Promise<RefundOutcome> {
+    return paid ? this.refunds.refundOrder(id) : 'none';
+  }
+
   private withTimeline = (row: TimelineRow): Order => ({
     ...this.toOrder(row),
     timeline: row.events.map((e) => ({ status: e.status, at: e.createdAt.toISOString() })),
+    refund: shopperRefund(row.refunds),
   });
 
   /** A stored order as the API returns it (also used by the admin orders service). */
