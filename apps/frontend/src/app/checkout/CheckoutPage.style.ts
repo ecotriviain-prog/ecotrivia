@@ -226,59 +226,53 @@ export const Shipping = styled.div`
 `;
 
 /** Payment choices: side by side on wide screens when they fit, stacked on phones. */
+/** The payment ways as one list, like a big shop's checkout. */
 export const Choices = styled.div<{ $count: number }>`
   display: grid;
-  grid-template-columns: repeat(${({ $count }) => $count}, minmax(0, 1fr));
   gap: ${({ theme }) => theme.space.sm};
   padding-top: ${({ theme }) => theme.space.xs};
-
-  ${media.lg} { grid-template-columns: minmax(0, 1fr); }
 `;
 
-/** One payment tile: round tick, icon, label and hint, an optional badge on its top edge. */
+/** One payment row: round tick, icon, name (and badge) over a hint, logos on the right. */
 export const Choice = styled.label<{ $checked?: boolean }>`
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: 22px 42px minmax(0, 1fr) auto;
   align-items: center;
-  gap: ${({ theme }) => theme.space.sm};
-  min-height: 84px;
-  padding: ${({ theme }) => theme.space.md};
+  gap: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => theme.space.md} ${({ theme }) => theme.space.lg};
   border: 1.5px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outlineVariant)};
   border-radius: ${({ theme }) => theme.radius.md};
   background: ${({ theme, $checked }) => ($checked ? theme.colors.primaryContainer : theme.colors.surface)};
   box-shadow: ${({ theme, $checked }) => ($checked ? theme.shadow.md : 'none')};
   color: ${({ theme }) => theme.colors.text};
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s, transform 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 
-  &:hover { border-color: ${({ theme }) => theme.colors.primary}; transform: translateY(-1px); }
-
-  /* Wide screens, three in a row: icon on top, text under it, tick in the top-right corner. */
-  @media (min-width: 1201px) {
-    flex-direction: column;
-    align-items: flex-start;
-    padding-top: ${({ theme }) => theme.space.lg};
-    > b:first-of-type { position: absolute; top: 14px; right: 14px; }
-  }
+  &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
   &:focus-within { outline: 2px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
 
   /* The real radio stays for keyboards and screen readers; the tick is drawn instead. */
   input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-  > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
-  strong { ${textStyle('labelLg')} font-weight: 700; }
+  > span:first-of-type { min-width: 0; display: grid; gap: 2px; }
+  > span:last-child:not(:first-of-type) { max-width: 240px; }
+  strong { ${textStyle('labelLg')} display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; }
   small { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textSecondary}; }
-  > mark {
-    ${textStyle('labelMd')}
-    position: absolute;
-    top: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 2px 10px;
+  strong > mark {
+    ${textStyle('labelSm')}
+    padding: 2px 8px;
     border-radius: ${({ theme }) => theme.radius.pill};
     background: ${({ theme }) => theme.colors.primary};
     color: ${({ theme }) => theme.colors.onPrimary};
-    font-size: 0.6875rem;
-    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+
+  ${media.sm} {
+    grid-template-columns: 22px 42px minmax(0, 1fr);
+    gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};
+    padding: ${({ theme }) => theme.space.md};
+    /* Logos drop under the words, lined up with them. */
+    > span:last-child:not(:first-of-type) { grid-column: 3 / -1; max-width: none; }
   }
 `;
 
@@ -298,17 +292,19 @@ export const ChoiceIcon = styled.i<{ $checked?: boolean }>`
 export const Chips = styled.span`
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
-  margin-top: 4px;
+
+  ${media.sm} { justify-content: flex-start; }
 
   em {
     ${textStyle('labelMd')}
-    padding: 1px 6px;
+    padding: 2px 8px;
     border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-    border-radius: 4px;
+    border-radius: ${({ theme }) => theme.radius.pill};
     background: ${({ theme }) => theme.colors.surface};
-    color: ${({ theme }) => theme.colors.textSecondary};
-    font-size: 0.625rem;
+    color: ${({ theme }) => theme.colors.text};
+    font-size: 0.6875rem;
     font-style: normal;
     letter-spacing: 0.04em;
   }

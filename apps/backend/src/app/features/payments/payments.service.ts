@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { isOnlinePayment, PaymentConfig, RazorpayCheckout, ShippingAddress, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
+import { isOnlinePayment, ONLINE_PAYMENT_METHODS, PaymentConfig, RazorpayCheckout, ShippingAddress, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { RazorpayClient, RazorpayPayment } from './razorpay.client';
@@ -207,7 +207,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   async cancelUnpaid(): Promise<number> {
     const before = new Date(Date.now() - UNPAID_ORDER_MINUTES * 60_000);
     const stale = await this.prisma.order.findMany({
-      where: { status: 'PENDING', paymentMethod: { in: ['UPI', 'CARD'] }, createdAt: { lt: before } },
+      where: { status: 'PENDING', paymentMethod: { in: [...ONLINE_PAYMENT_METHODS] }, createdAt: { lt: before } },
       include: { items: true },
       take: 100,
     });

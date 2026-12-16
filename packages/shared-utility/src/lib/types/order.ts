@@ -3,12 +3,25 @@ import { CartItem } from './cart';
 export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 
 /** CARD and UPI are paid online through Razorpay (CARD also covers netbanking and wallets). */
-export type PaymentMethod = 'COD' | 'CARD' | 'UPI';
+export type PaymentMethod = 'COD' | 'UPI' | 'CARD' | 'NETBANKING' | 'WALLET';
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   COD: 'Cash on delivery',
   UPI: 'UPI',
-  CARD: 'Card / netbanking / wallet',
+  CARD: 'Credit / debit card',
+  NETBANKING: 'Net banking',
+  WALLET: 'Wallet',
+};
+
+/** Every way of paying online (through Razorpay), in the order checkout lists them. */
+export const ONLINE_PAYMENT_METHODS = ['UPI', 'CARD', 'NETBANKING', 'WALLET'] as const satisfies readonly PaymentMethod[];
+
+/** Razorpay's name for each online method: its payment window opens on that method. */
+export const RAZORPAY_METHOD: Record<(typeof ONLINE_PAYMENT_METHODS)[number], string> = {
+  UPI: 'upi',
+  CARD: 'card',
+  NETBANKING: 'netbanking',
+  WALLET: 'wallet',
 };
 
 /** Paid before delivery, through Razorpay. */

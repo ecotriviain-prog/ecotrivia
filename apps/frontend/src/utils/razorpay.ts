@@ -46,7 +46,7 @@ export type RazorpayOutcome =
  */
 export async function openRazorpay(
   checkout: RazorpayCheckout & { timeout: number },
-  options: { method?: 'upi' | 'card'; color: string; description: string },
+  options: { method?: string; color: string; description: string },
 ): Promise<RazorpayOutcome> {
   const Razorpay = await loadRazorpay();
   return new Promise<RazorpayOutcome>((resolve) => {

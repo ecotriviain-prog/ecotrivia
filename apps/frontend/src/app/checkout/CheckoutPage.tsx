@@ -29,11 +29,16 @@ const EMPTY_ADDRESS: ShippingAddress = {
   fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'India',
 };
 
-/** UPI and card are paid online through Razorpay, shown only while the server has its keys. */
-const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint: string; icon: IconName; badge?: string; networks?: string[] }[] = [
-  { value: 'COD', label: 'Cash on delivery (COD)', hint: 'Pay when you receive your order', icon: 'cash', badge: 'Recommended' },
-  { value: 'UPI', label: 'UPI', hint: 'Google Pay, PhonePe, Paytm or any UPI app', icon: 'phone' },
-  { value: 'CARD', label: 'Card, netbanking or wallet', hint: 'Secured by Razorpay', icon: 'card', networks: ['VISA', 'Mastercard', 'RuPay'] },
+/**
+ * Like big Indian shops: online ways first (paid through Razorpay, shown only while the server has its
+ * keys), UPI picked by default, and cash on delivery last.
+ */
+const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint: string; icon: IconName; badge?: string; chips?: string[] }[] = [
+  { value: 'UPI', label: 'UPI', hint: 'Pay instantly from any UPI app', icon: 'mobile', badge: 'Recommended', chips: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM'] },
+  { value: 'CARD', label: 'Credit / debit card', hint: 'All major cards, secured by Razorpay', icon: 'card', chips: ['VISA', 'Mastercard', 'RuPay'] },
+  { value: 'NETBANKING', label: 'Net banking', hint: 'Pay from your bank account', icon: 'bank', chips: ['SBI', 'HDFC', 'ICICI', 'Axis', '+ more'] },
+  { value: 'WALLET', label: 'Wallet', hint: 'Pay with a mobile wallet', icon: 'wallet' },
+  { value: 'COD', label: 'Cash on delivery', hint: 'Pay in cash when your order arrives', icon: 'cash' },
 ];
 
 /**
@@ -59,7 +64,8 @@ export function CheckoutPage() {
     state: INDIAN_STATES.find((s) => s.toLowerCase() === place?.state?.toLowerCase()) ?? '',
     postalCode: place?.postalCode ?? '',
   }));
-  const [payment, setPayment] = useState<PaymentMethod>('COD');
+  // UPI unless the shopper picks something else (cash on delivery while online payments are off).
+  const [picked, setPayment] = useState<PaymentMethod>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   // A code applied on the cart page carries over.
@@ -92,6 +98,7 @@ export function CheckoutPage() {
   const set = (key: keyof ShippingAddress) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setAddress((a) => ({ ...a, [key]: e.target.value }));
   const total = payable(cart, coupon);
+  const payment: PaymentMethod = picked ?? (paymentConfig?.online ? 'UPI' : 'COD');
   const options = PAYMENT_OPTIONS.filter((o) => !isOnlinePayment(o.value) || paymentConfig?.online);
   const online = isOnlinePayment(payment);
 
@@ -275,11 +282,10 @@ export function CheckoutPage() {
                         <Tick $checked={payment === o.value} aria-hidden>{payment === o.value && <Icon name="check" size={13} strokeWidth={2.8} />}</Tick>
                         <ChoiceIcon $checked={payment === o.value}><Icon name={o.icon} size={22} /></ChoiceIcon>
                         <span>
-                          <strong>{o.label}</strong>
+                          <strong>{o.label}{o.badge && <mark>{o.badge}</mark>}</strong>
                           <small>{o.hint}</small>
-                          {o.networks && <Chips>{o.networks.map((n) => <em key={n}>{n}</em>)}</Chips>}
                         </span>
-                        {o.badge && <mark>{o.badge}</mark>}
+                        {o.chips && <Chips>{o.chips.map((n) => <em key={n}>{n}</em>)}</Chips>}
                       </Choice>
                     ))}
                   </Choices>

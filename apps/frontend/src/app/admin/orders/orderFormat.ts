@@ -13,6 +13,8 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   COD: 'Cash on delivery',
   UPI: 'UPI',
   CARD: 'Card',
+  NETBANKING: 'Net banking',
+  WALLET: 'Wallet',
 };
 
 /** Shop time (India), e.g. "4 Dec 2026, 11:35 am". */
