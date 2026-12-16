@@ -7,8 +7,9 @@ export const Choice = styled.label<{ $checked: boolean }>`
   grid-template-columns: auto minmax(0, 1fr);
   gap: 2px ${({ theme }) => theme.space.sm};
   padding: ${({ theme }) => theme.space.md};
-  border: 1px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outline)};
-  background: ${({ theme, $checked }) => ($checked ? theme.colors.primaryContainer : theme.colors.surface)};
+  border: 1.5px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outlineVariant)};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme, $checked }) => ($checked ? theme.colors.primaryContainer : theme.colors.background)};
   cursor: pointer;
 
   input {

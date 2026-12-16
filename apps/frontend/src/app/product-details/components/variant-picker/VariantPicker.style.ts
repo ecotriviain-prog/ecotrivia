@@ -51,24 +51,25 @@ export const Choice = styled.label<{ $checked: boolean; $soldOut: boolean }>`
   gap: 2px;
   min-height: 64px;
   padding: ${({ theme }) => theme.space.sm};
-  border: 1.5px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outline)};
-  border-radius: ${({ theme }) => theme.radius.sm};
-  background: ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.surface)};
-  color: ${({ theme, $checked, $soldOut }) => ($checked ? theme.colors.onPrimary : $soldOut ? theme.colors.textMuted : theme.colors.text)};
+  border: 2px solid ${({ theme, $checked }) => ($checked ? theme.colors.primary : theme.colors.outlineVariant)};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme, $checked }) => ($checked ? theme.colors.primaryContainer : theme.colors.surface)};
+  color: ${({ theme, $checked, $soldOut }) => ($checked ? theme.colors.onPrimaryContainer : $soldOut ? theme.colors.textMuted : theme.colors.text)};
+  box-shadow: ${({ theme, $checked }) => ($checked ? theme.shadow.md : theme.shadow.sm)};
   text-align: center;
   cursor: pointer;
-  transition: border-color ${({ theme }) => theme.transition.fast}, background ${({ theme }) => theme.transition.fast};
+  transition: border-color ${({ theme }) => theme.transition.fast}, background ${({ theme }) => theme.transition.fast}, transform ${({ theme }) => theme.transition.fast};
 
   span {
-    ${textStyle('labelLg')}
+    ${textStyle('titleMd')}
     overflow-wrap: anywhere;
     text-decoration: ${({ $soldOut }) => ($soldOut ? 'line-through' : 'none')};
   }
   small { ${textStyle('bodySm')} font-weight: 600; }
-  small[data-unit] { font-weight: 400; opacity: 0.85; }
+  small[data-unit] { font-weight: 500; }
   em { ${textStyle('labelSm')} font-style: normal; }
   input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  &:hover { border-color: ${({ theme }) => theme.colors.primary}; }
+  &:hover { border-color: ${({ theme }) => theme.colors.primary}; transform: translateY(-1px); }
   &:focus-within { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: 2px; }
 
   /* Phones: one line, "Krish ₹249", in a rounded pill. */

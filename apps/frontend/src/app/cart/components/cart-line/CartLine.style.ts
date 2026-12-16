@@ -2,59 +2,83 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { media, textStyle } from '@/theme';
 
+/** Same columns as the table headings in CartPage: photo + details | price | stepper + bin | total. */
+export const COLUMNS = 'minmax(0, 1fr) 84px 164px 84px';
+
 /**
- * One table row: product | price | quantity | total + bin (same columns as the headings).
- * Below 900px: product (with price, stepper and bin under the name) | total.
+ * Wide screens: a table row. Below 900px a card: photo | details and price, with the stepper and
+ * bin on a row underneath; the separate price and total columns step aside.
  */
 export const Line = styled.li<{ $busy?: boolean }>`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 180px 120px;
-  gap: ${({ theme }) => theme.space.md};
-  align-items: start;
-  padding: ${({ theme }) => theme.space.lg} 0;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+  grid-template-columns: 96px ${COLUMNS};
+  grid-template-areas: 'thumb details price controls total';
+  column-gap: ${({ theme }) => theme.space.md};
+  align-items: center;
+  padding: ${({ theme }) => theme.space.lg} ${({ theme }) => theme.space.lg};
   opacity: ${({ $busy }) => ($busy ? 0.6 : 1)};
   transition: opacity ${({ theme }) => theme.transition.fast};
 
-  ${media.md} { grid-template-columns: minmax(0, 1fr) auto; }
-`;
+  & + & { border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant}; }
 
-export const Product = styled.div`
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
-  gap: ${({ theme }) => theme.space.md};
-  min-width: 0;
+  ${media.md} {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: ${({ theme }) => theme.space.lg};
+    grid-template-areas:
+      'thumb details'
+      'thumb price'
+      'controls controls';
+    row-gap: ${({ theme }) => theme.space.xs};
+    padding: ${({ theme }) => theme.space.md};
+    border: 1px solid ${({ theme }) => theme.colors.outlineVariant};
+    border-radius: ${({ theme }) => theme.radius.lg};
+    background: ${({ theme }) => theme.colors.surface};
+    box-shadow: ${({ theme }) => theme.shadow.md};
 
-  ${media.sm} { grid-template-columns: 64px minmax(0, 1fr); gap: ${({ theme }) => theme.space.sm}; }
+    & + & { border-top: 1px solid ${({ theme }) => theme.colors.outlineVariant}; margin-top: ${({ theme }) => theme.space.md}; }
+  }
+
+  ${media.sm} {
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: ${({ theme }) => theme.space.md};
+  }
 `;
 
 export const Thumb = styled(Link)`
+  grid-area: thumb;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border-radius: ${({ theme }) => theme.radius.sm};
+  border-radius: ${({ theme }) => theme.radius.md};
   overflow: hidden;
   background: ${({ theme }) => theme.colors.surfaceContainer};
   color: ${({ theme }) => theme.colors.textMuted};
+  box-shadow: ${({ theme }) => theme.shadow.sm};
 
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform ${({ theme }) => theme.transition.base}; }
+  &:hover img { transform: scale(1.04); }
+
+  ${media.md} { align-self: start; }
 `;
 
 export const Details = styled.div`
+  grid-area: details;
   display: grid;
-  align-content: start;
   justify-items: start;
-  gap: ${({ theme }) => theme.space.xxs};
+  gap: 4px;
   min-width: 0;
+
+  ${media.md} { align-self: end; }
 `;
 
 export const Name = styled(Link)`
   ${textStyle('titleMd')}
+  font-weight: 600;
   color: ${({ theme }) => theme.colors.text};
   text-decoration: none;
   overflow-wrap: anywhere;
 
-  &:hover { text-decoration: underline; }
+  &:hover { color: ${({ theme }) => theme.colors.primary}; }
 `;
 
 export const Option = styled.span`
@@ -62,40 +86,77 @@ export const Option = styled.span`
   color: ${({ theme }) => theme.colors.textSecondary};
 `;
 
-/** Price column on wide screens; a line under the name on narrow ones. */
-export const UnitPrice = styled.p<{ $inline?: boolean }>`
-  ${textStyle('titleSm')}
-  margin: 0;
-  color: ${({ theme }) => theme.colors.primary};
-
-  s { ${textStyle('bodySm')} margin-left: ${({ theme }) => theme.space.xs}; color: ${({ theme }) => theme.colors.textMuted}; }
-
-  ${({ $inline }) => ($inline ? 'display: none;' : '')}
-  ${media.md} { display: ${({ $inline }) => ($inline ? 'block' : 'none')}; }
-`;
-
-/** Stepper (+ bin on narrow screens). */
-export const Controls = styled.div<{ $inline?: boolean }>`
-  display: ${({ $inline }) => ($inline ? 'none' : 'flex')};
-  flex-wrap: wrap;
+export const InStock = styled.span`
+  ${textStyle('labelMd')}
+  display: inline-flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.sm};
-  margin-top: ${({ $inline, theme }) => ($inline ? theme.space.xs : '0')};
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 10px 3px 4px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.colors.primaryContainer};
+  color: ${({ theme }) => theme.colors.onPrimaryContainer};
 
-  ${media.md} { display: ${({ $inline }) => ($inline ? 'flex' : 'none')}; }
+  svg {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+    border-radius: 50%;
+    background: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.onPrimary};
+  }
 `;
 
 export const Short = styled.p`
   ${textStyle('bodySm')}
-  margin: 0;
+  margin: 4px 0 0;
   color: ${({ theme }) => theme.colors.error};
 `;
 
-export const TotalCell = styled.div`
-  display: grid;
-  justify-items: end;
-  gap: ${({ theme }) => theme.space.sm};
+export const UnitPrice = styled.p`
+  ${textStyle('titleMd')}
+  grid-area: price;
+  margin: 0;
+  color: ${({ theme }) => theme.colors.text};
 
-  strong { ${textStyle('titleMd')} color: ${({ theme }) => theme.colors.primary}; }
+  s { ${textStyle('bodySm')} display: block; color: ${({ theme }) => theme.colors.textMuted}; }
+
+  ${media.md} {
+    ${textStyle('titleLg')}
+    align-self: start;
+    font-weight: 700;
+    s { display: inline; margin-left: ${({ theme }) => theme.space.xs}; }
+  }
 `;
 
+/** Rounded stepper with the bin beside it. */
+export const Controls = styled.div`
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.sm};
+
+  > div:first-child {
+    border-color: ${({ theme }) => theme.colors.outlineVariant};
+    box-shadow: ${({ theme }) => theme.shadow.sm};
+    button { width: 38px; height: 38px; }
+  }
+
+  ${media.md} {
+    justify-content: center;
+    gap: ${({ theme }) => theme.space.lg};
+    margin-top: ${({ theme }) => theme.space.sm};
+    > div:first-child button { width: 44px; height: 44px; }
+  }
+`;
+
+export const TotalCell = styled.p`
+  ${textStyle('titleMd')}
+  grid-area: total;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  color: ${({ theme }) => theme.colors.text};
+
+  ${media.md} { display: none; }
+`;

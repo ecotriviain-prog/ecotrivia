@@ -1,8 +1,8 @@
 import type { CartItem } from '@ecotrivia/shared-utility';
 import { formatPrice, MAX_CART_ITEM_QUANTITY } from '@ecotrivia/shared-utility';
-import { Icon, QuantityInput } from '@/components';
+import { Icon, IconButton, QuantityInput } from '@/components';
 import { PATHS } from '@/router/paths';
-import { Controls, Details, Line, Name, Option, Product, Short, Thumb, TotalCell, UnitPrice } from './CartLine.style';
+import { Controls, Details, InStock, Line, Name, Option, Short, Thumb, TotalCell, UnitPrice } from './CartLine.style';
 
 interface Props {
   item: CartItem;
@@ -11,43 +11,40 @@ interface Props {
   onRemove: () => void;
 }
 
-/** A cart table row. Price and stepper show in their columns on wide screens and under the name on narrow ones; − at 1 removes it. */
+/**
+ * One cart row. Wide screens: product | price | stepper + bin | total, under the table headings.
+ * Below 900px: a card with the photo on the left, details on the right, and the stepper and bin underneath.
+ */
 export function CartLine({ item, busy, onQuantityChange, onRemove }: Props) {
   const href = PATHS.product(item.slug);
   const max = Math.max(1, Math.min(item.stock ?? MAX_CART_ITEM_QUANTITY, MAX_CART_ITEM_QUANTITY));
-  const price = (inline?: boolean) => (
-    <UnitPrice $inline={inline}>
-      {formatPrice(item.unitPrice)}
-      {item.compareAtPrice && item.compareAtPrice > item.unitPrice && <s>{formatPrice(item.compareAtPrice)}</s>}
-    </UnitPrice>
-  );
-  const controls = (inline?: boolean) => (
-    <Controls $inline={inline}>
-      <QuantityInput compact={inline} itemName={item.name} value={item.quantity} max={max} disabled={busy} onChange={onQuantityChange} onRemove={onRemove} />
-    </Controls>
-  );
+  const short = item.stock !== undefined && item.stock < item.quantity;
+  const lineTotal = formatPrice(item.unitPrice * item.quantity);
 
   return (
     <Line $busy={busy} aria-busy={busy}>
-      <Product>
-        <Thumb to={href} tabIndex={-1} aria-hidden>
-          {item.imageUrl ? <img src={item.imageUrl} alt="" width={80} height={80} /> : <Icon name="sprout" size={32} strokeWidth={1.2} />}
-        </Thumb>
-        <Details>
-          <Name to={href}>{item.name}</Name>
-          {item.variantName && <Option>{item.variantName}</Option>}
-          {price(true)}
-          {controls(true)}
-          {item.stock !== undefined && item.stock < item.quantity && (
-            <Short role="alert">{item.stock === 0 ? 'Out of stock now: press − to remove it' : `Only ${item.stock} left: lower the quantity`}</Short>
-          )}
-        </Details>
-      </Product>
-      {price()}
-      {controls()}
-      <TotalCell>
-        <strong>{formatPrice(item.unitPrice * item.quantity)}</strong>
-      </TotalCell>
+      <Thumb to={href} tabIndex={-1} aria-hidden>
+        {item.imageUrl ? <img src={item.imageUrl} alt="" width={112} height={112} /> : <Icon name="sprout" size={32} strokeWidth={1.2} />}
+      </Thumb>
+      <Details>
+        <Name to={href}>{item.name}</Name>
+        {item.variantName && <Option>{item.variantName}</Option>}
+        {short ? (
+          <Short role="alert">{item.stock === 0 ? 'Out of stock now: remove it to check out' : `Only ${item.stock} left: lower the quantity`}</Short>
+        ) : (
+          <InStock><Icon name="check" size={12} strokeWidth={3} /> In Stock</InStock>
+        )}
+      </Details>
+      <UnitPrice>
+        <span className="visually-hidden">Price </span>
+        {formatPrice(item.unitPrice)}
+        {item.compareAtPrice && item.compareAtPrice > item.unitPrice && <s>{formatPrice(item.compareAtPrice)}</s>}
+      </UnitPrice>
+      <Controls>
+        <QuantityInput compact itemName={item.name} value={item.quantity} max={max} disabled={busy} onChange={onQuantityChange} onRemove={onRemove} />
+        <IconButton icon="trash" size="sm" aria-label={`Remove ${item.name}`} disabled={busy} onClick={onRemove} />
+      </Controls>
+      <TotalCell><span className="visually-hidden">Total </span>{lineTotal}</TotalCell>
     </Line>
   );
 }

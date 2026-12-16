@@ -100,12 +100,12 @@ export const Thumb = styled.button`
   background: ${({ theme }) => theme.colors.secondaryContainer};
   overflow: hidden;
   cursor: pointer;
-  opacity: 0.75;
+  box-shadow: ${({ theme }) => theme.shadow.sm};
   transition: opacity ${({ theme }) => theme.transition.fast}, border-color ${({ theme }) => theme.transition.fast};
 
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  &:hover { opacity: 1; }
-  &[aria-current='true'] { opacity: 1; border-color: ${({ theme }) => theme.colors.primary}; }
+  &:hover { border-color: ${({ theme }) => theme.colors.outline}; }
+  &[aria-current='true'] { border-color: ${({ theme }) => theme.colors.primary}; }
 `;
 
 /** The photo's author and licence, under the big photo. */

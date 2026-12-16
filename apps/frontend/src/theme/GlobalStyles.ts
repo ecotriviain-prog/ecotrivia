@@ -11,8 +11,8 @@ export const GlobalStyles = createGlobalStyle`
     ${textStyle('bodyMd')}
     background: ${({ theme }) => theme.colors.background};
     color: ${({ theme }) => theme.colors.text};
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    /* The browser's normal rendering: 'antialiased' made body text thin and faint on Macs. */
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, h5, h6 { margin: 0; font-family: ${({ theme }) => theme.fonts.headline}; font-weight: 500; }

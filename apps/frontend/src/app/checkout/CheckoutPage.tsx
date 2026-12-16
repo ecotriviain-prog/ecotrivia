@@ -1,22 +1,28 @@
-import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
+import type { PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
+import type { ReactNode } from 'react';
 import { formatPrice, INDIAN_STATES, isOnlinePayment } from '@ecotrivia/shared-utility';
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useTheme } from 'styled-components';
-import { Button, Container, Field, Icon, Input, LoadError, PhoneInput, Select } from '@/components';
+import { Button, Container, DECOR, Field, GardenCorners, GardenGround, Icon, IconName, Input, LoadError, PhoneInput, Select } from '@/components';
 import { useAuth, useAuthModal, useCart, useDeliveryLocation } from '@/context';
+import { useSavedCoupon } from '@/hooks/useSavedCoupon';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePaymentConfig } from '@/hooks/usePaymentConfig';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { newsletterApi, ordersApi } from '@/services';
+import { ParcelArt, ShieldArt } from './components/checkout-art';
 import { CheckoutSummary, payable } from './components/checkout-summary';
+import { CheckoutSteps } from './components/checkout-steps';
 import { CouponField } from './components/coupon-field';
 import { DeliveryEstimate } from './components/delivery-estimate';
 import { GiftNote } from './components/gift-note';
 import { payForOrder } from './payForOrder';
 import { CheckoutSkeleton } from './components/checkout-skeleton';
 import {
-  Aside, Check, Choice, Choices, Form, Layout, Problem, Section, SectionHead, Shipping, Small, SummaryBar, Three, Two,
+  Aside, Banner, Check, Choice, ChoiceIcon, Choices, Chips, CouponBox, Flag, Form, GrandNote, Lead, Layout, Note, Panel, PayHero, Problem,
+  Secure, Section, SectionHead, Shipping, ShipRow, StepActions, SummaryBar, SummaryBody, Three, Tick, TrustStrip, Two,
 } from './CheckoutPage.style';
 
 const EMPTY_ADDRESS: ShippingAddress = {
@@ -24,16 +30,16 @@ const EMPTY_ADDRESS: ShippingAddress = {
 };
 
 /** UPI and card are paid online through Razorpay, shown only while the server has its keys. */
-const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint?: string }[] = [
-  { value: 'COD', label: 'Cash on delivery (COD)' },
-  { value: 'UPI', label: 'UPI', hint: 'Google Pay, PhonePe, Paytm or any UPI app' },
-  { value: 'CARD', label: 'Card, netbanking or wallet', hint: 'Secured by Razorpay' },
+const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint: string; icon: IconName; badge?: string; networks?: string[] }[] = [
+  { value: 'COD', label: 'Cash on delivery (COD)', hint: 'Pay when you receive your order', icon: 'cash', badge: 'Recommended' },
+  { value: 'UPI', label: 'UPI', hint: 'Google Pay, PhonePe, Paytm or any UPI app', icon: 'phone' },
+  { value: 'CARD', label: 'Card, netbanking or wallet', hint: 'Secured by Razorpay', icon: 'card', networks: ['VISA', 'Mastercard', 'RuPay'] },
 ];
 
 /**
- * Checkout laid out like Ugaoo's (a Shopify checkout): Contact, Delivery, Shipping method and Payment
- * on the left; the order summary on a grey panel to the right. Phones get an "Order summary ▾" bar
- * on top and the full summary with the button after the form.
+ * Checkout. Wide screens: one card with Contact, Delivery, Shipping and Payment on the left, the order
+ * summary (green leafy banner) on the right. Phones and tablets: two steps, Contact & Delivery, then
+ * Continue to Payment; an "Order summary ▾" bar stays on top of both.
  */
 export function CheckoutPage() {
   const { cart, cartError, refresh } = useCart();
@@ -56,10 +62,15 @@ export function CheckoutPage() {
   const [payment, setPayment] = useState<PaymentMethod>('COD');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
-  const [coupon, setCoupon] = useState<AppliedCoupon>();
+  // A code applied on the cart page carries over.
+  const [coupon, setCoupon] = useSavedCoupon(cart ?? undefined);
   const [isGift, setIsGift] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [summaryOpen, setSummaryOpen] = useState(false);
+  // Phones and tablets split checkout in two steps; wide screens show everything at once.
+  const stepped = useMediaQuery('(max-width: 900px)');
+  const [step, setStep] = useState<1 | 2>(1);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Signing in (here or in another tab) fills what's still blank.
   useEffect(() => {
@@ -110,6 +121,7 @@ export function CheckoutPage() {
           paymentError = (err as Error).message;
         }
       }
+      setCoupon(undefined);
       // Leave checkout first: an emptied cart here would bounce the shopper to the cart page.
       navigate(PATHS.orderSuccess(order.id), { replace: true, state: paymentError ? { paymentError } : undefined });
       void refresh();
@@ -120,102 +132,192 @@ export function CheckoutPage() {
   };
 
   const couponField = (
-    <CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />
+    <CouponBox>
+      <CouponField cartId={cart.id} coupon={coupon} onChange={(c) => { setCoupon(c); setError(undefined); }} disabled={submitting} />
+    </CouponBox>
+  );
+
+  const showDetails = !stepped || step === 1;
+  const showPayment = !stepped || step === 2;
+  const goTo = (next: 1 | 2) => {
+    setStep(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  /** Phones: check the details are filled in before moving on to payment. */
+  const continueToPayment = () => {
+    if (formRef.current?.reportValidity()) goTo(2);
+  };
+
+  const sectionHead = (icon: IconName, id: string, title: string, sub: string, extra?: ReactNode) => (
+    <SectionHead>
+      <i aria-hidden><Icon name={icon} size={22} /></i>
+      <div>
+        <h2 id={id}>{title}</h2>
+        <p>{sub}</p>
+      </div>
+      {extra}
+    </SectionHead>
   );
 
   return (
-    <Container>
-      <SummaryBar>
-        <button type="button" aria-expanded={summaryOpen} aria-controls="summary-fold" onClick={() => setSummaryOpen((o) => !o)}>
-          {summaryOpen ? 'Hide order summary' : 'Order summary'} <Icon name={summaryOpen ? 'chevronUp' : 'chevronDown'} size={16} />
-          <strong>{formatPrice(total)}</strong>
-        </button>
-        {summaryOpen && <div id="summary-fold"><CheckoutSummary cart={cart} coupon={coupon} /></div>}
-      </SummaryBar>
+    <>
+      <GardenCorners />
+      <Container>
+        <CheckoutSteps current={stepped ? step : 1} />
+        <SummaryBar>
+          <button type="button" aria-expanded={summaryOpen} aria-controls="summary-fold" onClick={() => setSummaryOpen((o) => !o)}>
+            <Icon name="bag" size={18} />
+            {summaryOpen ? 'Hide order summary' : 'Order summary'} <Icon name={summaryOpen ? 'chevronUp' : 'chevronDown'} size={16} />
+            <strong>{formatPrice(total)}</strong>
+          </button>
+          {summaryOpen && <div id="summary-fold"><CheckoutSummary cart={cart} coupon={coupon} /></div>}
+        </SummaryBar>
 
-      <Layout>
-        <Form id="checkout" onSubmit={handleSubmit} aria-label="Checkout">
-          <Section aria-labelledby="co-contact">
-            <SectionHead>
-              <h2 id="co-contact">Contact</h2>
-              {!user && <button type="button" onClick={() => openAuth('login', PATHS.checkout)}>Sign in</button>}
-            </SectionHead>
-            <Field>Email<Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Check>
-              <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />
-              Email me with news and offers
-            </Check>
-          </Section>
+        <Layout>
+          <Form id="checkout" ref={formRef} onSubmit={handleSubmit} aria-label="Checkout" noValidate={false}>
+            <Panel>
+            {showDetails && (
+              <>
+                <Section aria-labelledby="co-contact">
+                  {sectionHead('mail', 'co-contact', 'Contact', 'We’ll send your order updates here',
+                    !user && <button type="button" onClick={() => openAuth('login', PATHS.checkout)}>Sign in</button>)}
+                  <Field>
+                    <span className="visually-hidden">Email</span>
+                    <Lead><Icon name="mail" size={18} /><Input type="email" required autoComplete="email" placeholder="Email address" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /></Lead>
+                  </Field>
+                  <Check>
+                    <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />
+                    Email me with news and offers
+                  </Check>
+                </Section>
 
-          <Section aria-labelledby="co-delivery">
-            <SectionHead><h2 id="co-delivery">Delivery</h2></SectionHead>
-            <Field>
-              Country / region
-              <Select value="India" onChange={() => undefined} aria-describedby="co-country-note"><option>India</option></Select>
-            </Field>
-            <Small id="co-country-note">We deliver within India only.</Small>
-            <Two>
-              <Field>Full name<Input required minLength={2} autoComplete="name" value={address.fullName} onChange={set('fullName')} /></Field>
-              <Field>
-                Phone
-                <PhoneInput required value={address.phone} onChange={(phone) => setAddress((a) => ({ ...a, phone }))} aria-label="Phone" />
-              </Field>
-            </Two>
-            <Field>Address<Input required minLength={3} autoComplete="address-line1" placeholder="House number, street" value={address.line1} onChange={set('line1')} /></Field>
-            <Field>Apartment, landmark, etc. (optional)<Input autoComplete="address-line2" value={address.line2} onChange={set('line2')} /></Field>
-            <Three>
-              <Field>City<Input required autoComplete="address-level2" value={address.city} onChange={set('city')} /></Field>
-              <Field>
-                State
-                <Select required autoComplete="address-level1" value={address.state} onChange={set('state')}>
-                  <option value="" disabled>Choose…</option>
-                  {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </Select>
-              </Field>
-              <Field>
-                PIN code
-                <Input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} title="6-digit PIN code"
-                  value={address.postalCode} onChange={(e) => setAddress((a) => ({ ...a, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} />
-              </Field>
-            </Three>
-            {settings?.giftNotes && (
-              <GiftNote isGift={isGift} onGiftChange={setIsGift} message={giftMessage} onMessageChange={setGiftMessage} />
+                <Section aria-labelledby="co-delivery">
+                  {sectionHead('pin', 'co-delivery', 'Delivery', 'Where should we deliver your order?')}
+                  <Field>
+                    <span className="visually-hidden">Country / region</span>
+                    <Lead><Flag aria-hidden>🇮🇳</Flag><Select value="India" onChange={() => undefined} aria-label="Country / region" aria-describedby="co-country-note"><option>India</option></Select></Lead>
+                  </Field>
+                  <Note id="co-country-note"><Icon name="check" size={14} strokeWidth={2.4} /> We deliver within India only.</Note>
+                  <Two>
+                    <Field>Full name<Lead><Icon name="user" size={18} /><Input required minLength={2} autoComplete="name" placeholder="Your name" value={address.fullName} onChange={set('fullName')} /></Lead></Field>
+                    <Field>
+                      Phone
+                      <PhoneInput required value={address.phone} onChange={(phone) => setAddress((a) => ({ ...a, phone }))} aria-label="Phone" />
+                    </Field>
+                  </Two>
+                  <Field>
+                    Address
+                    <Lead><Icon name="home" size={18} /><Input required minLength={3} autoComplete="address-line1" placeholder="House number, street, area" value={address.line1} onChange={set('line1')} /></Lead>
+                    <Lead><Icon name="box" size={18} /><Input autoComplete="address-line2" placeholder="Apartment, landmark, etc. (optional)" aria-label="Apartment, landmark, etc. (optional)" value={address.line2} onChange={set('line2')} /></Lead>
+                  </Field>
+                  <Three>
+                    <Field>City<Lead><Icon name="locate" size={18} /><Input required autoComplete="address-level2" placeholder="City" value={address.city} onChange={set('city')} /></Lead></Field>
+                    <Field>
+                      State
+                      <Select required autoComplete="address-level1" value={address.state} onChange={set('state')}>
+                        <option value="" disabled>Choose…</option>
+                        {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </Select>
+                    </Field>
+                    <Field>
+                      PIN code
+                      <Lead><Icon name="pin" size={18} /><Input required inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} title="6-digit PIN code" placeholder="6 digits"
+                        value={address.postalCode} onChange={(e) => setAddress((a) => ({ ...a, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))} /></Lead>
+                    </Field>
+                  </Three>
+                  {settings?.giftNotes && (
+                    <GiftNote isGift={isGift} onGiftChange={setIsGift} message={giftMessage} onMessageChange={setGiftMessage} />
+                  )}
+                </Section>
+
+                <Section aria-labelledby="co-shipping">
+                  {sectionHead('truck', 'co-shipping', 'Shipping method', 'Choose how you want your order delivered')}
+                  <ShipRow>
+                    <Shipping>
+                      <div>
+                        <Tick $checked aria-hidden><Icon name="check" size={13} strokeWidth={2.8} /></Tick>
+                        <span>Standard delivery</span>
+                        <strong>{cart.shipping === 0 ? 'Free' : formatPrice(cart.shipping)}</strong>
+                      </div>
+                      {settings?.estimate && <DeliveryEstimate plan={settings.estimate} pin={address.postalCode} />}
+                    </Shipping>
+                    <ParcelArt size={110} />
+                  </ShipRow>
+                </Section>
+
+                {stepped && (
+                  <StepActions>
+                    <Button type="button" size="lg" fullWidth endIcon="arrowRight" onClick={continueToPayment}>Continue to Payment</Button>
+                  </StepActions>
+                )}
+              </>
             )}
-          </Section>
 
-          <Section aria-labelledby="co-shipping">
-            <SectionHead><h2 id="co-shipping">Shipping method</h2></SectionHead>
-            <Shipping>
-              <div>
-                <span>Standard delivery</span>
-                <strong>{cart.shipping === 0 ? 'Free' : formatPrice(cart.shipping)}</strong>
-              </div>
-              {settings?.estimate && <DeliveryEstimate plan={settings.estimate} pin={address.postalCode} />}
-            </Shipping>
-          </Section>
+            {showPayment && (
+              <>
+                {stepped && (
+                  <PayHero>
+                    <ShieldArt size={130} />
+                    <div>
+                      <h2>Choose your payment method</h2>
+                      <p>Your payment details are secure and encrypted</p>
+                      <button type="button" onClick={() => goTo(1)}><Icon name="arrowLeft" size={14} /> Edit contact &amp; delivery</button>
+                    </div>
+                  </PayHero>
+                )}
+                <Section aria-labelledby="co-payment">
+                  {!stepped && sectionHead('card', 'co-payment', 'Payment', 'Select your preferred payment method')}
+                  {stepped && <h2 id="co-payment" className="visually-hidden">Payment</h2>}
+                  <Choices role="radiogroup" aria-labelledby="co-payment" $count={options.length}>
+                    {options.map((o) => (
+                      <Choice key={o.value} $checked={payment === o.value}>
+                        <input type="radio" name="payment" value={o.value} checked={payment === o.value} onChange={() => setPayment(o.value)} />
+                        <Tick $checked={payment === o.value} aria-hidden>{payment === o.value && <Icon name="check" size={13} strokeWidth={2.8} />}</Tick>
+                        <ChoiceIcon $checked={payment === o.value}><Icon name={o.icon} size={22} /></ChoiceIcon>
+                        <span>
+                          <strong>{o.label}</strong>
+                          <small>{o.hint}</small>
+                          {o.networks && <Chips>{o.networks.map((n) => <em key={n}>{n}</em>)}</Chips>}
+                        </span>
+                        {o.badge && <mark>{o.badge}</mark>}
+                      </Choice>
+                    ))}
+                  </Choices>
+                  {stepped && (
+                    <TrustStrip>
+                      <li><Icon name="shield" size={20} /> Secure payments</li>
+                      <li><Icon name="lock" size={20} /> Encrypted details</li>
+                      <li><Icon name="mail" size={20} /> Email updates</li>
+                    </TrustStrip>
+                  )}
+                </Section>
+              </>
+            )}
+            </Panel>
+          </Form>
 
-          <Section aria-labelledby="co-payment">
-            <SectionHead><h2 id="co-payment">Payment</h2></SectionHead>
-            <Choices role="radiogroup" aria-labelledby="co-payment">
-              {options.map((o) => (
-                <Choice key={o.value} $checked={payment === o.value}>
-                  <input type="radio" name="payment" value={o.value} checked={payment === o.value} onChange={() => setPayment(o.value)} />
-                  <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>
-                </Choice>
-              ))}
-            </Choices>
-          </Section>
-        </Form>
-
-        <Aside aria-labelledby="co-summary">
-          <h2 id="co-summary">Order summary</h2>
-          <CheckoutSummary cart={cart} coupon={coupon} couponField={couponField} />
-          {error && <Problem role="alert"><Icon name="alert" size={18} /> {error}</Problem>}
-          <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting}>
-            {submitting ? (online ? 'Waiting for payment…' : 'Placing order…') : `${online ? 'Pay' : 'Place order'} · ${formatPrice(total)}`}
-          </Button>
-        </Aside>
-      </Layout>
-    </Container>
+          {showPayment && (
+            <Aside aria-labelledby="co-summary">
+              <Banner aria-hidden>
+                <img src={DECOR.corner} alt="" />
+                <div><strong>EcoTrivia</strong><span>Greener Tomorrow, Together</span></div>
+                <img src={DECOR.corner} alt="" />
+              </Banner>
+              <SummaryBody>
+                <h2 id="co-summary">Order summary</h2>
+                <CheckoutSummary cart={cart} coupon={coupon} couponField={couponField} />
+                {error && <Problem role="alert"><Icon name="alert" size={18} /> {error}</Problem>}
+                <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting} startIcon="lock" endIcon={submitting ? undefined : 'arrowRight'}>
+                  {submitting ? (online ? 'Waiting for payment…' : 'Placing order…') : `${online ? 'Pay' : 'Place order'} · ${formatPrice(total)}`}
+                </Button>
+                <Secure><Icon name="shield" size={16} /> Your information is secure and encrypted</Secure>
+                {online && <GrandNote>Powered by Razorpay</GrandNote>}
+              </SummaryBody>
+            </Aside>
+          )}
+        </Layout>
+      </Container>
+      <GardenGround />
+    </>
   );
 }

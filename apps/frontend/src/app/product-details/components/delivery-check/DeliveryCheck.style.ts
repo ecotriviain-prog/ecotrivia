@@ -10,9 +10,10 @@ export const Title = styled.h2`
 /** PIN field with the Check button inside its border. */
 export const Form = styled.form`
   display: flex;
-  max-width: 420px;
+  max-width: 440px;
+  padding: 5px;
   border: 1px solid ${({ theme }) => theme.colors.outline};
-  border-radius: ${({ theme }) => theme.radius.sm};
+  border-radius: ${({ theme }) => theme.radius.pill};
   background: ${({ theme }) => theme.colors.surface};
   overflow: hidden;
 
@@ -22,7 +23,7 @@ export const Form = styled.form`
     ${textStyle('bodyMd')}
     flex: 1;
     min-width: 0;
-    min-height: 48px;
+    min-height: 44px;
     padding: 0 ${({ theme }) => theme.space.md};
     border: none;
     background: none;
@@ -31,16 +32,16 @@ export const Form = styled.form`
   }
   button {
     ${textStyle('labelLg')}
-    padding: 0 ${({ theme }) => theme.space.md};
+    padding: 0 ${({ theme }) => theme.space.lg};
     border: none;
-    border-left: 1px solid ${({ theme }) => theme.colors.outlineVariant};
-    background: none;
-    color: ${({ theme }) => theme.colors.primary};
+    border-radius: ${({ theme }) => theme.radius.pill};
+    background: ${({ theme }) => theme.colors.primary};
+    color: ${({ theme }) => theme.colors.onPrimary};
     text-transform: uppercase;
     letter-spacing: 0.04em;
     cursor: pointer;
   }
-  button:hover { background: ${({ theme }) => theme.colors.primaryContainer}; }
+  button:hover { background: ${({ theme }) => theme.colors.primaryStrong}; }
   button:focus-visible { outline: 3px solid ${({ theme }) => theme.colors.primary}; outline-offset: -3px; }
 `;
 

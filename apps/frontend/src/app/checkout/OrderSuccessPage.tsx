@@ -1,15 +1,33 @@
+import type { Cart, Order } from '@ecotrivia/shared-utility';
 import { formatPrice, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTheme } from 'styled-components';
-import { Badge, Button, Container, Heading, Icon, LoadError, Text } from '@/components';
+import { Button, Container, GardenCorners, GardenGround, Icon, LoadError } from '@/components';
 import { useAuth } from '@/context';
 import { useAsync } from '@/hooks/useAsync';
 import { PATHS } from '@/router/paths';
 import { ordersApi } from '@/services';
 import { Skeleton } from '@/components/skeleton';
+import { SuccessArt } from './components/checkout-art';
+import { CheckoutSteps } from './components/checkout-steps';
+import { CheckoutSummary } from './components/checkout-summary';
 import { payForOrder } from './payForOrder';
-import { Actions, CheckMark, PayProblem, Receipt, ReceiptSkeleton, Wrapper } from './OrderSuccessPage.style';
+import {
+  Actions, Card, CardHead, Details, Hero, NumberRow, PayProblem, Quiet, ReceiptSkeleton, Sent, Wrapper,
+} from './OrderSuccessPage.style';
+
+/** The order's lines and totals in the shape the checkout summary reads, so both pages look alike. */
+const asCart = (order: Order): Cart => ({
+  id: order.id,
+  items: order.items,
+  itemCount: order.items.reduce((n, i) => n + i.quantity, 0),
+  subtotal: order.subtotal,
+  shipping: order.shipping,
+  // The summary takes the coupon off this itself.
+  total: order.total + order.discount,
+  updatedAt: order.createdAt,
+});
 
 export function OrderSuccessPage() {
   const { orderId = '' } = useParams();
@@ -21,22 +39,24 @@ export function OrderSuccessPage() {
   const fromCheckout = (useLocation().state as { paymentError?: string } | null)?.paymentError;
   const [payError, setPayError] = useState<string | undefined>(fromCheckout);
   const [paying, setPaying] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   if (loading) {
     return (
       <Container role="status" aria-label="Loading your order">
         <Wrapper aria-hidden>
-          <Skeleton $width="80px" $height="80px" />
+          <Skeleton $width="120px" $height="110px" />
           <Skeleton $width="min(100%, 420px)" $height="40px" />
-          <Skeleton $width="min(100%, 320px)" $height="20px" />
-          <ReceiptSkeleton $height="230px" />
+          <ReceiptSkeleton $height="120px" />
+          <ReceiptSkeleton $height="260px" />
         </Wrapper>
       </Container>
     );
   }
   if (error || !order) return <Container><LoadError title="We couldn't load this order" error={error} onRetry={retry} /></Container>;
 
-  const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
+  const cancelled = order.status === 'CANCELLED';
+  const placed = !order.awaitingPayment && !cancelled;
 
   const payNow = async () => {
     setPaying(true);
@@ -51,43 +71,94 @@ export function OrderSuccessPage() {
     setPaying(false);
   };
 
-  const heading = order.awaitingPayment
-    ? 'Complete your payment'
-    : order.status === 'CANCELLED' ? 'This order was cancelled' : 'Thank you for your order!';
+  const copyNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(order.id);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the number is still on screen to copy by hand.
+    }
+  };
+
+  const heading = order.awaitingPayment ? 'Complete your payment' : cancelled ? 'This order was cancelled' : 'Order Placed Successfully!';
   const subtext = order.awaitingPayment
     ? `Your order is saved. Pay within ${UNPAID_ORDER_MINUTES} minutes of placing it, or it will be cancelled.`
-    : order.status === 'CANCELLED' ? 'Any money taken for it will be refunded.' : `A confirmation has been sent to ${order.email}.`;
+    : cancelled ? 'Any money taken for it will be refunded.' : 'Thank you for shopping with EcoTrivia 🌿';
+  const paidOnline = order.paymentMethod !== 'COD' && placed;
 
   return (
-    <Container>
-      <Wrapper>
-        <CheckMark $muted={order.awaitingPayment || order.status === 'CANCELLED'}>
-          <Icon name={order.awaitingPayment ? 'lock' : order.status === 'CANCELLED' ? 'close' : 'check'} size={40} strokeWidth={2} />
-        </CheckMark>
-        <Heading level={1} variant="displaySm">{heading}</Heading>
-        <Text variant="bodyLg" tone="secondary">{subtext}</Text>
-        {order.awaitingPayment && payError && <PayProblem role="alert"><Icon name="alert" size={18} /> {payError}</PayProblem>}
-        <Receipt>
-          <div><dt>Order number</dt><dd>{order.id}</dd></div>
-          <div><dt>Items</dt><dd>{itemCount}</dd></div>
-          <div><dt>Payment</dt><dd>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</dd></div>
-          <div><dt>Status</dt><dd><Badge>{order.awaitingPayment ? 'Awaiting payment' : ORDER_STATUS_LABEL[order.status]}</Badge></dd></div>
-          {order.discount > 0 && (
-            <div><dt>Coupon {order.couponCode}</dt><dd>You saved {formatPrice(order.discount)}</dd></div>
-          )}
-          {order.giftMessage && <div><dt>Gift message</dt><dd>Packed with your order</dd></div>}
-          <div><dt>Total</dt><dd>{formatPrice(order.total)}</dd></div>
-        </Receipt>
-        <Actions>
-          {order.awaitingPayment && (
-            <Button onClick={() => void payNow()} disabled={paying}>
-              {paying ? 'Waiting for payment…' : `Pay now · ${formatPrice(order.total)}`}
+    <>
+      {/* Below the shop's full header. */}
+      <GardenCorners top={170} />
+      <Container>
+        <Wrapper>
+          <CheckoutSteps current={order.awaitingPayment ? 2 : 3} />
+
+          <Hero>
+            {placed ? <SuccessArt size={170} /> : (
+              <Quiet><Icon name={order.awaitingPayment ? 'lock' : 'close'} size={40} strokeWidth={2} /></Quiet>
+            )}
+            <h1>{heading}</h1>
+            <p>{subtext}</p>
+          </Hero>
+
+          {order.awaitingPayment && payError && <PayProblem role="alert"><Icon name="alert" size={18} /> {payError}</PayProblem>}
+
+          <Card>
+            <NumberRow>
+              <span>
+                <small>Order number</small>
+                <strong>#{order.id}</strong>
+              </span>
+              <button type="button" onClick={() => void copyNumber()} aria-label="Copy order number">
+                <Icon name={copied ? 'check' : 'copy'} size={18} />
+                <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </NumberRow>
+            {placed && (
+              <Sent>
+                <Icon name="mail" size={20} />
+                <span>A confirmation has been sent to <strong>{order.email}</strong></span>
+              </Sent>
+            )}
+          </Card>
+
+          <Card>
+            <CardHead>Order summary</CardHead>
+            <CheckoutSummary
+              cart={asCart(order)}
+              coupon={order.discount > 0 ? { code: order.couponCode ?? 'Coupon', label: '', discount: order.discount } : undefined}
+            />
+            <Details>
+              <dt>Payment</dt><dd>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</dd>
+              <dt>Status</dt><dd>{order.awaitingPayment ? 'Awaiting payment' : ORDER_STATUS_LABEL[order.status]}</dd>
+              {order.giftMessage && <><dt>Gift message</dt><dd>Packed with your order</dd></>}
+              {paidOnline && <><dt><strong>Total paid</strong></dt><dd><strong>{formatPrice(order.total)}</strong></dd></>}
+            </Details>
+          </Card>
+
+          <Actions>
+            {order.awaitingPayment && (
+              <Button startIcon="lock" onClick={() => void payNow()} disabled={paying}>
+                {paying ? 'Waiting for payment…' : `Pay now · ${formatPrice(order.total)}`}
+              </Button>
+            )}
+            <Button
+              {...(order.awaitingPayment && { variant: 'outlined' as const })}
+              startIcon="bag"
+              endIcon="arrowRight"
+              onClick={() => navigate(PATHS.shop)}
+            >
+              Continue Shopping
             </Button>
-          )}
-          <Button {...(order.awaitingPayment && { variant: 'outlined' as const })} endIcon="arrowRight" onClick={() => navigate(PATHS.shop)}>Continue shopping</Button>
-          {user && <Button variant="outlined" onClick={() => navigate(PATHS.account)}>View my orders</Button>}
-        </Actions>
-      </Wrapper>
-    </Container>
+            <Button variant="outlined" startIcon="home" onClick={() => navigate(PATHS.home)}>Go to Homepage</Button>
+            {user && <Button variant="ghost" onClick={() => navigate(PATHS.account)}>View my orders</Button>}
+          </Actions>
+
+        </Wrapper>
+      </Container>
+      <GardenGround>Together for<br />a Greener Tomorrow</GardenGround>
+    </>
   );
 }

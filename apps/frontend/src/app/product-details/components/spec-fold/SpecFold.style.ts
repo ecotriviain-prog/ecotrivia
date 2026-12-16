@@ -2,8 +2,9 @@ import styled from 'styled-components';
 import { textStyle } from '@/theme';
 
 export const Fold = styled.details`
-  border-radius: ${({ theme }) => theme.radius.sm};
+  border-radius: ${({ theme }) => theme.radius.md};
   background: ${({ theme }) => theme.colors.surface};
+  box-shadow: ${({ theme }) => theme.shadow.sm};
   overflow: hidden;
 
   summary {

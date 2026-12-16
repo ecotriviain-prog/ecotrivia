@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Container, FormError, Heading, Icon, LoadError, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
-  ProductShelf, RecentlyViewed,
+  ProductShelf, RecentlyViewed, GardenGround,
 } from '@/components';
 import { useCart } from '@/context';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -368,6 +368,8 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
           />
         )}
       </Container>
+
+      <GardenGround>Grow something<br />good today</GardenGround>
 
       {!bulk && <StickyBuyBar
         product={product}

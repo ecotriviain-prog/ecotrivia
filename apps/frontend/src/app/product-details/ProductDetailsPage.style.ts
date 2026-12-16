@@ -19,7 +19,7 @@ export const Crumbs = styled.nav`
     align-items: center;
     gap: 4px;
     min-width: 0;
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.colors.textSecondary};
   }
   li + li::before { content: '›'; color: ${({ theme }) => theme.colors.outlineStrong}; }
   a { color: ${({ theme }) => theme.colors.textSecondary}; }
@@ -78,7 +78,7 @@ export const Badges = styled.div`
 export const Tagline = styled.p`
   ${textStyle('bodyLg')}
   margin: 4px 0 0;
-  color: ${({ theme }) => theme.colors.textSecondary};
+  color: ${({ theme }) => theme.colors.text};
   overflow-wrap: anywhere;
 `;
 
@@ -132,10 +132,22 @@ export const PhotoNote = styled.p`
 export const Stock = styled.p<{ $tone: 'ok' | 'low' | 'out' }>`
   ${textStyle('labelLg')}
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: ${({ theme }) => theme.space.xs};
+  padding: 6px 14px 6px 8px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme, $tone }) => ($tone === 'ok' ? theme.colors.primaryContainer : theme.colors.surfaceContainer)};
   color: ${({ theme, $tone }) =>
-    ({ ok: theme.colors.success, low: theme.colors.warning, out: theme.colors.error })[$tone]};
+    ({ ok: theme.colors.onPrimaryContainer, low: theme.colors.warning, out: theme.colors.error })[$tone]};
+  font-weight: 600;
+
+  svg {
+    padding: 3px;
+    border-radius: 50%;
+    background: ${({ theme, $tone }) => ($tone === 'ok' ? theme.colors.primary : 'transparent')};
+    color: ${({ theme, $tone }) => ($tone === 'ok' ? theme.colors.onPrimary : 'currentColor')};
+  }
 `;
 
 /** Quantity, Add to cart (grows), Buy it now. On phones Buy it now takes its own full row. */
@@ -145,7 +157,10 @@ export const BuyRow = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.space.sm};
 
-  > button { flex: 1 1 160px; border-radius: ${({ theme }) => theme.radius.pill}; }
+  > button { flex: 1 1 160px; min-height: 54px; border-radius: ${({ theme }) => theme.radius.pill}; }
+  > button:first-of-type { box-shadow: ${({ theme }) => theme.shadow.md}; }
+  /* The quantity stepper, rounded to match the buttons. */
+  > div:first-child { min-height: 54px; padding: 0 6px; border-radius: ${({ theme }) => theme.radius.pill}; border-color: ${({ theme }) => theme.colors.outlineVariant}; box-shadow: ${({ theme }) => theme.shadow.sm}; }
   ${media.sm} { > button:last-child { flex-basis: 100%; } }
 `;
 
@@ -155,7 +170,7 @@ export const PriceRow = styled.div`
   align-items: baseline;
   gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.sm};
 
-  small { ${textStyle('bodySm')} color: ${({ theme }) => theme.colors.textMuted}; }
+  small { ${textStyle('bodyMd')} color: ${({ theme }) => theme.colors.textSecondary}; }
 `;
 
 /** "Only 4 left in stock" over a short bar. */
@@ -198,7 +213,7 @@ export const Bands = styled.ul`
     align-items: center;
     gap: ${({ theme }) => theme.space.sm};
     padding: ${({ theme }) => theme.space.sm} ${({ theme }) => theme.space.md};
-    border-radius: ${({ theme }) => theme.radius.sm};
+    border-radius: ${({ theme }) => theme.radius.md};
     background: ${({ theme }) => theme.colors.tertiaryContainer};
     color: ${({ theme }) => theme.colors.onTertiaryContainer};
   }
@@ -267,7 +282,7 @@ export const Points = styled.ul`
     display: flex;
     align-items: flex-start;
     gap: ${({ theme }) => theme.space.sm};
-    color: ${({ theme }) => theme.colors.textSecondary};
+    color: ${({ theme }) => theme.colors.text};
     overflow-wrap: anywhere;
     min-width: 0;
   }

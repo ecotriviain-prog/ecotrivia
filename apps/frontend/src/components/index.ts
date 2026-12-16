@@ -51,3 +51,4 @@ export * from './cart-bar';
 export * from './quick-add-sheet';
 export * from './location-bar';
 export * from './location-sheet';
+export * from './garden-decor';

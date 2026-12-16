@@ -4,6 +4,8 @@ export const fonts = {
   headline: "'Playfair Display', Georgia, 'Times New Roman', serif",
   body: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
   label: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  /** Handwritten accent for short brand lines ("Greener Tomorrow, Together"); never for body text. */
+  script: "'Caveat', 'Segoe Script', cursive",
 } as const;
 
 interface TextStyle {

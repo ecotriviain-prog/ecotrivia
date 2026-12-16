@@ -10,7 +10,7 @@ export const Title = styled.h2`
 /** Dashed box, one row per offer. */
 export const Box = styled.div`
   border: 1.5px dashed ${({ theme }) => theme.colors.secondaryStrong};
-  border-radius: ${({ theme }) => theme.radius.md};
+  border-radius: ${({ theme }) => theme.radius.lg};
   background: ${({ theme }) => theme.colors.primaryContainer};
 `;
 

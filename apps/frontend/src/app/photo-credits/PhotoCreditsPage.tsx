@@ -5,6 +5,25 @@ import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { Count, List, Name, Page, Row } from './PhotoCreditsPage.style';
 
+/** Photos in the shop's own design (cart banner, leaves on the cart, checkout and order pages). */
+const SITE_PHOTOS = [
+  {
+    what: 'Watering can in a garden (cart banner)', thumb: '/decor/cart-hero-900.webp', author: 'Shixart1985', license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Colorful_watering_can_on_stone_edge_near_flowering_plants_in_a_sunny_garden_setting.jpg',
+  },
+  {
+    what: 'Litchi leaves (page leaves)', thumb: '/decor/leaves-corner.webp', author: 'B.navez', license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Litchi_chinensis_leaf.png',
+  },
+  {
+    what: 'Pear leaf (page leaves)', thumb: '/decor/leaf.webp', author: 'Rabe!, changes by Fmi2012', license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pear_LeafTransparent.png',
+  },
+];
+
 /** Credits shown at a time; "Load more" adds the next lot. */
 const PAGE = 48;
 
@@ -67,6 +86,29 @@ export function PhotoCreditsPage() {
         {matches.length > PAGE && (
           <LoadMore shown={shown.length} total={matches.length} noun="photo" hasMore={shown.length < matches.length}
             loading={false} onLoadMore={() => setLimit((n) => n + PAGE)} auto={false} />
+        )}
+        {!q && (
+          <>
+            <Heading level={2} variant="titleLg">Photos in the shop's design</Heading>
+            <p>
+              Cropped, resized and, for the leaves, arranged into groups by EcoTrivia. The leaf arrangements are
+              shared under the same CC BY-SA 3.0 licence as the leaf photos.
+            </p>
+            <List>
+              {SITE_PHOTOS.map((e) => (
+                <Row key={e.sourceUrl}>
+                  <img src={e.thumb} alt="" width={56} height={56} loading="lazy" />
+                  <div>
+                    <strong>{e.what}</strong>
+                    <p>
+                      Photo by <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{e.author}</a>,{' '}
+                      <a href={e.licenseUrl} target="_blank" rel="noopener noreferrer license">{e.license}</a>
+                    </p>
+                  </div>
+                </Row>
+              ))}
+            </List>
+          </>
         )}
       </Page>
     </Container>
