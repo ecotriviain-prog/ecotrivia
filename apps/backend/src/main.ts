@@ -9,7 +9,10 @@ import { HttpExceptionFilter } from './app/common/filters/http-exception.filter'
 import { PrismaExceptionFilter } from './app/common/filters/prisma-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Keeps each request's exact bytes too: Razorpay signs the webhook body as sent.
+    rawBody: true,
+  });
   // One proxy (Render / a load balancer) sits in front in production: trust exactly that hop,
   // so req.ip is the shopper's address (used by per-IP try limits) and can't be faked.
   app.set('trust proxy', 1);

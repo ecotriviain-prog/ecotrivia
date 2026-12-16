@@ -17,6 +17,7 @@ import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
 import { MediaModule } from './features/media/media.module';
 import { MenuModule } from './features/menu/menu.module';
 import { OrdersModule } from './features/orders/orders.module';
+import { PaymentsModule } from './features/payments/payments.module';
 import { ProductsModule } from './features/products/products.module';
 import { ReviewsModule } from './features/reviews/reviews.module';
 import { EnquiriesModule } from './features/enquiries/enquiries.module';
@@ -38,6 +39,7 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     ProductsModule,
     CartModule,
     OrdersModule,
+    PaymentsModule,
     ReviewsModule,
     EnquiriesModule,
     NewsletterModule,

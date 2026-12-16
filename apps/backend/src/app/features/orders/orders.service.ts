@@ -1,6 +1,6 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { cleanGiftMessage, GIFT_NOTE_MAX, Order, ShippingAddress } from '@ecotrivia/shared-utility';
+import { cleanGiftMessage, GIFT_NOTE_MAX, isOnlinePayment, Order, ShippingAddress, UNPAID_ORDER_MINUTES } from '@ecotrivia/shared-utility';
 import { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
@@ -9,6 +9,7 @@ import { MailService } from '../../mail/mail.service';
 import { StorageService } from '../../storage/storage.service';
 import { CartService } from '../cart/cart.service';
 import { CouponsService } from '../coupons/coupons.service';
+import { PaymentsService } from '../payments/payments.service';
 import { SettingsService } from '../settings/settings.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
@@ -16,7 +17,7 @@ export const WITH_ITEMS = { items: { orderBy: { lineNo: 'asc' } } } satisfies Pr
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
 
 @Injectable()
-export class OrdersService {
+export class OrdersService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cart: CartService,
@@ -24,7 +25,23 @@ export class OrdersService {
     private readonly storage: StorageService,
     private readonly coupons: CouponsService,
     private readonly settings: SettingsService,
+    private readonly payments: PaymentsService,
   ) {}
+
+  /** Online orders are confirmed by email once paid; unpaid ones get a cancellation note. */
+  onModuleInit() {
+    this.payments.onPaid(async (id) => this.mail.sendOrderPlaced(await this.load(id)));
+    this.payments.onExpired(async (id) =>
+      this.mail.sendOrderCancelled(await this.load(id), {
+        reason: `Payment wasn’t completed within ${UNPAID_ORDER_MINUTES} minutes, so the items went back on the shelf.`,
+        refund: false,
+      }),
+    );
+  }
+
+  private async load(id: string): Promise<Order> {
+    return this.toOrder(await this.prisma.order.findUniqueOrThrow({ where: { id }, include: WITH_ITEMS }));
+  }
 
   /**
    * Places an order in one transaction: reserve stock (fails if any line is short),
@@ -33,6 +50,10 @@ export class OrdersService {
   async create(dto: CreateOrderDto, user?: AuthUser): Promise<Order> {
     const cart = await this.cart.get(dto.cartId);
     if (cart.items.length === 0) throw new BadRequestException('Your cart is empty');
+    const online = isOnlinePayment(dto.paymentMethod);
+    if (online && !this.payments.online) {
+      throw new BadRequestException('Online payment isn’t available right now. Please choose cash on delivery.');
+    }
     // Delivery is decided on the items before the discount, so a code never adds a delivery fee.
     const coupon = dto.couponCode?.trim() ? await this.coupons.resolve(dto.couponCode, cart.subtotal) : undefined;
     const discount = coupon?.discount ?? 0;
@@ -70,7 +91,7 @@ export class OrdersService {
           giftMessage,
           shipping: cart.shipping,
           total: Math.round((cart.subtotal - discount + cart.shipping) * 100) / 100,
-          // TODO: integrate a payment gateway (e.g. Razorpay/Stripe) and set PAID on webhook.
+          // Online orders become PAID once Razorpay confirms (see PaymentsService); COD stays PENDING until delivery.
           status: 'PENDING',
           events: { create: { status: 'PENDING' } },
           items: {
@@ -96,7 +117,8 @@ export class OrdersService {
     });
 
     const order = this.toOrder(row);
-    await this.mail.sendOrderConfirmation(order);
+    // Online orders are confirmed by email once paid (see onModuleInit).
+    if (!online) this.mail.sendOrderPlaced(order);
     return order;
   }
 
@@ -150,6 +172,7 @@ export class OrdersService {
   shipping: toNumber(row.shipping) ?? 0,
   total: toNumber(row.total) ?? 0,
   status: row.status,
+  awaitingPayment: isOnlinePayment(row.paymentMethod) && row.status === 'PENDING',
   courier: row.courier ?? undefined,
   trackingNumber: row.trackingNumber ?? undefined,
   createdAt: row.createdAt.toISOString(),

@@ -1,9 +1,11 @@
 import type { AppliedCoupon, PaymentMethod, ShippingAddress } from '@ecotrivia/shared-utility';
-import { formatPrice, INDIAN_STATES } from '@ecotrivia/shared-utility';
+import { formatPrice, INDIAN_STATES, isOnlinePayment } from '@ecotrivia/shared-utility';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { useTheme } from 'styled-components';
 import { Button, Container, Field, Icon, Input, LoadError, PhoneInput, Select } from '@/components';
 import { useAuth, useAuthModal, useCart, useDeliveryLocation } from '@/context';
+import { usePaymentConfig } from '@/hooks/usePaymentConfig';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { PATHS } from '@/router/paths';
 import { newsletterApi, ordersApi } from '@/services';
@@ -11,6 +13,7 @@ import { CheckoutSummary, payable } from './components/checkout-summary';
 import { CouponField } from './components/coupon-field';
 import { DeliveryEstimate } from './components/delivery-estimate';
 import { GiftNote } from './components/gift-note';
+import { payForOrder } from './payForOrder';
 import { CheckoutSkeleton } from './components/checkout-skeleton';
 import {
   Aside, Check, Choice, Choices, Form, Layout, Problem, Section, SectionHead, Shipping, Small, SummaryBar, Three, Two,
@@ -20,10 +23,11 @@ const EMPTY_ADDRESS: ShippingAddress = {
   fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'India',
 };
 
-const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
+/** UPI and card are paid online through Razorpay, shown only while the server has its keys. */
+const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint?: string }[] = [
   { value: 'COD', label: 'Cash on delivery (COD)' },
-  { value: 'UPI', label: 'UPI' },
-  { value: 'CARD', label: 'Credit / debit card' },
+  { value: 'UPI', label: 'UPI', hint: 'Google Pay, PhonePe, Paytm or any UPI app' },
+  { value: 'CARD', label: 'Card, netbanking or wallet', hint: 'Secured by Razorpay' },
 ];
 
 /**
@@ -37,6 +41,8 @@ export function CheckoutPage() {
   const { openAuth } = useAuthModal();
   const navigate = useNavigate();
   const settings = useStoreSettings();
+  const paymentConfig = usePaymentConfig();
+  const theme = useTheme();
   const [email, setEmail] = useState(user?.email ?? '');
   const [news, setNews] = useState(false);
   // The "Delivering to" place (phone location or PIN) starts the city, state and PIN code.
@@ -75,6 +81,8 @@ export function CheckoutPage() {
   const set = (key: keyof ShippingAddress) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setAddress((a) => ({ ...a, [key]: e.target.value }));
   const total = payable(cart, coupon);
+  const options = PAYMENT_OPTIONS.filter((o) => !isOnlinePayment(o.value) || paymentConfig?.online);
+  const online = isOnlinePayment(payment);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -91,8 +99,19 @@ export function CheckoutPage() {
       });
       // Only when ticked; a failed sign-up never gets in the way of the order.
       if (news) void newsletterApi.subscribe({ email, source: 'CHECKOUT' }).catch(() => undefined);
+      // Online: the order is saved (stock held); pay now, or later from the order page.
+      // A payment problem is shown there, since the order already exists.
+      let paymentError: string | undefined;
+      if (isOnlinePayment(order.paymentMethod)) {
+        try {
+          const paid = await payForOrder(order.id, order.paymentMethod, theme.colors.primary);
+          if (!paid.paid) paymentError = paid.error;
+        } catch (err) {
+          paymentError = (err as Error).message;
+        }
+      }
       // Leave checkout first: an emptied cart here would bounce the shopper to the cart page.
-      navigate(PATHS.orderSuccess(order.id), { replace: true });
+      navigate(PATHS.orderSuccess(order.id), { replace: true, state: paymentError ? { paymentError } : undefined });
       void refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -178,10 +197,10 @@ export function CheckoutPage() {
           <Section aria-labelledby="co-payment">
             <SectionHead><h2 id="co-payment">Payment</h2></SectionHead>
             <Choices role="radiogroup" aria-labelledby="co-payment">
-              {PAYMENT_OPTIONS.map((o) => (
+              {options.map((o) => (
                 <Choice key={o.value} $checked={payment === o.value}>
                   <input type="radio" name="payment" value={o.value} checked={payment === o.value} onChange={() => setPayment(o.value)} />
-                  <span>{o.label}</span>
+                  <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>
                 </Choice>
               ))}
             </Choices>
@@ -193,7 +212,7 @@ export function CheckoutPage() {
           <CheckoutSummary cart={cart} coupon={coupon} couponField={couponField} />
           {error && <Problem role="alert"><Icon name="alert" size={18} /> {error}</Problem>}
           <Button type="submit" form="checkout" size="lg" fullWidth disabled={submitting}>
-            {submitting ? 'Placing order…' : `Place order · ${formatPrice(total)}`}
+            {submitting ? (online ? 'Waiting for payment…' : 'Placing order…') : `${online ? 'Pay' : 'Place order'} · ${formatPrice(total)}`}
           </Button>
         </Aside>
       </Layout>

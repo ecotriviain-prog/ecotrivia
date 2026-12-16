@@ -10,6 +10,7 @@ import {
 import type { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
+import { MailService } from '../../mail/mail.service';
 import { AdminOrderQueryDto, OrderStatusDto } from './dto/admin-order.dto';
 import { OrdersService, WITH_ITEMS } from './orders.service';
 
@@ -25,6 +26,7 @@ export class AdminOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly mail: MailService,
   ) {}
 
   async list(query: AdminOrderQueryDto): Promise<AdminOrderList> {
@@ -112,7 +114,16 @@ export class AdminOrdersService {
       }
       await tx.orderEvent.create({ data: { orderId: id, status: dto.status, note: dto.note ?? null, actor } });
     });
-    return this.get(id);
+    const order = await this.get(id);
+
+    // Tell the shopper (sent in the background; a mail problem never undoes the change).
+    if (dto.status === 'SHIPPED') this.mail.sendOrderShipped(order);
+    if (dto.status === 'DELIVERED') this.mail.sendOrderDelivered(order);
+    if (dto.status === 'CANCELLED') {
+      // Paid online before cancelling: the money has to go back (refund it in the Razorpay dashboard).
+      this.mail.sendOrderCancelled(order, { refund: row.paymentMethod !== 'COD' && row.status === 'PAID' });
+    }
+    return order;
   }
 
   async saveNote(id: string, note: string): Promise<AdminOrder> {

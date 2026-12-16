@@ -19,7 +19,7 @@ deploy/aws/deploy.sh
 
 | File | What |
 |---|---|
-| `/opt/ecotrivia/api.env` | API settings: `DATABASE_URL`, `DIRECT_URL` (RDS), `FRONTEND_URL`, `MEDIA_PUBLIC_BASE_URL`, `CLERK_SECRET_KEY`, `ADMIN_EMAILS`, `S3_BUCKET` + `S3_REGION` (images, via the instance role `ecotrivia-api-role`; or `B2_*`) |
+| `/opt/ecotrivia/api.env` | API settings: `DATABASE_URL`, `DIRECT_URL` (RDS), `FRONTEND_URL`, `MEDIA_PUBLIC_BASE_URL`, `CLERK_SECRET_KEY`, `ADMIN_EMAILS`, `S3_BUCKET` + `S3_REGION` (images, via the instance role `ecotrivia-api-role`; or `B2_*`), `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (+ `RAZORPAY_WEBHOOK_SECRET`) for online payments, `MAIL_FROM` (+ `MAIL_REPLY_TO`, `ORDER_ALERT_EMAILS`) for email via Amazon SES (the role needs `ses:SendEmail`) |
 | `/opt/ecotrivia/web.env` | `SITE_HOST` (the domain, without https://) and `VITE_CLERK_PUBLISHABLE_KEY` |
 | `/opt/ecotrivia/rds-ca.pem` | Amazon RDS certificate bundle (https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) |
 | `~/.pgpass` | RDS password for `psql` / `pg_dump` on the server |

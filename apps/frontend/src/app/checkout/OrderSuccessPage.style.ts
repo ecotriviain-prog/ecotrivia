@@ -11,13 +11,22 @@ export const Wrapper = styled.div`
   text-align: center;
 `;
 
-export const CheckMark = styled.div`
+/** Green tick when placed or paid; a quieter box while waiting for payment or when cancelled. */
+export const CheckMark = styled.div<{ $muted?: boolean }>`
   width: 80px;
   height: 80px;
   display: grid;
   place-items: center;
-  background: ${({ theme }) => theme.colors.primaryStrong};
-  color: ${({ theme }) => theme.colors.onPrimary};
+  background: ${({ theme, $muted }) => ($muted ? theme.colors.surfaceContainerHigh : theme.colors.primaryStrong)};
+  color: ${({ theme, $muted }) => ($muted ? theme.colors.text : theme.colors.onPrimary)};
+`;
+
+export const PayProblem = styled.p`
+  ${textStyle('bodyMd')}
+  display: flex;
+  gap: ${({ theme }) => theme.space.xs};
+  margin: 0;
+  color: ${({ theme }) => theme.colors.error};
 `;
 
 export const Receipt = styled.dl`

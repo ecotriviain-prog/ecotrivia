@@ -2,7 +2,17 @@ import { CartItem } from './cart';
 
 export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 
+/** CARD and UPI are paid online through Razorpay (CARD also covers netbanking and wallets). */
 export type PaymentMethod = 'COD' | 'CARD' | 'UPI';
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  COD: 'Cash on delivery',
+  UPI: 'UPI',
+  CARD: 'Card / netbanking / wallet',
+};
+
+/** Paid before delivery, through Razorpay. */
+export const isOnlinePayment = (method: PaymentMethod) => method !== 'COD';
 
 /** States and union territories, for the checkout's State list (the store delivers in India only). */
 export const INDIAN_STATES = [
@@ -43,6 +53,8 @@ export interface Order {
   shipping: number;
   total: number;
   status: OrderStatus;
+  /** An online-payment order that hasn't been paid yet (it is cancelled if left unpaid). */
+  awaitingPayment: boolean;
   /** Set when the order ships. */
   courier?: string;
   trackingNumber?: string;

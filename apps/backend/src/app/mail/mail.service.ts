@@ -1,28 +1,90 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Order, User, formatPrice } from '@ecotrivia/shared-utility';
+import { ConfigService } from '@nestjs/config';
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import { mkdir, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { Order, User } from '@ecotrivia/shared-utility';
+import { Brand, Email } from './templates/layout';
+import { adminNewOrder, orderCancelled, orderConfirmed, orderDelivered, orderShipped } from './templates/order-emails';
+import { welcome } from './templates/welcome';
 
 /**
- * Mail stub — logs instead of sending. Swap the body of `send` for a real
- * provider (SMTP / SES / Resend) later; callers don't need to change.
+ * Sends the store's emails through Amazon SES (with the server's IAM role, no keys) when MAIL_FROM
+ * is set. Without it (local dev), each email is logged and saved as an HTML file to preview.
+ * Sending never holds up or fails the action that caused it: problems are only logged.
  */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
+  private readonly brand: Brand;
+  private readonly from?: string;
+  private readonly replyTo?: string;
+  private readonly teamEmails: string[];
+  private readonly ses?: SESv2Client;
+  private readonly previewDir = join(tmpdir(), 'ecotrivia-mail');
 
-  async sendWelcome(user: User) {
-    await this.send(user.email, 'Welcome to EcoTrivia 🌱', `Hi ${user.name}, happy gardening!`);
+  constructor(config: ConfigService) {
+    this.brand = { site: (config.get<string>('frontendUrl') ?? 'http://localhost:3000').replace(/\/+$/, '') };
+    this.from = config.get<string>('mail.from');
+    this.replyTo = config.get<string>('mail.replyTo');
+    this.teamEmails = config.get<string[]>('mail.teamEmails') ?? [];
+    if (this.from) {
+      this.ses = new SESv2Client({ region: config.get<string>('mail.region') });
+      this.logger.log(`Email: Amazon SES (${config.get<string>('mail.region')}) from ${this.from}`);
+    } else {
+      this.logger.warn(`Email not sent (MAIL_FROM unset): previews are saved in ${this.previewDir}`);
+    }
   }
 
-  async sendOrderConfirmation(order: Order) {
-    await this.send(
-      order.email,
-      `Order ${order.id} confirmed`,
-      `Thanks for your order of ${order.items.length} item(s), total ${formatPrice(order.total)}${order.discount ? ` (you saved ${formatPrice(order.discount)} with ${order.couponCode})` : ''}.${order.giftMessage ? ' Your gift message will be packed with it.' : ''}`,
+  sendWelcome(user: User) {
+    this.deliver(user.email, welcome(this.brand, user));
+  }
+
+  /** Order placed (COD) or paid (online): confirmation to the shopper, a copy to the team. */
+  sendOrderPlaced(order: Order) {
+    this.deliver(order.email, orderConfirmed(this.brand, order));
+    for (const to of this.teamEmails) this.deliver(to, adminNewOrder(this.brand, order));
+  }
+
+  sendOrderShipped(order: Order) {
+    this.deliver(order.email, orderShipped(this.brand, order));
+  }
+
+  sendOrderDelivered(order: Order) {
+    this.deliver(order.email, orderDelivered(this.brand, order));
+  }
+
+  sendOrderCancelled(order: Order, opts: { reason?: string; refund: boolean }) {
+    this.deliver(order.email, orderCancelled(this.brand, order, opts));
+  }
+
+  /** Sends in the background; never throws. */
+  private deliver(to: string, email: Email) {
+    void this.send(to, email).catch((err) => this.logger.error(`Email "${email.subject}" to ${to} failed: ${(err as Error).message}`));
+  }
+
+  private async send(to: string, email: Email) {
+    if (!this.ses || !this.from) {
+      await mkdir(this.previewDir, { recursive: true });
+      const file = join(this.previewDir, `${Date.now()}-${email.subject.replace(/[^\w]+/g, '-').slice(0, 60)}.html`);
+      await writeFile(file, email.html);
+      this.logger.log(`[mail preview] to=${to} subject="${email.subject}" → ${file}`);
+      return;
+    }
+    await this.ses.send(
+      new SendEmailCommand({
+        FromEmailAddress: this.from,
+        Destination: { ToAddresses: [to] },
+        ReplyToAddresses: this.replyTo ? [this.replyTo] : undefined,
+        Content: {
+          Simple: {
+            Subject: { Data: email.subject, Charset: 'UTF-8' },
+            Body: { Html: { Data: email.html, Charset: 'UTF-8' }, Text: { Data: email.text, Charset: 'UTF-8' } },
+          },
+        },
+      }),
     );
-  }
-
-
-  private async send(to: string, subject: string, body: string) {
-    this.logger.log(`[mail] to=${to} subject="${subject}" body="${body}"`);
+    this.logger.log(`Email sent: "${email.subject}" to ${to}`);
   }
 }

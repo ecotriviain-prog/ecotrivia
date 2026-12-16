@@ -3,7 +3,7 @@ import { OrdersService } from './orders.service';
 
 const service = (giftNotes: boolean) => {
   const settings = { get: jest.fn().mockResolvedValue({ giftNotes }) };
-  const s = new OrdersService({} as never, {} as never, {} as never, {} as never, {} as never, settings as never);
+  const s = new OrdersService({} as never, {} as never, {} as never, {} as never, {} as never, settings as never, {} as never);
   return (raw?: string) => (s as unknown as { giftMessage(r?: string): Promise<string | null> }).giftMessage(raw);
 };
 

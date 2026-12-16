@@ -17,3 +17,4 @@ export * from './reviews.api';
 export * from './enquiries.api';
 export * from './newsletter.api';
 export * from './geo.api';
+export * from './payments.api';

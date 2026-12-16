@@ -25,6 +25,29 @@ export default () => ({
     /** Prefix for image URLs sent to browsers; we store only keys, so this can change freely. */
     publicBaseUrl: (process.env.MEDIA_PUBLIC_BASE_URL ?? 'http://localhost:8080/api/media').replace(/\/+$/, ''),
   },
+  /**
+   * Online payments. Without the key id and secret, checkout offers cash on delivery only.
+   * The webhook secret is the one typed when adding the webhook in the Razorpay dashboard.
+   */
+  razorpay: {
+    keyId: process.env.RAZORPAY_KEY_ID?.trim() || undefined,
+    keySecret: process.env.RAZORPAY_KEY_SECRET?.trim() || undefined,
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || undefined,
+  },
+  /**
+   * Email through Amazon SES. MAIL_FROM is the sender, e.g. "EcoTrivia <orders@ecotrivia.in>" (its domain
+   * must be verified in SES); unset = no sending, previews only. New-order alerts go to ORDER_ALERT_EMAILS
+   * (comma-separated), or ADMIN_EMAILS when that isn't set.
+   */
+  mail: {
+    from: process.env.MAIL_FROM?.trim() || undefined,
+    replyTo: process.env.MAIL_REPLY_TO?.trim() || undefined,
+    region: process.env.SES_REGION ?? 'ap-southeast-2',
+    teamEmails: (process.env.ORDER_ALERT_EMAILS ?? process.env.ADMIN_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim())
+      .filter(Boolean),
+  },
   admin: {
     /** Only these emails get ADMIN (comma-separated in ADMIN_EMAILS). */
     emails: (process.env.ADMIN_EMAILS ?? '')
