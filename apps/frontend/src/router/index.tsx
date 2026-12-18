@@ -37,6 +37,8 @@ export const router = createBrowserRouter([
       { path: '/products/:slug', lazy: page(storefront.product, (m) => m.ProductDetailsPage) },
       { path: '/cart', lazy: page(storefront.cart, (m) => m.CartPage) },
       { path: '/photo-credits', lazy: page(() => import('@/app/photo-credits'), (m) => m.PhotoCreditsPage) },
+      { path: '/privacy-policy', lazy: page(() => import('@/app/legal'), (m) => m.PrivacyPolicyPage) },
+      { path: '/terms', lazy: page(() => import('@/app/legal'), (m) => m.TermsPage) },
       { path: '/garden-services', lazy: page(() => import('@/app/garden-services'), (m) => m.GardenServicesPage) },
       { path: '/checkout', lazy: page(storefront.checkout, (m) => m.CheckoutPage) },
       { path: '/orders/:orderId/success', lazy: page(storefront.checkout, (m) => m.OrderSuccessPage) },

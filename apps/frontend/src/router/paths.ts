@@ -6,6 +6,8 @@ export const PATHS = {
   cart: '/cart',
   virtualStore: '/virtual-store',
   photoCredits: '/photo-credits',
+  privacy: '/privacy-policy',
+  terms: '/terms',
   gardenServices: '/garden-services',
   checkout: '/checkout',
   orderSuccess: (id: string) => `/orders/${id}/success`,
