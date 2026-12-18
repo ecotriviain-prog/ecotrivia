@@ -4,10 +4,13 @@ import { useStoreSettings } from '@/hooks/useStoreSettings';
 /** Used when no support email is set in Store settings. */
 export const FALLBACK_EMAIL = 'ecotriviain@gmail.com';
 
+/** The support email from Store settings, or the fallback. */
+export const useSupportEmail = () => useStoreSettings()?.support?.email ?? FALLBACK_EMAIL;
+
 /** "email us at … or call …", from the support details in Store settings. */
 export function ContactLine() {
   const support = useStoreSettings()?.support;
-  const email = support?.email ?? FALLBACK_EMAIL;
+  const email = useSupportEmail();
   return (
     <>
       email <a href={`mailto:${email}`}>{email}</a>

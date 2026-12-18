@@ -8,7 +8,7 @@ import { Count, List, Name, Page, Row } from './PhotoCreditsPage.style';
 /** Photos in the shop's own design (cart banner, leaves on the cart, checkout and order pages). */
 const SITE_PHOTOS = [
   {
-    what: 'Watering can in a garden (cart banner)', thumb: '/decor/cart-hero-900.webp', author: 'Shixart1985', license: 'CC BY 2.0',
+    what: 'Watering can in a garden (cart and privacy policy banners)', thumb: '/decor/cart-hero-900.webp', author: 'Shixart1985', license: 'CC BY 2.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Colorful_watering_can_on_stone_edge_near_flowering_plants_in_a_sunny_garden_setting.jpg',
   },

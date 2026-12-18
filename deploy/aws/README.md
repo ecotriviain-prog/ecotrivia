@@ -5,7 +5,7 @@ The storefront and the API run on one EC2 server with Docker Compose:
 - **web**: Caddy serves the built storefront and passes `/api/*` (and `api.<domain>`) to the API. HTTPS certificates are automatic.
 - **api**: the NestJS backend (`apps/backend/Dockerfile`). It runs database migrations on start.
 - **Database**: Amazon RDS PostgreSQL, reachable only from this server.
-- **Images**: still Backblaze B2, read by the API (`/api/media/*`).
+- **Images**: Amazon S3 bucket `ecotrivia-media-sydney` (ap-southeast-2), read by the API (`/api/media/*`) through the instance role. The old `B2_*` settings in `api.env` are unused: S3 wins when `S3_BUCKET` is set.
 
 ## Deploy
 
