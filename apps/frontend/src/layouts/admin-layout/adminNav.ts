@@ -74,6 +74,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: PATHS.adminHomeSections,
   },
   {
+    label: 'Plant care guides',
+    description: 'Articles that answer shoppers’ questions',
+    icon: 'sprout',
+    to: PATHS.adminGuides,
+  },
+  {
     label: 'Header menu',
     description: 'Menu bar, dropdowns and links',
     icon: 'list',

@@ -1,4 +1,4 @@
-import { filterableFields, PRODUCT_FILTERS_MAX, PRODUCT_SORTS, PRODUCT_TYPES, ProductSort } from '@ecotrivia/shared-utility';
+import { categoryPath, filterableFields, PRODUCT_FILTERS_MAX, PRODUCT_SORTS, PRODUCT_TYPES, ProductSort } from '@ecotrivia/shared-utility';
 
 /** What the shopper has chosen within a collection, as kept in the page URL. */
 export interface Choices {
@@ -36,6 +36,18 @@ export function writeChoices(p: URLSearchParams, c: Choices): URLSearchParams {
   if (c.inStock) next.set('stock', '1');
   c.filters.forEach((f) => next.append('filter', f));
   return next;
+}
+
+/**
+ * Where the shop shows these params: a category has its own page (/collections/<slug>, the
+ * category moved from the query into the path), everything else is /shop.
+ */
+export function shopLocation(p: URLSearchParams): { pathname: string; search: string } {
+  const next = new URLSearchParams(p);
+  const category = next.get('category');
+  next.delete('category');
+  const search = next.toString();
+  return { pathname: category ? categoryPath(category) : '/shop', search: search ? `?${search}` : '' };
 }
 
 /** Choices beyond the category: drives the dot on FILTER and the chips. */

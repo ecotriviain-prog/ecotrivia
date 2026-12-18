@@ -1,5 +1,5 @@
 import {
-  COMMON_FIELDS, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice,
+  COMMON_FIELDS, MAX_CART_ITEM_QUANTITY, PRODUCT_BADGE_LABEL, Product, ProductDetail, formatPrice, productMeta,
 } from '@ecotrivia/shared-utility';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -38,6 +38,7 @@ import {
   Badges, Bands, Bundle, BuyRow, Crumbs, Gift, Grid, Info, Notice, PhotoNote, Points, RatingLink, PriceRow, Saving, Section, Sections, Stock, TitleRow, TitleTop,
   StockMeter, Tagline,
 } from './ProductDetailsPage.style';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 /** The common "reasons to buy" list goes inside About rather than in its own section. */
 const REASONS_TITLE = COMMON_FIELDS.find((f) => f.key === 'reasons')?.label;
@@ -117,10 +118,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
     };
   }, [barShown]);
 
-  useEffect(() => {
-    document.title = `${product.name} | EcoTrivia`;
-    return () => { document.title = 'EcoTrivia'; };
-  }, [product.name]);
+  usePageMeta(productMeta(product));
 
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const stock = variant?.stock ?? 0;

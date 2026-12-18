@@ -15,6 +15,7 @@ import {
 } from './ProductCard.style';
 
 /** Grid columns: 2 on phones, 3 on tablets, 4 on computers (see ProductGrid). */
+// The server preloads this image with the same srcset/sizes (apps/backend/src/app/features/seo, SIZES): change both together.
 const SIZES = '(max-width: 600px) 50vw, (max-width: 900px) 33vw, 300px';
 
 /**

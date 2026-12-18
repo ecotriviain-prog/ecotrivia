@@ -5,7 +5,7 @@ export interface HeroSlide {
   id: string;
   /** Describes the image (what its text says) for screen readers and search engines. */
   altText: string;
-  /** Where clicking the banner goes: a path (/shop?category=pots) or https:// URL. */
+  /** Where clicking the banner goes: a path (/collections/pots) or https:// URL. */
   linkUrl?: string;
   /** Smallest first. */
   desktop: MediaVariant[];

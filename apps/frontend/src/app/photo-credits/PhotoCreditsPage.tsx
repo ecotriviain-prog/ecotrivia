@@ -4,6 +4,8 @@ import { useQuery } from '@/hooks/useQuery';
 import { PATHS } from '@/router/paths';
 import { productsApi } from '@/services';
 import { Count, List, Name, Page, Row } from './PhotoCreditsPage.style';
+import { FIXED_PAGE_META } from '@ecotrivia/shared-utility';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 /** Photos in the shop's own design (cart banner, leaves on the cart, checkout and order pages). */
 const SITE_PHOTOS = [
@@ -32,6 +34,7 @@ const PAGE = 48;
  * Hundreds of entries: a search box (product, photographer or licence) and 48 at a time keep it short on phones.
  */
 export function PhotoCreditsPage() {
+  usePageMeta(FIXED_PAGE_META['/photo-credits']);
   const { data, loading, error, retry } = useQuery('photo-credits', productsApi.photoCredits);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);

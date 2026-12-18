@@ -1,5 +1,5 @@
 import type { MediaAsset, MediaVariant } from './media';
-import type { ProductType } from './product-type';
+import type { ProductFaq, ProductType } from './product-type';
 
 /** Deepest category level: category → subcategory → sub-subcategory (e.g. Plant Care › Garden Decor › Pebbles). */
 export const CATEGORY_MAX_DEPTH = 3;
@@ -20,6 +20,20 @@ export interface Category {
   image?: MediaVariant[];
 }
 
+/** Longest "about" text for a category (a few short paragraphs). */
+export const CATEGORY_ABOUT_MAX_LENGTH = 3000;
+/** Most questions on a category page. */
+export const CATEGORY_FAQ_MAX = 8;
+
+/** Text under a collection's products: about the category, then common questions. */
+export interface CategoryContent {
+  slug: string;
+  name: string;
+  /** Paragraphs split by a blank line; "" = none. */
+  about: string;
+  faqs: ProductFaq[];
+}
+
 /** A category as the admin sees it (hidden ones included). */
 export interface AdminCategory {
   id: string;
@@ -37,6 +51,8 @@ export interface AdminCategory {
   productType: ProductType | null;
   /** The admin's own photo (media kind "tile"); without one the store uses a product photo. */
   image: MediaAsset | null;
+  about: string;
+  faqs: ProductFaq[];
 }
 
 export interface CategoryInput {
@@ -51,4 +67,7 @@ export interface CategoryInput {
   productType?: ProductType | null;
   /** An uploaded "tile" image; null removes the category's own photo. */
   imageId?: string | null;
+  /** Text under its products on the collection page; "" = none. */
+  about?: string;
+  faqs?: ProductFaq[];
 }

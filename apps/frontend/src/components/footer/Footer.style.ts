@@ -30,7 +30,8 @@ export const Muted = styled.p`
   color: ${({ theme }) => theme.palette.neutral[80]};
 `;
 
-export const ColumnTitle = styled.h4`
+/** h2: each footer column is its own small section (no skipped heading levels). */
+export const ColumnTitle = styled.h2`
   ${textStyle('labelSm')}
   text-transform: uppercase;
   color: ${({ theme }) => theme.palette.secondary[80]};

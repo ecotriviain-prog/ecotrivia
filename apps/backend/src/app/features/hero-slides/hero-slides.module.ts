@@ -7,5 +7,6 @@ import { HeroSlidesService } from './hero-slides.service';
   imports: [MediaModule],
   controllers: [HeroSlidesController, AdminHeroSlidesController],
   providers: [HeroSlidesService],
+  exports: [HeroSlidesService],
 })
 export class HeroSlidesModule {}

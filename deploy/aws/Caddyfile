@@ -1,11 +1,33 @@
 # Caddy: HTTPS certificates are fetched and renewed automatically for every address below.
 # SITE_HOST comes from /opt/ecotrivia/web.env, e.g. ecotrivia.in (or 54-253-47-128.sslip.io while testing).
 
+# The single-page app's index.html, for any page address (React Router takes over).
+(app_shell) {
+	root * /srv
+	rewrite * /index.html
+	header Cache-Control "no-cache"
+	file_server {
+		status 200
+	}
+}
+
 {$SITE_HOST} {
 	encode zstd gzip
 
 	# The API, same address: the storefront calls /api/…
 	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# The sitemap is built by the API from the catalogue (see apps/backend/src/app/features/seo).
+	handle /sitemap.xml {
+		rewrite * /api/seo/sitemap.xml
+		reverse_proxy api:8080
+	}
+
+	# The product feed Google Merchant Center fetches (Shopping listings).
+	handle /merchant-feed.xml {
+		rewrite * /api/seo/merchant-feed.xml
 		reverse_proxy api:8080
 	}
 
@@ -20,17 +42,54 @@
 		header @store3d Cache-Control "public, max-age=86400"
 		@draco path /draco/*
 		header @draco Cache-Control "public, max-age=2592000"
+		# Our own copies of the web fonts: a year (a changed font gets a new file name).
+		@fonts path /fonts/*
+		header @fonts Cache-Control "public, max-age=31536000, immutable"
 		# Everything else (the page itself, on any route) always revalidates, so a new deploy shows at once.
-		@page not path /assets/* /store3d/* /draco/*
+		@page not path /assets/* /store3d/* /draco/* /fonts/*
 		header @page Cache-Control "no-cache"
 
 		header X-Content-Type-Options nosniff
 		header Referrer-Policy strict-origin-when-cross-origin
 
-		# Single-page app: unknown paths get index.html (React Router takes over).
-		try_files {path} /index.html
-		file_server
+		# Files (scripts, images, icons …) straight from disk.
+		@file {
+			file
+			not path / /index.html
+		}
+		handle @file {
+			file_server
+		}
+
+		# Every page: the API returns index.html with that page's title, description, status (404 for
+		# a missing product) and a plain-HTML copy of its content, for search engines and link previews.
+		# React Router still takes over in the browser. See apps/backend/src/app/features/seo.
+		handle {
+			rewrite * /api/seo/page
+			reverse_proxy api:8080 {
+				header_up X-Page-Path {http.request.orig_uri}
+				# The API can't render (no template): serve the plain app instead.
+				@failed status 5xx
+				handle_response @failed {
+					import app_shell
+				}
+			}
+		}
 	}
+
+	# The API is down or restarting: pages still open as the plain app.
+	handle_errors 502 503 504 {
+		@page path /api/seo/page
+		handle @page {
+			import app_shell
+		}
+	}
+}
+
+# Internal only (not published by compose.yaml): the API reads the built index.html from here.
+:8081 {
+	root * /srv
+	file_server
 }
 
 www.{$SITE_HOST} {

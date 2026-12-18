@@ -1,9 +1,11 @@
-import type { AdminCategory, Category, CategoryInput } from '@ecotrivia/shared-utility';
+import type { AdminCategory, Category, CategoryContent, CategoryInput } from '@ecotrivia/shared-utility';
 import { http } from './http';
 
 /** Storefront: active categories (from the `semantic.category_summary` view). */
 export const categoriesApi = {
   list: () => http<Category[]>('/categories'),
+  /** About text and questions shown under a collection's products. */
+  content: (slug: string) => http<CategoryContent>(`/categories/${encodeURIComponent(slug)}/content`),
 };
 
 /** Admin: every category, hidden ones included. */

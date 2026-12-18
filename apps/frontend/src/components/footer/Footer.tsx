@@ -48,7 +48,7 @@ export function Footer() {
             <ColumnTitle>Help</ColumnTitle>
             <LinkList>
               <li><Muted>Shipping & returns</Muted></li>
-              <li><Muted>Plant care guides</Muted></li>
+              <li><FooterLink to={PATHS.guides}>Plant care guides</FooterLink></li>
               <li><Muted>Contact us</Muted></li>
               <li><FooterLink to={PATHS.photoCredits}>Photo credits</FooterLink></li>
               <li><FooterLink to={PATHS.privacy}>Privacy policy</FooterLink></li>

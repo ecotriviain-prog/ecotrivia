@@ -8,6 +8,7 @@ export * from './orders';
 export * from './coupons';
 export * from './settings';
 export * from './size-guides';
+export * from './guides';
 export * from './home-sections';
 export * from './reviews';
 export * from './enquiries';

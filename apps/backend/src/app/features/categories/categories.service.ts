@@ -2,17 +2,27 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import {
   AdminCategory,
   Category,
+  CategoryContent,
   CATEGORY_MAX_DEPTH,
   effectiveProductType,
   PRODUCT_TYPE_SPECS,
+  ProductFaq,
   ProductType,
   slugify,
 } from '@ecotrivia/shared-utility';
-import type { CategorySummary } from '../../../generated/prisma/client';
+import { Prisma, type CategorySummary } from '../../../generated/prisma/client';
 import { MediaService } from '../media/media.service';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
+
+/** Stored questions, keeping only well-formed { question, answer } pairs. */
+const asFaqs = (value: unknown): ProductFaq[] =>
+  Array.isArray(value)
+    ? value
+        .filter((f): f is ProductFaq => typeof f?.question === 'string' && typeof f?.answer === 'string')
+        .map(({ question, answer }) => ({ question, answer }))
+    : [];
 
 /**
  * Store reads come from `semantic.category_summary` (visible categories only, counts
@@ -49,6 +59,13 @@ export class CategoriesService {
     const row = await this.prisma.categorySummary.findUnique({ where: { slug } });
     if (!row) throw new NotFoundException(`Category "${slug}" not found`);
     return this.toCategory(row, row.imageVariants as unknown as StoredPhoto | null);
+  }
+
+  /** About text and questions for a visible category's page (404 when hidden or unknown). */
+  async content(slug: string): Promise<CategoryContent> {
+    const row = await this.prisma.categoryContent.findUnique({ where: { slug } });
+    if (!row) throw new NotFoundException(`Category "${slug}" not found`);
+    return { slug: row.slug, name: row.name, about: row.about, faqs: asFaqs(row.faqs) };
   }
 
   /** The category plus every visible category below it: what "shop this category" should list. */
@@ -99,6 +116,8 @@ export class CategoriesService {
       childCount: r._count.children,
       productType: r.productType,
       image: r.image ? this.media.toAsset(r.image) : null,
+      about: r.about,
+      faqs: asFaqs(r.faqs),
     }));
   }
 
@@ -119,6 +138,8 @@ export class CategoriesService {
         isActive: dto.isActive ?? true,
         productType: dto.productType ?? null,
         imageId: dto.imageId ?? null,
+        about: dto.about ?? '',
+        faqs: (dto.faqs ?? []) as unknown as Prisma.InputJsonValue,
         sortOrder: (last._max.sortOrder ?? -1) + 1,
       },
     });
@@ -153,6 +174,8 @@ export class CategoriesService {
         isActive: dto.isActive,
         productType: dto.productType === undefined ? undefined : (dto.productType ?? null),
         imageId: dto.imageId === undefined ? undefined : dto.imageId,
+        about: dto.about,
+        faqs: dto.faqs === undefined ? undefined : (dto.faqs as unknown as Prisma.InputJsonValue),
         sortOrder,
       },
     });

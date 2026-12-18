@@ -22,3 +22,4 @@ export * from './payment';
 export * from './wishlist';
 export * from './address';
 export * from './returns';
+export * from './guide';

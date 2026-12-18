@@ -46,8 +46,8 @@ export function GardenGround({ children }: { children?: ReactNode }) {
         <path d="M0 110C220 60 420 70 640 104S1080 150 1440 84V200H0z" fill="url(#gg-back)" />
         <path d="M0 150C260 112 520 120 760 146S1180 172 1440 132V200H0z" fill="url(#gg-front)" />
       </Hills>
-      <GroundLeaves src={DECOR.groundLeft} alt="" aria-hidden $side="left" />
-      <GroundLeaves src={DECOR.groundRight} alt="" aria-hidden $side="right" />
+      <GroundLeaves src={DECOR.groundLeft} alt="" aria-hidden loading="lazy" $side="left" />
+      <GroundLeaves src={DECOR.groundRight} alt="" aria-hidden loading="lazy" $side="right" />
       {children && <Line>{children}</Line>}
     </Ground>
   );

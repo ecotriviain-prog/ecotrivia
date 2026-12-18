@@ -8,6 +8,8 @@ import { ContactLine } from './contact';
 import { LegalHero } from './LegalHero';
 import { Badge, Page } from './LegalPage.style';
 import { Card, Grid, Leaf, Points } from './TermsPage.style';
+import { FIXED_PAGE_META } from '@ecotrivia/shared-utility';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 export const TERMS_UPDATED = '18 December 2026';
 
@@ -16,6 +18,7 @@ export const TERMS_UPDATED = '18 December 2026';
  * come from Store settings, so these terms never promise more than the store offers.
  */
 export function TermsPage() {
+  usePageMeta(FIXED_PAGE_META['/terms']);
   const settings = useStoreSettings();
   const fee = settings?.delivery.fee;
   const freeOver = settings?.delivery.freeOver;

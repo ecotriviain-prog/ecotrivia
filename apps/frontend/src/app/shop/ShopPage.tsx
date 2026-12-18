@@ -1,6 +1,6 @@
-import { COLLECTION_SECTION_PAGES, PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ecotrivia/shared-utility';
+import { collectionHeading, collectionMeta, COLLECTION_SECTION_PAGES, NOT_FOUND_META, PRODUCT_SORT_LABEL, PRODUCT_SORTS } from '@ecotrivia/shared-utility';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button, CategoryBand, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
 } from '@/components';
@@ -9,12 +9,14 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useQuery } from '@/hooks/useQuery';
 import { categoriesApi, productsApi } from '@/services';
 import { breakpoints } from '@/theme';
-import { choiceCount, Choices, readChoices, readSort, writeChoices } from './choices';
+import { choiceCount, Choices, readChoices, readSort, shopLocation, writeChoices } from './choices';
 import { ActiveFilters } from './components/active-filters';
+import { CategoryAbout } from './components/category-about';
 import { FilterDrawer } from './components/filter-drawer';
 import { SortSheet } from './components/sort-sheet';
 import { Bar, Circles, Dot, FilterButton, Page, Results, SortLabel, TitleBlock } from './ShopPage.style';
 import { useProductFeed } from './useProductFeed';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 /** Skeleton cards on a first load, and at the end of the grid while the next page loads. */
 const FIRST_LOAD_SKELETONS = 8;
@@ -30,9 +32,26 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
  * refresh or shared link shows the same list, and Back from a product returns to the same spot.
  */
 export function ShopPage() {
-  const [params, setParams] = useSearchParams();
+  const { slug } = useParams();
+  const [params] = useSearchParams();
+  // Old category links (/shop?category=x) still work: they move to the category's own page.
+  if (!slug && params.get('category')) return <Navigate to={shopLocation(params)} replace />;
+  return <Collection slug={slug} />;
+}
+
+/** The shop for /shop (everything, a search, the sale) or /collections/<slug> (one category). */
+function Collection({ slug }: { slug?: string }) {
+  const [urlParams, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const phone = useMediaQuery(`(max-width: ${breakpoints.sm}px)`);
+  const navigate = useNavigate();
+  // The category is in the path; the rest of the page reads it as one more choice, like ?category= was.
+  const urlQs = urlParams.toString();
+  const params = useMemo(() => {
+    const p = new URLSearchParams(urlQs);
+    if (slug) p.set('category', slug);
+    return p;
+  }, [urlQs, slug]);
   const qs = params.toString();
   const choices = useMemo(() => readChoices(new URLSearchParams(qs)), [qs]);
   const sort = readSort(params);
@@ -49,8 +68,10 @@ export function ShopPage() {
   // The collection the page was opened on: the drawer's "All" category returns here. Changes made
   // from this page (filters, sort, pages) carry state.inCollection; any other visit starts afresh.
   const location = useLocation();
-  const [baseCategory, setBaseCategory] = useState(choices.category);
-  const inCollection = !!(location.state as { inCollection?: boolean } | null)?.inCollection;
+  const state = location.state as { inCollection?: boolean; base?: string } | null;
+  const inCollection = !!state?.inCollection;
+  // Moving between /shop and a category's page starts a new page: the collection it began on comes along.
+  const [baseCategory, setBaseCategory] = useState(inCollection && state && 'base' in state ? state.base : choices.category);
   useEffect(() => {
     if (!inCollection) setBaseCategory(choices.category);
   }, [location.key]);
@@ -74,7 +95,7 @@ export function ShopPage() {
   // After a filter or sort change, bring the top of the list back into view if it's above the screen.
   const barRef = useRef<HTMLDivElement>(null);
   const go = (next: URLSearchParams) => {
-    setParams(next, { state: { inCollection: true }, preventScrollReset: true });
+    navigate(shopLocation(next), { state: { inCollection: true, base: baseCategory }, preventScrollReset: true });
     const bar = barRef.current;
     if (bar && bar.getBoundingClientRect().top < 0) {
       bar.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
@@ -106,7 +127,13 @@ export function ShopPage() {
     return activeCategory.parentId ? withProducts(categories.filter((c) => c.parentId === activeCategory.parentId)) : [];
   }, [categories, activeCategory, choices.category, search, sale]);
 
-  const title = search ? `Search: “${search}”` : activeCategory?.name ?? (sale ? 'Clearance Sale' : 'All products');
+  const title = collectionHeading({ category: activeCategory, search, sale });
+  // Until the categories arrive, a category's name isn't known; an unknown one is a missing page (as on the server).
+  usePageMeta(
+    !choices.category || search ? collectionMeta({ search, sale, page })
+      : activeCategory ? collectionMeta({ category: activeCategory, search, sale, page })
+      : categories ? NOT_FOUND_META : undefined,
+  );
   const filtered = choiceCount(choices) > 0 || choices.category !== baseCategory;
 
   const sectionPage = baseCategory ? COLLECTION_SECTION_PAGES[baseCategory] : undefined;
@@ -196,6 +223,8 @@ export function ShopPage() {
           <LoadMore shown={feed.items.length} total={feed.total} noun="product" hasMore={hasMore}
             loading={loadingMore} error={moreError} onLoadMore={loadMore} />
         )}
+        {/* A collection's own page (not a search within it): its about text and questions. */}
+        {slug && !search && <CategoryAbout slug={slug} />}
       </Page>
 
       <FilterDrawer open={filtersOpen} onClose={() => setFiltersOpen(false)} scope={scope} applied={choices} onApply={apply} />

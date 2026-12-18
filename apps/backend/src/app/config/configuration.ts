@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 export default () => ({
   port: parseInt(process.env.PORT ?? '8080', 10),
   databaseUrl: process.env.DATABASE_URL,
@@ -47,6 +49,13 @@ export default () => ({
       .split(',')
       .map((e) => e.trim())
       .filter(Boolean),
+  },
+  seo: {
+    /**
+     * The storefront's built index.html, which pages are rendered from: a URL on the server
+     * (compose.yaml sets http://web:8081/index.html), else a file (default: the storefront's own build).
+     */
+    templateSource: process.env.SEO_TEMPLATE_URL?.trim() || resolve(process.cwd(), '../frontend/dist/index.html'),
   },
   admin: {
     /** Only these emails get ADMIN (comma-separated in ADMIN_EMAILS). */

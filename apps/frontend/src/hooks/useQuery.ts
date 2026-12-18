@@ -51,6 +51,26 @@ export function fetchQuery<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return e.promise as Promise<T>;
 }
 
+/**
+ * Fills the cache with the data the server put in the page (<script id="initial-data">, keyed like
+ * useQuery): the first page draws at once instead of waiting for those requests. Counted as just
+ * fetched, so it's refreshed as usual once older than a query's staleMs. Call once, before rendering.
+ */
+export function seedInitialData() {
+  const el = document.getElementById('initial-data');
+  if (!el?.textContent) return;
+  try {
+    const data = JSON.parse(el.textContent) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(data)) {
+      const e = entry(key);
+      if (e.data === undefined) Object.assign(e, { data: value, at: Date.now() });
+    }
+  } catch {
+    // A broken copy only means the app fetches as it always has.
+  }
+  el.remove();
+}
+
 /** The cached value, if any. */
 export const peekQuery = <T>(key: string): T | undefined => store.get(key)?.data as T | undefined;
 

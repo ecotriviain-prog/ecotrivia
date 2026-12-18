@@ -4,6 +4,8 @@ import { Button, Container, Heading, StatusMessage } from '@/components';
 import { HomeSections } from '@/components/page-sections';
 import { PATHS } from '@/router/paths';
 import { Empty, Intro } from './GardenServicesPage.style';
+import { COMING_SOON_ROBOTS, FIXED_PAGE_META } from '@ecotrivia/shared-utility';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 /**
  * Garden services: everything below the heading is built in /admin/home-sections (services, how it
@@ -12,6 +14,8 @@ import { Empty, Intro } from './GardenServicesPage.style';
 export function GardenServicesPage() {
   const navigate = useNavigate();
   const [count, setCount] = useState<number>();
+  // Out of search results while it only says "Coming soon" (the server does the same).
+  usePageMeta({ ...FIXED_PAGE_META['/garden-services'], ...(count === 0 && { robots: COMING_SOON_ROBOTS }) });
   return (
     <>
       <Container>

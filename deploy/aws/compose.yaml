@@ -21,6 +21,8 @@ services:
       PORT: "8080"
       # Lets Node trust the RDS certificate (pg treats sslmode=require as verify-full).
       NODE_EXTRA_CA_CERTS: /certs/rds-ca.pem
+      # The storefront's built index.html, which the API fills in for each page (SEO pre-rendering).
+      SEO_TEMPLATE_URL: http://web:8081/index.html
     volumes:
       - /opt/ecotrivia/rds-ca.pem:/certs/rds-ca.pem:ro
     expose:
@@ -42,6 +44,8 @@ services:
       args:
         VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set in /opt/ecotrivia/web.env}
     env_file: /opt/ecotrivia/web.env
+    expose:
+      - "8081" # index.html for the API only; not published on the server's address
     ports:
       - "80:80"
       - "443:443"

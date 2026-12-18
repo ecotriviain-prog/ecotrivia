@@ -7,5 +7,6 @@ import { HomeSectionsService } from './home-sections.service';
   imports: [MediaModule],
   controllers: [HomeSectionsController, AdminHomeSectionsController],
   providers: [HomeSectionsService],
+  exports: [HomeSectionsService],
 })
 export class HomeSectionsModule {}

@@ -95,7 +95,7 @@ export function HeroSlideForm({ initial, onSubmit, onCancel }: Props) {
       </Field>
 
       <Field>
-        <span>Opens when clicked <Hint>(optional: a page like /shop?category=pots, or https://…)</Hint></span>
+        <span>Opens when clicked <Hint>(optional: a page like /collections/pots, or https://…)</Hint></span>
         <Input
           value={linkUrl}
           onChange={(e) => setLinkUrl(e.target.value)}

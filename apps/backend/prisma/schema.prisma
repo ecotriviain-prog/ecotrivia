@@ -210,6 +210,10 @@ model Category {
   productType ProductType? @map("product_type")
   /// Square photo for the home page's round shortcut (media kind "tile"); without one the store uses a product photo.
   imageId     String?      @map("image_id") @db.Uuid
+  /// "About" text under the category's products (search engines read it too). Paragraphs split by a blank line; "" = none.
+  about       String       @default("")
+  /// [{ question, answer }] shown under the about text (and as FAQ structured data).
+  faqs        Json         @default("[]")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -220,6 +224,8 @@ model Category {
   /// Products from other categories listed here too ("Also show in").
   extraProducts ProductExtraCategory[]
   menuItems     MenuItem[]
+  /// Plant care guides filed under this category.
+  guides        Guide[]
 
   @@index([parentId])
   @@index([imageId])
@@ -275,6 +281,8 @@ model Product {
   wishlistedBy    WishlistItem[]
   /// "Also show in": other categories that list this product too.
   extraCategories ProductExtraCategory[]
+  /// Plant care guides that recommend this product.
+  guides          GuideProduct[]
 
   @@index([categoryId])
   @@index([sizeGuideId])
@@ -501,6 +509,7 @@ model MediaAsset {
   variantImages    ProductVariant[]  @relation("VariantImage")
   homeImages       HomeSectionItem[] @relation("HomeItemImage")
   homeMobileImages HomeSectionItem[] @relation("HomeItemMobileImage")
+  guideCovers      Guide[]           @relation("GuideCover")
 
   @@index([uploadedById])
   @@map("media_assets")
@@ -627,6 +636,83 @@ view CategorySummary {
   photoChoices  Json     @map("photo_choices")
 
   @@map("category_summary")
+  @@schema("semantic")
+}
+
+/// A plant care guide (an article at /guides/<slug>), written in Admin › Guides.
+model Guide {
+  id          String    @id @default(uuid()) @db.Uuid
+  slug        String    @unique
+  title       String
+  /// One or two sentences: under the title, on guide cards and as the search-result description.
+  summary     String
+  /// Simple formatting (see guideBlocks in shared-utility): "## " headings, "- " lists, **bold**, [links](/products/…).
+  body        String
+  /// 4 : 3 picture (media kind "promo"); without one the first recommended product's photo is used.
+  coverId     String?   @map("cover_id") @db.Uuid
+  /// The category it is filed under (breadcrumbs, "Shop …" link); optional.
+  categoryId  String?   @map("category_id") @db.Uuid
+  isPublished Boolean   @default(false) @map("is_published")
+  /// First published; kept when a guide is unpublished and published again.
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cover    MediaAsset?    @relation("GuideCover", fields: [coverId], references: [id], onDelete: SetNull)
+  category Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  products GuideProduct[]
+
+  @@index([isPublished, publishedAt])
+  @@index([coverId])
+  @@index([categoryId])
+  @@map("guides")
+  @@schema("ingestdb")
+}
+
+/// Products a guide recommends, in order (shown as cards under the article).
+model GuideProduct {
+  guideId   String @map("guide_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  position  Int    @default(0)
+
+  guide   Guide   @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([guideId, productId])
+  @@index([productId])
+  @@map("guide_products")
+  @@schema("ingestdb")
+}
+
+/// A published guide, with its cover's sizes and its category when that category is on the store.
+view GuideSummary {
+  id            String   @unique @db.Uuid
+  slug          String   @unique
+  title         String
+  summary       String
+  body          String
+  publishedAt   DateTime @map("published_at") @db.Timestamptz(3)
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz(3)
+  /// [{ width, height, key }] or null.
+  coverVariants Json?    @map("cover_variants")
+  categorySlug  String?  @map("category_slug")
+  categoryName  String?  @map("category_name")
+  /// Recommended products, in order (the service keeps only those on sale).
+  productIds    String[] @map("product_ids") @db.Uuid
+
+  @@map("guide_summary")
+  @@schema("semantic")
+}
+
+/// A visible category's about text and questions, read only by its own collection page.
+view CategoryContent {
+  slug  String @unique
+  name  String
+  about String
+  /// [{ question, answer }]
+  faqs  Json
+
+  @@map("category_content")
   @@schema("semantic")
 }
 

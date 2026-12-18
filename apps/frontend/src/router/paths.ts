@@ -1,11 +1,15 @@
+import { categoryPath, guidePath, GUIDES_PATH, productPath } from '@ecotrivia/shared-utility';
+
 export const PATHS = {
   home: '/',
   shop: '/shop',
-  category: (slug: string) => `/shop?category=${slug}`,
-  product: (slug: string) => `/products/${slug}`,
+  category: categoryPath,
+  product: productPath,
   cart: '/cart',
   virtualStore: '/virtual-store',
   photoCredits: '/photo-credits',
+  guides: GUIDES_PATH,
+  guide: guidePath,
   privacy: '/privacy-policy',
   terms: '/terms',
   gardenServices: '/garden-services',
@@ -40,4 +44,5 @@ export const PATHS = {
   adminSubscribers: '/admin/subscribers',
   adminSettings: '/admin/settings',
   adminSizeGuides: '/admin/size-guides',
+  adminGuides: '/admin/guides',
 } as const;

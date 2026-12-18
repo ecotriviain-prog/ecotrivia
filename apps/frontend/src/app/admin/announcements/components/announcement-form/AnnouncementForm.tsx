@@ -56,7 +56,7 @@ export function AnnouncementForm({ initial, onSubmit, onCancel }: Props) {
           <Input
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
-            placeholder="/shop?category=seeds or https://…"
+            placeholder="/collections/seeds or https://…"
           />
         </Field>
       </FormRow>

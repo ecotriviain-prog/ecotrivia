@@ -18,9 +18,11 @@ import {
   ProductFaq,
   ProductHighlight,
   ProductOption,
+  ProductPhoto,
   ProductSort,
   ProductStoryBlock,
   ProductType,
+  ProductVariant,
 } from '@ecotrivia/shared-utility';
 import { Prisma } from '../../../generated/prisma/client';
 import { toNumber } from '../../database/db-utils';
@@ -66,6 +68,21 @@ export function parseFilters(raw: string[] = []): Map<string, AttrValue[]> {
 
 /** A row's detail matches one of the chosen values. */
 const matches = (attrs: Record<string, unknown>, key: string, values: AttrValue[]) => values.includes(attrs?.[key] as AttrValue);
+
+/** A product as the Merchant Center feed needs it (see feedProducts). */
+export interface FeedProduct {
+  id: string;
+  slug: string;
+  name: string;
+  type: ProductType;
+  categoryId: string;
+  description: string;
+  /** Sold by quote request only: not buyable online, so left out of shopping feeds. */
+  bulkOnly: boolean;
+  options: ProductOption[];
+  variants: ProductVariant[];
+  photos: ProductPhoto[];
+}
 
 const RELATED_COUNT = 8;
 const FEATURED_COUNT = 12;
@@ -239,6 +256,46 @@ export class ProductsService {
       take: FEATURED_COUNT,
     });
     return this.rated(rows.map(this.card));
+  }
+
+  /** Every product on the store, for the sitemap: its address, category, last change and photos. */
+  async sitemapEntries(): Promise<{ slug: string; categoryId: string; updatedAt: Date; photos: Product['photos'] }[]> {
+    const rows = await this.prisma.productCatalog.findMany({
+      where: this.onStore(await this.categories.visibleIds()),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((r) => ({ slug: r.slug, categoryId: r.categoryId, updatedAt: r.updatedAt, photos: this.card(r).photos }));
+  }
+
+  /**
+   * Every product on the store with its options, photos and text, for the Google Merchant Center
+   * feed: two queries for the whole catalogue (the product page's per-product reads would be hundreds).
+   */
+  async feedProducts(): Promise<FeedProduct[]> {
+    const rows = await this.prisma.productCatalog.findMany({
+      where: this.onStore(await this.categories.visibleIds()),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const details = await this.prisma.productDetail.findMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    const byId = new Map(details.map((d) => [d.id, d]));
+    return rows.flatMap((r) => {
+      const d = byId.get(r.id);
+      if (!d) return [];
+      const images = d.images as unknown as StoredPhoto[];
+      const photoIds = images.map((p) => p.mediaId);
+      return [{
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        type: d.type,
+        categoryId: r.categoryId,
+        description: d.description,
+        bulkOnly: r.bulkOnly,
+        options: d.options as unknown as ProductOption[],
+        variants: (d.variants as unknown as StoredVariant[]).map((v) => toVariant(v, photoIds)),
+        photos: images.map((p) => toPhoto(p, (v) => this.media.urlsFor(v))),
+      }];
+    });
   }
 
   /** Which of these products are on sale now (the rest are hidden, archived or in a hidden category). */

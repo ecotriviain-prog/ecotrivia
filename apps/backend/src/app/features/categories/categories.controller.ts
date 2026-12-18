@@ -15,6 +15,12 @@ export class CategoriesController {
     return this.categories.findAll();
   }
 
+  /** About text and questions shown under the collection's products. */
+  @Get(':slug/content')
+  content(@Param('slug') slug: string) {
+    return this.categories.content(slug);
+  }
+
   @Get(':slug')
   findOne(@Param('slug') slug: string) {
     return this.categories.findBySlug(slug);

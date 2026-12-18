@@ -22,3 +22,4 @@ export * from './payments.api';
 export * from './wishlist.api';
 export * from './addresses.api';
 export * from './account.api';
+export * from './guides.api';

@@ -369,7 +369,7 @@ export function SectionForm({ initial, page, onSubmit, onCancel }: Props) {
                     <Field>
                       <span>{draft.kind === 'STORES' ? 'Map link' : 'Opens'} {!spec.itemRequired.includes('linkUrl') && <Hint>(optional)</Hint>}</span>
                       <Input value={item.linkUrl} maxLength={L.linkMax}
-                        placeholder={draft.kind === 'STORES' ? 'https://maps.google.com/…' : '/shop?category=… or https://…'}
+                        placeholder={draft.kind === 'STORES' ? 'https://maps.google.com/…' : '/collections/… or https://…'}
                         onChange={(e) => setItem(k, { linkUrl: e.target.value })} />
                     </Field>
                   )}

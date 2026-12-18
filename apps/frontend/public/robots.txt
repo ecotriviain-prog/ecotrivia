@@ -1,0 +1,25 @@
+# EcoTrivia: what search engines may crawl. https://developers.google.com/search/docs/crawling-indexing/robots/intro
+#
+# Don't block /api/: product photos are served from /api/media/, and Google reads /api/ data when it
+# renders pages with JavaScript.
+
+User-agent: *
+# One shopper's (or the admin's) pages: nothing for search results.
+Disallow: /admin
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders/
+Disallow: /login
+Disallow: /register
+Disallow: /sso-callback
+# Shop searches, sorting and filters make endless copies of the same lists. Categories, pages
+# (?category=…&page=2) and the sale (?sale=1) stay crawlable.
+Disallow: /*?*search=
+Disallow: /*?*sort=
+Disallow: /*?*filter=
+Disallow: /*?*min=
+Disallow: /*?*max=
+Disallow: /*?*stock=
+
+Sitemap: https://ecotrivia.in/sitemap.xml

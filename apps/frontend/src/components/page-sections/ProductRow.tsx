@@ -19,7 +19,7 @@ function sourceOf(s: HomeSection): { load: () => Promise<Product[]>; more: strin
     case 'CATEGORY':
       return {
         load: async () => (await productsApi.list({ category: s.categorySlug, pageSize })).items,
-        more: PATHS.category(s.categorySlug ?? ''),
+        more: s.categorySlug ? PATHS.category(s.categorySlug) : PATHS.shop,
       };
     default:
       return { load: async () => await productsApi.featured(), more: PATHS.shop };

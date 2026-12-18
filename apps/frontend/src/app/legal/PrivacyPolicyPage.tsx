@@ -8,6 +8,8 @@ import { Badge, Page } from './LegalPage.style';
 import {
   Callout, Card, CardHead, Checks, Contact, Fact, Facts, MailButton, Partner, Partners, SideNote, Split, Stack, Trio,
 } from './PrivacyPolicyPage.style';
+import { FIXED_PAGE_META } from '@ecotrivia/shared-utility';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 export const PRIVACY_UPDATED = '18 December 2026';
 
@@ -57,6 +59,7 @@ const PARTNERS: { icon: IconName; name: string; does: string }[] = [
 
 /** What the store collects, why, who it shares it with, and how shoppers control it. */
 export function PrivacyPolicyPage() {
+  usePageMeta(FIXED_PAGE_META['/privacy-policy']);
   const email = useSupportEmail();
   return (
     <>

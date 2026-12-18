@@ -1,5 +1,7 @@
 import {
   AdminCategory,
+  CATEGORY_ABOUT_MAX_LENGTH,
+  CATEGORY_FAQ_MAX,
   CATEGORY_MAX_DEPTH,
   CategoryInput,
   MediaAsset,
@@ -13,6 +15,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Field, FormError, FormRow, Input, Select, Switch, TextArea } from '@/components';
 import { adminMediaApi } from '@/services';
 import { ImageSlot } from '../../../hero-slides/components/image-slot';
+import { FaqDraft, FaqEditor, faqProblem, newFaqDraft } from '../../../products/components/faq-editor';
 import { Form, FormActions, FormIntro, FormTitle, Hint } from '../../../shared/AdminUi.style';
 import { PhotoHelp, PhotoRow, SlugPreview } from './CategoryForm.style';
 
@@ -37,6 +40,9 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [productType, setProductType] = useState<ProductType | ''>(initial?.productType ?? '');
   const [image, setImage] = useState<MediaAsset | null>(initial?.image ?? null);
+  const [about, setAbout] = useState(initial?.about ?? '');
+  const [faqs, setFaqs] = useState<FaqDraft[]>(() => (initial?.faqs ?? []).map((f) => newFaqDraft(f.question, f.answer)));
+  const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -69,6 +75,11 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (faqs.some((f) => faqProblem(f))) {
+      setShowErrors(true);
+      setError('Each question needs an answer (or remove it).');
+      return;
+    }
     setSaving(true);
     setError(undefined);
     try {
@@ -81,6 +92,10 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
         isActive,
         productType: productType || null,
         imageId: image?.id ?? null,
+        about: about.trim(),
+        faqs: faqs
+          .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
+          .filter((f) => f.question || f.answer),
       });
       saved.current = true;
     } catch (err) {
@@ -121,7 +136,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
             maxLength={60}
             required
           />
-          <SlugPreview>/shop?category={effectiveSlug || '…'}</SlugPreview>
+          <SlugPreview>/collections/{effectiveSlug || '…'}</SlugPreview>
         </Field>
         <Field>
           <span>Inside <Hint>(optional · up to {CATEGORY_MAX_DEPTH} levels)</Hint></span>
@@ -182,6 +197,25 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           )}
         </PhotoHelp>
       </PhotoRow>
+
+      <Field>
+        <span>About this category <Hint>(optional · shown under its products, and read by search engines)</Hint></span>
+        <TextArea
+          value={about}
+          onChange={(e) => setAbout(e.target.value)}
+          rows={7}
+          maxLength={CATEGORY_ABOUT_MAX_LENGTH}
+          placeholder="What's in this category, who it suits and how to choose. Leave a blank line between paragraphs."
+        />
+        <Hint>
+          Aim for 100–250 words of your own wording: the words shoppers search for, said naturally. {about.trim().split(/\s+/).filter(Boolean).length} words.
+        </Hint>
+      </Field>
+
+      <Field as="div">
+        <span>Common questions <Hint>(optional · shown after the about text)</Hint></span>
+        <FaqEditor faqs={faqs} onChange={setFaqs} showErrors={showErrors} disabled={saving} max={CATEGORY_FAQ_MAX} owner="a category" />
+      </Field>
 
       <Switch checked={isActive} onChange={setIsActive} label="Show on the store" />
 

@@ -11,6 +11,7 @@ import { CategoriesModule } from './features/categories/categories.module';
 import { CouponsModule } from './features/coupons/coupons.module';
 import { SettingsModule } from './features/settings/settings.module';
 import { SizeGuidesModule } from './features/size-guides/size-guides.module';
+import { GuidesModule } from './features/guides/guides.module';
 import { GeoModule } from './features/geo/geo.module';
 import { HomeSectionsModule } from './features/home-sections/home-sections.module';
 import { HeroSlidesModule } from './features/hero-slides/hero-slides.module';
@@ -24,6 +25,7 @@ import { EnquiriesModule } from './features/enquiries/enquiries.module';
 import { NewsletterModule } from './features/newsletter/newsletter.module';
 import { UsersModule } from './features/users/users.module';
 import { WishlistModule } from './features/wishlist/wishlist.module';
+import { SeoModule } from './features/seo/seo.module';
 import { ReturnsModule } from './features/returns/returns.module';
 import { AddressesModule } from './features/addresses/addresses.module';
 import { MailModule } from './mail/mail.module';
@@ -52,12 +54,14 @@ import { LoggerMiddleware } from './middlewares/logger.middleware';
     CouponsModule,
     SettingsModule,
     SizeGuidesModule,
+    GuidesModule,
     HomeSectionsModule,
     AnnouncementsModule,
     MenuModule,
     MediaModule,
     HeroSlidesModule,
     GeoModule,
+    SeoModule,
   ],
   controllers: [AppController],
   providers: [AppService],

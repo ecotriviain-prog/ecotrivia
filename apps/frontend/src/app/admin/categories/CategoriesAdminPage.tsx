@@ -144,7 +144,7 @@ export function CategoriesAdminPage() {
             <Glyph $small={depth > 0} aria-hidden>{c.icon}</Glyph>
             <NameText>
               <strong>{c.name}</strong>
-              <small title={`/shop?category=${c.slug}`}>
+              <small title={`/collections/${c.slug}`}>
                 {c.slug}
                 {kids > 0 && ` · ${kids} inside`}
               </small>

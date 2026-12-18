@@ -71,6 +71,7 @@ export function Gallery({ photos, name, jumpTo, jumpKey }: Props) {
             aria-label={`${i + 1} of ${photos.length}`}
             {...(i !== current && { inert: true })}
           >
+            {/* The server preloads the first photo with these sizes (backend seo SIZES.productPage): change both together. */}
             <ProductImage photo={p} sizes="(max-width: 900px) 100vw, 600px" eager={i === 0} />
           </Slide>
         ))}

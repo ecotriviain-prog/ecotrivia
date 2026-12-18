@@ -7,6 +7,7 @@ import { Arrow, Controls, Dot, PauseButton, Pip, Placeholder, Progress, Section,
 
 const AUTOPLAY_MS = 5500;
 
+// The server preloads this image with the same srcset/sizes (apps/backend/src/app/features/seo, SIZES): change both together.
 const srcSet = (variants: MediaVariant[]) => variants.map((v) => `${v.url} ${v.width}w`).join(', ');
 const largest = (variants: MediaVariant[]) => variants[variants.length - 1];
 
@@ -94,7 +95,9 @@ export function HeroCarousel({ slides, label = 'Featured offers' }: Props) {
                 height={largest(s.desktop).height}
                 alt={s.altText}
                 decoding="async"
-                // The first banner is the biggest thing on the page: fetch it first.
+                // The first banner is the biggest thing on the page: fetch it first. The others load as
+                // they come near (the browser looks ahead along the track), not with the page.
+                loading={i === 0 ? 'eager' : 'lazy'}
                 fetchPriority={i === 0 ? 'high' : 'low'}
                 draggable={false}
               />

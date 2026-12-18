@@ -1,6 +1,7 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
@@ -12,8 +13,16 @@ import {
   MaxLength,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
-import { CategoryInput, PRODUCT_TYPES, ProductType } from '@ecotrivia/shared-utility';
+import {
+  CATEGORY_ABOUT_MAX_LENGTH,
+  CATEGORY_FAQ_MAX,
+  CategoryInput,
+  PRODUCT_TYPES,
+  ProductType,
+} from '@ecotrivia/shared-utility';
+import { ProductFaqDto } from '../../products/dto/product.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) =>
@@ -66,6 +75,19 @@ export class CreateCategoryDto implements CategoryInput {
   @ValidateIf((_, v) => v !== null)
   @IsIn(PRODUCT_TYPES)
   productType?: ProductType | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(CATEGORY_ABOUT_MAX_LENGTH)
+  about?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CATEGORY_FAQ_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => ProductFaqDto)
+  faqs?: ProductFaqDto[];
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

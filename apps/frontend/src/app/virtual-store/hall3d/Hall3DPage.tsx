@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, CartDrawer, Icon, IconButton, LoadError } from '@/components';
 import { useCart } from '@/context';
+import { useDropPrerender } from '@/hooks/useDropPrerender';
 import { PATHS } from '@/router/paths';
 import { CatalogSheet } from '../components/catalog-sheet';
 import { Joystick } from '../components/joystick';
@@ -17,6 +18,8 @@ import { HallScene, Pins } from './HallScene';
 import { HdLabels } from './HdLabels';
 import { Hall, loadHall, StoreTable } from './loadHall';
 import type { WalkApi } from './WalkControls';
+import { FIXED_PAGE_META } from '@ecotrivia/shared-utility';
+import { usePageMeta } from '@/hooks/usePageMeta';
 
 type Lockable = ScreenOrientation & { lock?: (o: 'landscape') => Promise<void>; unlock?: () => void };
 const orientation = () => (typeof screen !== 'undefined' ? (screen.orientation as Lockable | undefined) : undefined);
@@ -38,6 +41,8 @@ const hasWebGL = () => {
  * subcategory tables. (The "See …" product panel and game-style controls come next.)
  */
 export function Hall3DPage() {
+  usePageMeta(FIXED_PAGE_META['/virtual-store']);
+  useDropPrerender();
   const navigate = useNavigate();
   const { cart, openCart } = useCart();
   const [hall, setHall] = useState<Hall>();
@@ -73,10 +78,6 @@ export function Hall3DPage() {
   const [sideways, setSideways] = useState<'offer' | 'turn'>();
   const instant = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
-  useEffect(() => {
-    document.title = 'Virtual store | EcoTrivia';
-    return () => { document.title = 'EcoTrivia'; };
-  }, []);
 
   useEffect(() => {
     if (!webgl) return;
