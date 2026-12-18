@@ -452,6 +452,7 @@ export class AdminProductsService {
       isFeatured: row.isFeatured,
       sizeGuideId: row.sizeGuideId ?? undefined,
       hasOrders: row._count.orderItems > 0,
+      searchTitle: row.searchTitle,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -478,6 +479,7 @@ const scalars = (dto: SaveProductDto, attributes: ProductAttributes, options: Pr
   tags: dto.tags,
   isFeatured: dto.isFeatured,
   sizeGuideId: dto.sizeGuideId ?? null,
+  searchTitle: dto.searchTitle,
   bulkPricing: bulkPricing ? (bulkPricing as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
 });
 

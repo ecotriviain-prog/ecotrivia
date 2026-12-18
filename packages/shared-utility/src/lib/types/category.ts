@@ -24,6 +24,8 @@ export interface Category {
 export const CATEGORY_ABOUT_MAX_LENGTH = 3000;
 /** Most questions on a category page. */
 export const CATEGORY_FAQ_MAX = 8;
+/** Longest search phrase for a category, e.g. "Ceramic Pots for Plants". */
+export const CATEGORY_SEARCH_PHRASE_MAX = 60;
 
 /** Text under a collection's products: about the category, then common questions. */
 export interface CategoryContent {
@@ -32,6 +34,8 @@ export interface CategoryContent {
   /** Paragraphs split by a blank line; "" = none. */
   about: string;
   faqs: ProductFaq[];
+  /** What people search for to find it (its Google title); "" = none. */
+  searchPhrase: string;
 }
 
 /** A category as the admin sees it (hidden ones included). */
@@ -53,6 +57,8 @@ export interface AdminCategory {
   image: MediaAsset | null;
   about: string;
   faqs: ProductFaq[];
+  /** What people search for to find its products, e.g. "Ceramic Pots for Plants"; "" = none. */
+  searchPhrase: string;
 }
 
 export interface CategoryInput {
@@ -70,4 +76,6 @@ export interface CategoryInput {
   /** Text under its products on the collection page; "" = none. */
   about?: string;
   faqs?: ProductFaq[];
+  /** Its collection's Google title and its products' search words; "" = none. */
+  searchPhrase?: string;
 }

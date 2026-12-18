@@ -224,19 +224,25 @@ export class SeoPagesService {
     const query = Object.assign(new QueryProductsDto(), { category: slug, search, sale: sale || undefined, sort: 'featured', page, pageSize: LIST_SIZE });
     // About text and questions: on a category's own first page (not a search within it), as in the store.
     const withAbout = !!slug && !search;
-    const [list, all, trail, content] = await Promise.all([
+    const [list, all, trail, content, related] = await Promise.all([
       this.products.findAll(query),
       category ? this.categories.findAll() : Promise.resolve([]),
       category ? this.categories.trail(category.id) : Promise.resolve([]),
       withAbout ? this.categories.content(slug).catch(() => undefined) : Promise.resolve(undefined),
+      withAbout ? this.guides.related({ category: slug }) : Promise.resolve([]),
     ]);
     const showAbout = !!content && page === 1;
     if (page > 1 && !list.items.length) return notFound();
 
-    const info = { category, search, sale, page };
+    const info = { category: category && { ...category, searchPhrase: content?.searchPhrase }, search, sale, page };
     const heading = collectionHeading(info);
 
+    // Links to nearby collections, as the store's circles: a category's subcategories, or on a
+    // subcategory with none of its own, the others beside it.
     const children = category ? all.filter((c) => c.parentId === category.id) : [];
+    const nearby = children.length || !category?.parentId
+      ? children
+      : all.filter((c) => c.parentId === category.parentId && c.id !== category.id);
     const next = page * LIST_SIZE < list.total
       ? `${slug ? categoryPath(slug) : '/shop'}?${new URLSearchParams({ ...(search && { search }), ...(sale && { sale: '1' }), page: String(page + 1) })}`
       : undefined;
@@ -251,7 +257,12 @@ export class SeoPagesService {
           ...(showAbout && content.faqs.length ? [jsonLdText(faqJsonLd(content.faqs))] : []),
         ],
       }),
-      ...(content && { data: { [`category-content:${slug}`]: content } }),
+      ...(withAbout && {
+        data: {
+          ...(content && { [`category-content:${slug}`]: content }),
+          [`related-guides:category:${slug}`]: related,
+        },
+      }),
       // The category's own photo, else its first product's.
       share: {
         type: 'website',
@@ -262,13 +273,14 @@ export class SeoPagesService {
         (trail.length ? crumbs(trail.slice(0, -1)) : '') +
         `<h1>${esc(heading)}</h1>` +
         (category?.description ? paragraphs(category.description) : '') +
-        (children.length
-          ? `<div class="pr-chips">${children.map((c) => `<a href="${esc(categoryPath(c.slug))}">${esc(c.name)}</a>`).join('')}</div>`
+        (nearby.length
+          ? `<div class="pr-chips">${nearby.map((c) => `<a href="${esc(categoryPath(c.slug))}">${esc(c.name)}</a>`).join('')}</div>`
           : '') +
         `<p>${list.total} product${list.total === 1 ? '' : 's'}</p>` +
         productList(list.items) +
         (next ? `<p><a href="${esc(next)}">Next page ›</a></p>` : '') +
-        (showAbout ? aboutBlock(content) : ''),
+        (showAbout ? aboutBlock(content) : '') +
+        (page === 1 && related.length ? `<h2>Plant care guides</h2>${guideLinks(related)}` : ''),
     };
   }
 
@@ -341,9 +353,10 @@ export class SeoPagesService {
       if (err instanceof NotFoundException) return notFound();
       throw err;
     }
-    const [settings, reviews] = await Promise.all([
+    const [settings, reviews, related] = await Promise.all([
       this.settings.forStore(),
       p.rating?.count ? this.reviews.list(slug, 'recent', 1).then((r) => r.items) : Promise.resolve([]),
+      this.guides.related({ product: slug }),
     ]);
     const origin = this.origin();
     const photo = p.photos[0];
@@ -353,7 +366,7 @@ export class SeoPagesService {
     return {
       status: 200,
       ...productMeta(p),
-      data: { [`product:${slug}`]: p },
+      data: { [`product:${slug}`]: p, [`related-guides:product:${slug}`]: related },
       preload: photoPreload(photo?.variants, SIZES.productPage),
       share: {
         type: 'product',
@@ -385,7 +398,8 @@ export class SeoPagesService {
         p.story.map((b) => `<h2>${esc(b.heading)}</h2>${paragraphs(b.text)}`).join('') +
         (p.faqs.length
           ? `<h2>Frequently asked questions</h2>${p.faqs.map((f) => `<h3>${esc(f.question)}</h3>${paragraphs(f.answer)}`).join('')}`
-          : ''),
+          : '') +
+        (related.length ? `<h2>Plant care guides</h2>${guideLinks(related)}` : ''),
     };
   }
 

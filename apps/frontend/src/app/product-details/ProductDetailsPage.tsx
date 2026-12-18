@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Container, FormError, Heading, Icon, LoadError, PriceTag, ProductImage, QuantityInput, Rating, StatusMessage,
-  ProductShelf, RecentlyViewed, GardenGround, WishlistHeart,
+  ProductShelf, RecentlyViewed, GardenGround, WishlistHeart, RelatedGuides,
 } from '@/components';
 import { useCart } from '@/context';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -359,6 +359,7 @@ function ProductView({ product, related }: { product: ProductDetail; related: Pr
         <ProductShelf title="You may also like" products={related} />
         <ReviewsSection product={product} />
         <FaqBlock faqs={product.faqs} photo={product.photos[2] ?? product.photos[0]} />
+        <RelatedGuides product={product.slug} />
         <RecentlyViewed slug={product.slug} />
         <StoryBlock name={product.name} blocks={product.story ?? []} />
 

@@ -1,9 +1,8 @@
 import { guidesMeta } from '@ecotrivia/shared-utility';
-import { Container, Heading, Loader, LoadError, StatusMessage } from '@/components';
+import { Container, GuideCard, Heading, Loader, LoadError, StatusMessage } from '@/components';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { useQuery } from '@/hooks/useQuery';
 import { guidesApi } from '@/services';
-import { GuideCard } from './components/guide-card';
 import { Grid, Intro, Page } from './GuidesPage.style';
 
 /** Every published plant care guide, newest first. */

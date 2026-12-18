@@ -2,6 +2,7 @@ import {
   AdminCategory,
   CATEGORY_ABOUT_MAX_LENGTH,
   CATEGORY_FAQ_MAX,
+  CATEGORY_SEARCH_PHRASE_MAX,
   CATEGORY_MAX_DEPTH,
   CategoryInput,
   MediaAsset,
@@ -41,6 +42,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
   const [productType, setProductType] = useState<ProductType | ''>(initial?.productType ?? '');
   const [image, setImage] = useState<MediaAsset | null>(initial?.image ?? null);
   const [about, setAbout] = useState(initial?.about ?? '');
+  const [searchPhrase, setSearchPhrase] = useState(initial?.searchPhrase ?? '');
   const [faqs, setFaqs] = useState<FaqDraft[]>(() => (initial?.faqs ?? []).map((f) => newFaqDraft(f.question, f.answer)));
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string>();
@@ -93,6 +95,7 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
         productType: productType || null,
         imageId: image?.id ?? null,
         about: about.trim(),
+        searchPhrase: searchPhrase.trim(),
         faqs: faqs
           .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
           .filter((f) => f.question || f.answer),
@@ -197,6 +200,20 @@ export function CategoryForm({ initial, parentId = null, parents, onSubmit, onCa
           )}
         </PhotoHelp>
       </PhotoRow>
+
+      <Field>
+        <span>Search phrase <Hint>(optional · what people type into Google to find these products)</Hint></span>
+        <Input
+          value={searchPhrase}
+          onChange={(e) => setSearchPhrase(e.target.value)}
+          maxLength={CATEGORY_SEARCH_PHRASE_MAX}
+          placeholder="Ceramic Pots for Plants"
+        />
+        <Hint>
+          Becomes this collection's Google title, and is added to its products' titles (“Star Ceramic Pot – {searchPhrase.trim() || 'Ceramic Pots for Plants'} at ₹499”).
+          Subcategories without their own use this one for their products.
+        </Hint>
+      </Field>
 
       <Field>
         <span>About this category <Hint>(optional · shown under its products, and read by search engines)</Hint></span>

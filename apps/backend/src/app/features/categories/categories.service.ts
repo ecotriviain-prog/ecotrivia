@@ -65,7 +65,25 @@ export class CategoriesService {
   async content(slug: string): Promise<CategoryContent> {
     const row = await this.prisma.categoryContent.findUnique({ where: { slug } });
     if (!row) throw new NotFoundException(`Category "${slug}" not found`);
-    return { slug: row.slug, name: row.name, about: row.about, faqs: asFaqs(row.faqs) };
+    return { slug: row.slug, name: row.name, about: row.about, faqs: asFaqs(row.faqs), searchPhrase: row.searchPhrase };
+  }
+
+  /**
+   * Each visible category's search words for its products' titles: its own phrase, else the nearest
+   * one up its trail ("" when none has one). Keyed by category id.
+   */
+  async searchPhrases(): Promise<Map<string, string>> {
+    const rows = await this.prisma.categoryContent.findMany({ select: { id: true, parentId: true, searchPhrase: true } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const out = new Map<string, string>();
+    for (const r of rows) {
+      let phrase = '';
+      for (let c: typeof r | undefined = r, depth = 0; c && !phrase && depth < CATEGORY_MAX_DEPTH; c = c.parentId ? byId.get(c.parentId) : undefined, depth++) {
+        phrase = c.searchPhrase.trim();
+      }
+      out.set(r.id, phrase);
+    }
+    return out;
   }
 
   /** The category plus every visible category below it: what "shop this category" should list. */
@@ -118,6 +136,7 @@ export class CategoriesService {
       image: r.image ? this.media.toAsset(r.image) : null,
       about: r.about,
       faqs: asFaqs(r.faqs),
+      searchPhrase: r.searchPhrase,
     }));
   }
 
@@ -139,6 +158,7 @@ export class CategoriesService {
         productType: dto.productType ?? null,
         imageId: dto.imageId ?? null,
         about: dto.about ?? '',
+        searchPhrase: dto.searchPhrase ?? '',
         faqs: (dto.faqs ?? []) as unknown as Prisma.InputJsonValue,
         sortOrder: (last._max.sortOrder ?? -1) + 1,
       },
@@ -175,6 +195,7 @@ export class CategoriesService {
         productType: dto.productType === undefined ? undefined : (dto.productType ?? null),
         imageId: dto.imageId === undefined ? undefined : dto.imageId,
         about: dto.about,
+        searchPhrase: dto.searchPhrase,
         faqs: dto.faqs === undefined ? undefined : (dto.faqs as unknown as Prisma.InputJsonValue),
         sortOrder,
       },

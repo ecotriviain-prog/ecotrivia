@@ -27,6 +27,7 @@ import {
   PRODUCT_OPTION_LIMITS as OL,
   ProductOption,
   ProductOptionValue,
+  PRODUCT_SEARCH_TITLE_MAX,
   PRODUCT_TAGLINE_MAX_LENGTH,
   PRODUCT_TYPES,
   ProductAttributes,
@@ -215,6 +216,10 @@ export class SaveProductDto implements ProductInput {
   @IsBoolean() isFeatured: boolean;
 
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID('4') sizeGuideId?: string | null;
+
+  /** Hand-written Google title ("" = made from the name; left out = unchanged). */
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(PRODUCT_SEARCH_TITLE_MAX)
+  searchTitle?: string;
 }
 
 export class ProductStatusDto {

@@ -114,10 +114,45 @@ export function privatePageMeta(path: string): PageMeta {
 /** "from ₹499" for a product with dearer options, else "at ₹499". */
 const priceWords = (p: { price: number; maxPrice: number }) => `${p.maxPrice > p.price ? 'from' : 'at'} ${formatPrice(p.price)}`;
 
-export function productMeta(p: { slug: string; name: string; price: number; maxPrice: number; tagline?: string; description: string }): PageMeta {
+/** What productMeta and the shopping feed need to name a product for search. */
+export interface ProductSearchWords {
+  name: string;
+  /** Hand-written title (wins over the rest). */
+  searchTitle?: string;
+  /** Its category's search words, e.g. "Ceramic Pots for Plants". */
+  searchPhrase?: string;
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** The category's search words, unless the name already says them ("Flower Seeds Combo" + "Flower Seeds"). */
+function extraPhrase(p: ProductSearchWords): string | undefined {
+  const phrase = p.searchPhrase?.trim();
+  return phrase && !` ${squash(p.name)} `.includes(` ${squash(phrase)} `) ? phrase : undefined;
+}
+
+/**
+ * A product's name as search engines and shopping listings should read it: the hand-written title,
+ * else the name and its category's search words ("Star Ceramic Pot – Ceramic Pots for Plants").
+ */
+export function productSearchName(p: ProductSearchWords): string {
+  const own = p.searchTitle?.trim();
+  if (own) return own;
+  const phrase = extraPhrase(p);
+  return phrase ? `${p.name} – ${phrase}` : p.name;
+}
+
+export function productMeta(
+  p: ProductSearchWords & { slug: string; price: number; maxPrice: number; tagline?: string; description: string },
+): PageMeta {
   const intro = p.tagline ? `${p.tagline}. ${p.description}` : p.description;
+  const own = p.searchTitle?.trim();
+  const phrase = extraPhrase(p);
+  const title = own
+    ? `${own} – ${p.maxPrice > p.price ? 'from ' : ''}${formatPrice(p.price)}`
+    : phrase ? `${p.name} – ${phrase} ${priceWords(p)}` : `${p.name} – Buy Online ${priceWords(p)}`;
   return {
-    title: withSite(`${p.name} – Buy Online ${priceWords(p)}`),
+    title: withSite(title),
     canonical: productPath(p.slug),
     description: metaSummary(`${p.name}: ${intro}`),
   };
@@ -139,7 +174,8 @@ export function guideMeta(g: { slug: string; title: string; summary: string }): 
 
 /** What a collection is: one category, the sale, a search or everything. */
 export interface CollectionInfo {
-  category?: { slug: string; name: string; description?: string };
+  /** searchPhrase: what people search for to find it, used as its title (else its name). */
+  category?: { slug: string; name: string; description?: string; searchPhrase?: string };
   search?: string;
   sale?: boolean;
   /** 1 = first page (not shown in the title). */
@@ -162,9 +198,9 @@ export function collectionMeta(c: CollectionInfo): PageMeta {
       robots: NOINDEX_FOLLOW,
     };
   } else if (c.category) {
-    const { name, description } = c.category;
+    const { name, description, searchPhrase } = c.category;
     meta = {
-      title: `${name} | Shop Online at ${SITE_NAME}`,
+      title: `${searchPhrase?.trim() || name} | Shop Online at ${SITE_NAME}`,
       description: metaSummary(description?.trim() || `Buy ${name.toLowerCase()} online at EcoTrivia. Healthy plants and quality garden supplies, delivered to your door.`),
     };
   } else if (c.sale) {

@@ -11,6 +11,7 @@ import {
   MediaAsset,
   PRODUCT_BADGE_LABEL,
   PRODUCT_LIMITS,
+  PRODUCT_SEARCH_TITLE_MAX,
   PRODUCT_TAGLINE_MAX_LENGTH,
   PRODUCT_TYPE_SPECS,
   PRODUCT_TYPES,
@@ -18,6 +19,7 @@ import {
   ProductInput,
   ProductStatus,
   ProductType,
+  productSearchName,
   slugify,
 } from '@ecotrivia/shared-utility';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -57,6 +59,8 @@ interface Draft {
   /** '' until a category (or, for a mixed category, the admin) decides it. */
   type: ProductType | '';
   tagline: string;
+  /** Hand-written Google title ('' = made from the name and the category's search phrase). */
+  searchTitle: string;
   attrs: AttributeDrafts;
   faqs: FaqDraft[];
   /** "More about" article blocks. */
@@ -88,6 +92,7 @@ const emptyDraft = (): Draft => ({
   name: '',
   type: '',
   tagline: '',
+  searchTitle: '',
   attrs: {},
   faqs: [],
   story: [],
@@ -113,6 +118,7 @@ const toDraft = (p: AdminProduct): Draft => {
     name: p.name,
     type: p.type,
     tagline: p.tagline ?? '',
+    searchTitle: p.searchTitle,
     attrs: toAttributeDrafts(fieldsFor(p.type), p.attributes),
     faqs: p.faqs.map((f) => newFaqDraft(f.question, f.answer)),
     story: (p.story ?? []).map((b) => newStoryDraft(b.heading, b.text)),
@@ -142,6 +148,7 @@ const toInput = (d: Draft): ProductInput => ({
   name: d.name.trim(),
   type: d.type as ProductType, // problemsOf stops a save without one
   tagline: d.tagline.trim() || null,
+  searchTitle: d.searchTitle.trim(),
   attributes: checkedAttributes(d).value,
   story: d.story
     .map((b) => ({ heading: b.heading.trim(), text: b.text.trim() }))
@@ -281,6 +288,14 @@ export function ProductEditPage() {
   /** The type a category gives its products; undefined = mixed category, the admin picks. */
   const typeOf = (categoryId: string) => effectiveProductType(categoryId, categories ?? []);
   const categoryType = draft.categoryId ? typeOf(draft.categoryId) : undefined;
+  /** Search words from the category, or the nearest one above with some (as the store uses them). */
+  const searchPhrase = useMemo(() => {
+    const byId = new Map((categories ?? []).map((c) => [c.id, c]));
+    for (let c = byId.get(draft.categoryId); c; c = c.parentId ? byId.get(c.parentId) : undefined) {
+      if (c.searchPhrase.trim()) return c.searchPhrase.trim();
+    }
+    return '';
+  }, [categories, draft.categoryId]);
 
   /** Switch type, asking first if that throws away details already filled in. */
   const switchType = (next: ProductType | '', patch: Partial<Draft>) => {
@@ -448,6 +463,22 @@ export function ProductEditPage() {
             <Field>
               <span>Tagline <Hint>(optional · one line under the name, e.g. “Thrives on neglect”)</Hint></span>
               <Input value={draft.tagline} onChange={(e) => set('tagline', e.target.value)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+            </Field>
+            <Field>
+              <span>Google title <Hint>(optional · the words people search for, e.g. “Snake Plant (Sansevieria) – Air Purifying Indoor Plant”)</Hint></span>
+              <Input
+                value={draft.searchTitle}
+                onChange={(e) => set('searchTitle', e.target.value)}
+                maxLength={PRODUCT_SEARCH_TITLE_MAX}
+                placeholder={productSearchName({ name: draft.name.trim() || 'Product name', searchPhrase })}
+              />
+              <Hint>
+                {draft.searchTitle.trim()
+                  ? `Google shows about 60 characters: ${draft.searchTitle.trim().length} used. The price is added after it.`
+                  : searchPhrase
+                    ? `Left empty, Google sees the name with “${searchPhrase}” from the category's search phrase, and the price.`
+                    : 'Left empty, Google sees the name and the price. Give the category a search phrase to add search words to all its products.'}
+              </Hint>
             </Field>
             <Field>
               <span>Description <Hint>(plain text; a blank line starts a new paragraph)</Hint></span>

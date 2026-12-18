@@ -5,6 +5,9 @@ import { http } from './http';
 export const guidesApi = {
   list: () => http<GuideCard[]>('/guides'),
   bySlug: (slug: string) => http<Guide>(`/guides/${encodeURIComponent(slug)}`),
+  /** Guides for a product's page or a collection's (best match first, at most three). */
+  related: ({ product, category }: { product?: string; category?: string }) =>
+    http<GuideCard[]>(`/guides/related?${new URLSearchParams(product ? { product } : { category: category ?? '' })}`),
 };
 
 /** Admin: every guide, drafts included. */

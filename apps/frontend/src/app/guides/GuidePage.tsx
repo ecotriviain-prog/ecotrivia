@@ -1,13 +1,12 @@
 import type { Guide } from '@ecotrivia/shared-utility';
 import { guideMeta, NOT_FOUND_META } from '@ecotrivia/shared-utility';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Container, Loader, LoadError, ProductShelf, srcSetOf, StatusMessage } from '@/components';
+import { Button, Container, GuideCard, Loader, LoadError, ProductShelf, srcSetOf, StatusMessage } from '@/components';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { useQuery } from '@/hooks/useQuery';
 import { PATHS } from '@/router/paths';
 import { guidesApi, HttpError } from '@/services';
 import { GuideBody } from './components/guide-body';
-import { GuideCard } from './components/guide-card';
 import { Article, Cover, Crumbs, Header, Meta, More, MoreGrid, ShopLink } from './GuidePage.style';
 
 /** Cover width in the article column. */

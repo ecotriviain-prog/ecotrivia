@@ -2,7 +2,7 @@ import { collectionHeading, collectionMeta, COLLECTION_SECTION_PAGES, NOT_FOUND_
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Button, CategoryBand, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, Select, StatusMessage, Text,
+  Button, CategoryBand, Container, Heading, Icon, LoadMore, ProductCard, ProductCardSkeleton, ProductGrid, RelatedGuides, Select, StatusMessage, Text,
 } from '@/components';
 import { HomeSections } from '@/components/page-sections';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -129,9 +129,12 @@ function Collection({ slug }: { slug?: string }) {
 
   const title = collectionHeading({ category: activeCategory, search, sale });
   // Until the categories arrive, a category's name isn't known; an unknown one is a missing page (as on the server).
+  // Its search phrase titles the page (as on the server); the about text below reads the same data.
+  const contentSlug = activeCategory && !search ? activeCategory.slug : undefined;
+  const { data: content } = useQuery(contentSlug ? `category-content:${contentSlug}` : null, () => categoriesApi.content(contentSlug!));
   usePageMeta(
     !choices.category || search ? collectionMeta({ search, sale, page })
-      : activeCategory ? collectionMeta({ category: activeCategory, search, sale, page })
+      : activeCategory ? collectionMeta({ category: { ...activeCategory, searchPhrase: content?.searchPhrase }, search, sale, page })
       : categories ? NOT_FOUND_META : undefined,
   );
   const filtered = choiceCount(choices) > 0 || choices.category !== baseCategory;
@@ -225,6 +228,7 @@ function Collection({ slug }: { slug?: string }) {
         )}
         {/* A collection's own page (not a search within it): its about text and questions. */}
         {slug && !search && <CategoryAbout slug={slug} />}
+        {slug && !search && <RelatedGuides category={slug} />}
       </Page>
 
       <FilterDrawer open={filtersOpen} onClose={() => setFiltersOpen(false)} scope={scope} applied={choices} onApply={apply} />

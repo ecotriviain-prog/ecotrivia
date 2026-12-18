@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import {
   CATEGORY_ABOUT_MAX_LENGTH,
+  CATEGORY_SEARCH_PHRASE_MAX,
   CATEGORY_FAQ_MAX,
   CategoryInput,
   PRODUCT_TYPES,
@@ -88,6 +89,13 @@ export class CreateCategoryDto implements CategoryInput {
   @ValidateNested({ each: true })
   @Type(() => ProductFaqDto)
   faqs?: ProductFaqDto[];
+
+  /** Search words for its collection's and products' Google titles; "" = none. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(CATEGORY_SEARCH_PHRASE_MAX)
+  searchPhrase?: string;
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

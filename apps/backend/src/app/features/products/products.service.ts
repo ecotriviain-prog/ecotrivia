@@ -79,6 +79,10 @@ export interface FeedProduct {
   description: string;
   /** Sold by quote request only: not buyable online, so left out of shopping feeds. */
   bulkOnly: boolean;
+  /** Hand-written Google title ("" = none). */
+  searchTitle: string;
+  /** Its category's search words (or the nearest above); "" = none. */
+  searchPhrase: string;
   options: ProductOption[];
   variants: ProductVariant[];
   photos: ProductPhoto[];
@@ -276,7 +280,10 @@ export class ProductsService {
       where: this.onStore(await this.categories.visibleIds()),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    const details = await this.prisma.productDetail.findMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    const [details, phrases] = await Promise.all([
+      this.prisma.productDetail.findMany({ where: { id: { in: rows.map((r) => r.id) } } }),
+      this.categories.searchPhrases(),
+    ]);
     const byId = new Map(details.map((d) => [d.id, d]));
     return rows.flatMap((r) => {
       const d = byId.get(r.id);
@@ -291,6 +298,8 @@ export class ProductsService {
         categoryId: r.categoryId,
         description: d.description,
         bulkOnly: r.bulkOnly,
+        searchTitle: d.searchTitle,
+        searchPhrase: phrases.get(r.categoryId) ?? '',
         options: d.options as unknown as ProductOption[],
         variants: (d.variants as unknown as StoredVariant[]).map((v) => toVariant(v, photoIds)),
         photos: images.map((p) => toPhoto(p, (v) => this.media.urlsFor(v))),
@@ -320,14 +329,16 @@ export class ProductsService {
 
   async findBySlug(slug: string): Promise<ProductDetail> {
     const row = await this.findOnStore(slug);
-    const [details, breadcrumbs, bundle, sizeGuide, companions, ratingSummary] = await Promise.all([
+    const [details, breadcrumbs, bundle, sizeGuide, companions, ratingSummary, phrases] = await Promise.all([
       this.prisma.productDetail.findUniqueOrThrow({ where: { id: row.id } }),
       this.categories.trail(row.categoryId),
       this.bundleItems(row.id),
       this.sizeGuides.forProduct(row.id),
       this.companions(row.id),
       this.reviews.summary(row.id),
+      this.categories.searchPhrases(),
     ]);
+    const searchPhrase = phrases.get(row.categoryId);
     const urlsFor = (v: unknown) => this.media.urlsFor(v);
     const images = details.images as unknown as StoredPhoto[];
     const photoIds = images.map((p) => p.mediaId);
@@ -347,6 +358,8 @@ export class ProductsService {
       ),
       faqs: details.faqs as unknown as ProductFaq[],
       story: details.story as unknown as ProductStoryBlock[],
+      ...(details.searchTitle.trim() && { searchTitle: details.searchTitle.trim() }),
+      ...(searchPhrase && { searchPhrase }),
       ...(details.bulkPricing && { bulkPricing: details.bulkPricing as unknown as BulkPricing }),
       bundleItems: bundle.items,
       bundleWorth: bundle.worth,

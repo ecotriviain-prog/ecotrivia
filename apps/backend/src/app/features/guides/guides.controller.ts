@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthGuard } from '../../common/guards/auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -13,6 +13,13 @@ export class GuidesController {
   @Get()
   list() {
     return this.guides.list();
+  }
+
+  /** Guides for a product's page (?product=<slug>) or a collection's (?category=<slug>). */
+  @Get('related')
+  related(@Query('product') product?: string, @Query('category') category?: string) {
+    const slug = (v?: string) => (typeof v === 'string' && /^[a-z0-9-]{1,120}$/.test(v) ? v : undefined);
+    return this.guides.related({ product: slug(product), category: slug(category) });
   }
 
   @Get(':slug')

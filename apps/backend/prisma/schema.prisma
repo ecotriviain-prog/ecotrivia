@@ -195,27 +195,30 @@ model User {
 /// One-time sign-in codes emailed to admins. Only a SHA-256 hash of the code is stored.
 
 model Category {
-  id          String       @id @default(uuid()) @db.Uuid
-  slug        String       @unique
-  name        String
-  description String
+  id           String       @id @default(uuid()) @db.Uuid
+  slug         String       @unique
+  name         String
+  description  String
   /// Emoji or icon key used by the UI until real artwork is added.
-  icon        String
-  sortOrder   Int          @default(0) @map("sort_order")
+  icon         String
+  sortOrder    Int          @default(0) @map("sort_order")
   /// Set for a subcategory. At most three levels: category → subcategory → sub-subcategory.
-  parentId    String?      @map("parent_id") @db.Uuid
+  parentId     String?      @map("parent_id") @db.Uuid
   /// Hidden categories (and their subcategories) disappear from the store and menu.
-  isActive    Boolean      @default(true) @map("is_active")
+  isActive     Boolean      @default(true) @map("is_active")
   /// Product type for products here; null = same as the parent (or chosen per product at the top).
-  productType ProductType? @map("product_type")
+  productType  ProductType? @map("product_type")
   /// Square photo for the home page's round shortcut (media kind "tile"); without one the store uses a product photo.
-  imageId     String?      @map("image_id") @db.Uuid
+  imageId      String?      @map("image_id") @db.Uuid
   /// "About" text under the category's products (search engines read it too). Paragraphs split by a blank line; "" = none.
-  about       String       @default("")
+  about        String       @default("")
   /// [{ question, answer }] shown under the about text (and as FAQ structured data).
-  faqs        Json         @default("[]")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  faqs         Json         @default("[]")
+  /// What people search for to find its products, e.g. "Ceramic Pots for Plants": its collection's Google title,
+  /// and its products' (a product uses the nearest category up its trail that has one). "" = none.
+  searchPhrase String       @default("") @map("search_phrase")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   image         MediaAsset?            @relation("CategoryImage", fields: [imageId], references: [id], onDelete: SetNull)
   parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
@@ -260,6 +263,8 @@ model Product {
   isFeatured  Boolean       @default(false) @map("is_featured")
   /// Shared chart from the Size guides page (can't delete a chart while products use it).
   sizeGuideId String?       @map("size_guide_id") @db.Uuid
+  /// Hand-written title for its Google result ("" = made from the name and its category's search phrase).
+  searchTitle String        @default("") @map("search_title")
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -609,6 +614,7 @@ view ProductDetail {
   story       Json
   /// { tiers, perks } or null (see Product.bulkPricing).
   bulkPricing Json?         @map("bulk_pricing")
+  searchTitle String        @map("search_title")
 
   @@map("product_details")
   @@schema("semantic")
@@ -706,11 +712,14 @@ view GuideSummary {
 
 /// A visible category's about text and questions, read only by its own collection page.
 view CategoryContent {
-  slug  String @unique
-  name  String
-  about String
+  slug         String  @unique
+  name         String
+  about        String
   /// [{ question, answer }]
-  faqs  Json
+  faqs         Json
+  id           String  @unique @db.Uuid
+  parentId     String? @map("parent_id") @db.Uuid
+  searchPhrase String  @map("search_phrase")
 
   @@map("category_content")
   @@schema("semantic")

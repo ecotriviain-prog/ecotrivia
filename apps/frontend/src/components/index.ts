@@ -16,6 +16,8 @@ export * from './modal';
 export * from './side-drawer';
 export * from './cart-drawer';
 export * from './product-shelf';
+export * from './guide-card';
+export * from './related-guides';
 export * from './recently-viewed';
 export * from './otp-input';
 export * from './password-input';

@@ -19,6 +19,8 @@ export const PRODUCT_SORT_LABEL: Record<ProductSort, string> = {
 
 /** At most this many detail filters ("light:Low light") in one request. */
 export const PRODUCT_FILTERS_MAX = 30;
+/** Longest hand-written Google title for a product (Google shows about 60 characters). */
+export const PRODUCT_SEARCH_TITLE_MAX = 70;
 
 /** DRAFT = admin only, ACTIVE = on the store, ARCHIVED = withdrawn but kept for order history. */
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
@@ -162,6 +164,10 @@ export interface ProductDetail extends Product {
   faqs: ProductFaq[];
   /** "More about" article below the page. */
   story: ProductStoryBlock[];
+  /** Hand-written title for its Google result (absent = made from the name and searchPhrase). */
+  searchTitle?: string;
+  /** Search words of its category (or the nearest one above with some), e.g. "Ceramic Pots for Plants". */
+  searchPhrase?: string;
   /** Corporate gifting: quantity bands and perks (absent = an ordinary product with a cart). */
   bulkPricing?: BulkPricing;
   /** Published reviews' summary (absent with none). */
@@ -297,6 +303,8 @@ export interface AdminProduct {
   sizeGuideId?: string;
   /** Ordered at least once: can be archived but not deleted. */
   hasOrders: boolean;
+  /** Hand-written Google title ("" = made from the name and its category's search phrase). */
+  searchTitle: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -373,4 +381,6 @@ export interface ProductInput {
   isFeatured: boolean;
   /** A chart from the Size guides page (null or left out = none). */
   sizeGuideId?: string | null;
+  /** Hand-written Google title ("" = made from the name; left out = unchanged). */
+  searchTitle?: string;
 }

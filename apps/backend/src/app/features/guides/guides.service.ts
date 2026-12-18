@@ -10,12 +10,15 @@ import {
 import { Prisma, type GuideSummary } from '../../../generated/prisma/client';
 import { isUuid } from '../../database/db-utils';
 import { PrismaService } from '../../database/prisma.service';
+import { CategoriesService } from '../categories/categories.service';
 import { MediaService } from '../media/media.service';
 import { ProductsService } from '../products/products.service';
 import { GuideDto } from './guide.dto';
 
 /** "More guides" under a guide. */
 const MORE_GUIDES = 3;
+/** Guides shown on a product or collection page. */
+const RELATED_GUIDES = 3;
 
 const ADMIN_INCLUDE = {
   cover: true,
@@ -45,6 +48,7 @@ export class GuidesService {
     private readonly prisma: PrismaService,
     private readonly media: MediaService,
     private readonly products: ProductsService,
+    private readonly categories: CategoriesService,
   ) {}
 
   // ── Store ────────────────────────────────────────────────────────────────
@@ -64,6 +68,52 @@ export class GuidesService {
     ]);
     const [card] = this.toCards([row], products);
     return { ...card, body: row.body, products, more: await this.cards(others) };
+  }
+
+  /**
+   * Guides to show on a product's page or a collection's, best match first:
+   * - product: guides recommending it, then guides filed under its category, then under that
+   *   category's parents (nearest first);
+   * - category: guides filed under it or anything inside it, then under its parents.
+   * Ties go to the newest. [] when nothing matches (never unrelated guides).
+   */
+  async related(by: { product?: string; category?: string }): Promise<GuideCard[]> {
+    const all = await this.categories.findAll();
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const bySlug = new Map(all.map((c) => [c.slug, c]));
+    /** Category slug → rank (lower is closer). */
+    const rankOf = new Map<string, number>();
+    const climb = (id: string | undefined, start: number) => {
+      for (let c = id ? byId.get(id) : undefined, r = start; c; c = c.parentId ? byId.get(c.parentId) : undefined, r++) {
+        if (!rankOf.has(c.slug)) rankOf.set(c.slug, r);
+      }
+    };
+    let productId: string | undefined;
+    if (by.product) {
+      const p = await this.prisma.product.findUnique({ where: { slug: by.product }, select: { id: true, categoryId: true } });
+      if (!p) return [];
+      productId = p.id;
+      climb(p.categoryId, 1);
+    } else if (by.category) {
+      const self = bySlug.get(by.category);
+      if (!self) return [];
+      // The category and everything inside it rank the same; its parents come after.
+      const inside = [self.id];
+      for (let i = 0; i < inside.length; i++) for (const c of all) if (c.parentId === inside[i]) inside.push(c.id);
+      for (const id of inside) rankOf.set(byId.get(id)!.slug, 1);
+      climb(self.parentId, 2);
+    } else return [];
+
+    const rows = await this.prisma.guideSummary.findMany({ orderBy: { publishedAt: 'desc' } });
+    const rank = (r: GuideSummary) =>
+      productId && r.productIds.includes(productId) ? 0 : r.categorySlug ? rankOf.get(r.categorySlug) : undefined;
+    const picked = rows
+      .map((r, order) => ({ r, order, rank: rank(r) }))
+      .filter((x): x is { r: GuideSummary; order: number; rank: number } => x.rank !== undefined)
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .slice(0, RELATED_GUIDES)
+      .map((x) => x.r);
+    return this.cards(picked);
   }
 
   /** Published guides for the sitemap. */

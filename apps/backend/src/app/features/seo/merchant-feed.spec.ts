@@ -11,7 +11,7 @@ const ctx = {
 };
 const base: FeedProduct = {
   id: 'p1', slug: 'snake-plant', name: 'Snake Plant', type: 'PLANT', categoryId: 'c2', description: 'Hardy &\n\n<easy> care.\u0007',
-  bulkOnly: false, options: [], photos: [photo('a'), photo('b')],
+  bulkOnly: false, searchTitle: '', searchPhrase: '', options: [], photos: [photo('a'), photo('b')],
   variants: [{ id: 'v1', name: 'Default', options: [], price: 499, compareAtPrice: 699, stock: 3 }],
 };
 /** The item's own fields (the shipping block's nested price left out). */
@@ -48,6 +48,16 @@ describe('merchant feed', () => {
     });
     expect(items[0].sale_price).toBeUndefined();
     expect(feedItems({ ...base, variants: [{ id: 'v2', name: 'L', options: [], price: 1299, stock: 2 }] }, ctx)[0]).toContain('<g:price>0.00 INR</g:price></g:shipping>');
+  });
+
+  it('puts search words in titles: the hand-written title, else the name and its category phrase', () => {
+    const title = (p: Partial<FeedProduct>) => fields(feedItems({ ...base, ...p }, ctx)[0]).title;
+    expect(title({ searchPhrase: 'Low Light Indoor Plants' })).toBe('Snake Plant – Low Light Indoor Plants');
+    expect(title({ name: 'Indoor Plants Combo', searchPhrase: 'Indoor Plants' })).toBe('Indoor Plants Combo');
+    expect(title({ searchTitle: 'Snake Plant (Sansevieria) – Air Purifying Indoor Plant', searchPhrase: 'Indoor Plants' }))
+      .toBe('Snake Plant (Sansevieria) – Air Purifying Indoor Plant');
+    const options = { options: [{ name: 'Size', swatches: false, values: [] } as never], variants: [{ id: 'v1', name: 'Small', options: ['Small'], price: 499, stock: 1 }, { id: 'v2', name: 'Large', options: ['Large'], price: 899, stock: 1 }] };
+    expect(title({ ...options, searchPhrase: 'Indoor Plants' })).toBe('Snake Plant – Small – Indoor Plants');
   });
 
   it('leaves out quote-only products and products without photos', () => {

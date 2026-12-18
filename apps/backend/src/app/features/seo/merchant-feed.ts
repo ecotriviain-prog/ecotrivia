@@ -1,4 +1,4 @@
-import { CURRENCY, productPath, StoreSettings } from '@ecotrivia/shared-utility';
+import { CURRENCY, productPath, productSearchName, StoreSettings } from '@ecotrivia/shared-utility';
 import type { FeedProduct } from '../products/products.service';
 import { esc } from './render-html';
 import { VARIES_BY } from './structured-data';
@@ -59,7 +59,13 @@ export function feedItems(product: FeedProduct, ctx: FeedContext): string[] {
     const extra = photos.filter((p) => p !== main).slice(0, MAX_EXTRA_IMAGES);
     const onSale = v.compareAtPrice !== undefined && v.compareAtPrice > v.price;
     const free = fee === 0 || (freeOver !== undefined && v.price >= freeOver);
-    const title = (grouped ? `${product.name} – ${v.name}` : product.name).slice(0, MAX_TITLE);
+    // Search words in the title (Google matches shopping searches against it), after the option that tells
+    // listings apart: "Star Ceramic Pot – Large / White – Ceramic Pots for Plants".
+    const handWritten = product.searchTitle.trim();
+    const title = (handWritten
+      ? (grouped ? `${handWritten} – ${v.name}` : handWritten)
+      : productSearchName({ name: grouped ? `${product.name} – ${v.name}` : product.name, searchPhrase: product.searchPhrase })
+    ).slice(0, MAX_TITLE);
     // Option values Google knows by name (Size, Colour, Material, Pattern); others stay in the title.
     const known = product.options.flatMap((o, i) => {
       const field = VARIES_BY[o.name.trim().toLowerCase()];

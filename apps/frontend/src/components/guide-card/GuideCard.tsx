@@ -1,5 +1,6 @@
 import type { GuideCard as GuideCardData } from '@ecotrivia/shared-utility';
-import { Icon, srcSetOf } from '@/components';
+import { Icon } from '../icon';
+import { srcSetOf } from '../product-image';
 import { PATHS } from '@/router/paths';
 import { Card, Meta, Photo } from './GuideCard.style';
 
