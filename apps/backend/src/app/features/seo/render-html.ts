@@ -138,28 +138,37 @@ body:has(#prerender){margin:0;overflow:hidden}
 #prerender table{border-collapse:collapse;font-size:14px}
 #prerender td,#prerender th{border-bottom:1px solid #e2e6df;padding:6px 16px 6px 0;text-align:left;vertical-align:top}
 #prerender .pr-foot{border-top:1px solid #e2e6df;padding:20px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;font-size:13px}
-#prerender .pr-cover{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(circle at 50% 45%,#ffffff 0,#fbfaf6 45%,#eef2ea 100%);animation:pr-out .4s ease 8s forwards}
-#prerender .pr-cover img{width:clamp(180px,42vw,320px);height:auto;animation:pr-in .6s cubic-bezier(.2,.8,.2,1) both,pr-breathe 2.4s ease-in-out .6s infinite}
-#prerender .pr-cover i{display:block;width:clamp(120px,24vw,180px);height:3px;border-radius:3px;background:#e2e6df;overflow:hidden;position:relative;animation:pr-in .6s ease .2s both}
-#prerender .pr-cover i::after{content:'';position:absolute;inset:0;width:40%;border-radius:3px;background:#234B35;animation:pr-bar 1.1s ease-in-out infinite}
+#prerender .pr-cover{position:fixed;inset:0;z-index:1;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#ffffff 0,#fbfaf6 45%,#eef2ea 100%);animation:pr-out .4s ease 8s forwards}
+#prerender .pr-cover .pr-logo{width:clamp(180px,42vw,320px);height:auto;animation:pr-in .6s cubic-bezier(.2,.8,.2,1) both,pr-breathe 2.4s ease-in-out .6s infinite}
+#prerender .pr-photo img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 40%;opacity:0;transition:opacity .6s ease}
+#prerender .pr-photo.on img{opacity:1;animation:pr-zoom 6s ease-out both}
+#prerender .pr-cover i{position:absolute;left:50%;bottom:9%;margin-left:calc(clamp(120px,24vw,180px) / -2);display:block;width:clamp(120px,24vw,180px);height:4px;border-radius:4px;background:rgba(255,255,255,.75);box-shadow:0 1px 6px rgba(0,0,0,.12);overflow:hidden;animation:pr-in .6s ease .2s both}
+#prerender .pr-cover i::after{content:'';position:absolute;inset:0;width:40%;border-radius:4px;background:#234B35;animation:pr-bar 1.1s ease-in-out infinite}
 #prerender.pr-leaving{opacity:0;transition:opacity .45s ease}
-#prerender.pr-leaving .pr-cover img{transform:scale(.6);transition:transform .45s ease;animation:none}
+#prerender.pr-leaving .pr-logo{transform:scale(.6);transition:transform .45s ease;animation:none}
+#prerender.pr-leaving .pr-photo img{transform:scale(1.04);transition:transform .45s ease}
 @keyframes pr-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
 @keyframes pr-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes pr-zoom{from{transform:scale(1.08)}to{transform:scale(1)}}
 @keyframes pr-bar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 @keyframes pr-out{to{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){#prerender .pr-cover img,#prerender .pr-cover i{animation:none}#prerender .pr-cover i::after{animation:none;width:100%}#prerender.pr-leaving,#prerender.pr-leaving .pr-cover img{transition:none}}
+@media (prefers-reduced-motion:reduce){#prerender .pr-logo,#prerender .pr-cover i,#prerender .pr-photo.on img{animation:none}#prerender .pr-cover i::after{animation:none;width:100%}#prerender.pr-leaving,#prerender.pr-leaving *{transition:none}}
 </style>`;
 
 /**
  * What shoppers see while the app loads: a full-screen cover with the logo growing in and gently
- * breathing, over the copy (which stays in the page for search engines). When the app is on screen the
+ * breathing, then the store photo (public/brand/loading-*.webp) fading in over it with a slow zoom, over the copy (which stays in the page for search engines). When the app is on screen the
  * logo shrinks as the whole layer fades out (useDropPrerender), then the layer is removed. If the
  * app never starts (script blocked or failed), it fades after 8 s and leaves the copy readable.
  */
 const COVER =
   '<div class="pr-cover" aria-hidden="true">' +
-  '<img src="/brand/logo-400.webp" srcset="/brand/logo-200.webp 200w, /brand/logo-400.webp 400w" sizes="clamp(180px, 42vw, 320px)" alt="" width="320" height="148" fetchpriority="high">' +
+  '<img class="pr-logo" src="/brand/logo-400.webp" srcset="/brand/logo-200.webp 200w, /brand/logo-400.webp 400w" sizes="clamp(180px, 42vw, 320px)" alt="" width="320" height="148">' +
+  // The store photo (tall crop on portrait phones) fades in over the logo once it has arrived.
+  '<picture class="pr-photo">' +
+  '<source media="(max-aspect-ratio: 4/5)" srcset="/brand/loading-phone.webp">' +
+  '<img src="/brand/loading-desktop-1000.webp" srcset="/brand/loading-desktop-1000.webp 1000w, /brand/loading-desktop-1280.webp 1280w, /brand/loading-desktop-1672.webp 1672w" sizes="100vw" alt="" width="1672" height="941" onload="this.parentNode.classList.add(\'on\')">' +
+  '</picture>' +
   '<i></i></div>';
 
 /** The whole copy: header links, the page's content, footer links. */
