@@ -138,12 +138,34 @@ body:has(#prerender){margin:0;overflow:hidden}
 #prerender table{border-collapse:collapse;font-size:14px}
 #prerender td,#prerender th{border-bottom:1px solid #e2e6df;padding:6px 16px 6px 0;text-align:left;vertical-align:top}
 #prerender .pr-foot{border-top:1px solid #e2e6df;padding:20px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;font-size:13px}
+#prerender .pr-cover{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(circle at 50% 45%,#ffffff 0,#fbfaf6 45%,#eef2ea 100%);animation:pr-out .4s ease 8s forwards}
+#prerender .pr-cover img{width:clamp(180px,42vw,320px);height:auto;animation:pr-in .6s cubic-bezier(.2,.8,.2,1) both,pr-breathe 2.4s ease-in-out .6s infinite}
+#prerender .pr-cover i{display:block;width:clamp(120px,24vw,180px);height:3px;border-radius:3px;background:#e2e6df;overflow:hidden;position:relative;animation:pr-in .6s ease .2s both}
+#prerender .pr-cover i::after{content:'';position:absolute;inset:0;width:40%;border-radius:3px;background:#234B35;animation:pr-bar 1.1s ease-in-out infinite}
+#prerender.pr-leaving{opacity:0;transition:opacity .45s ease}
+#prerender.pr-leaving .pr-cover img{transform:scale(.6);transition:transform .45s ease;animation:none}
+@keyframes pr-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes pr-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes pr-bar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes pr-out{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#prerender .pr-cover img,#prerender .pr-cover i{animation:none}#prerender .pr-cover i::after{animation:none;width:100%}#prerender.pr-leaving,#prerender.pr-leaving .pr-cover img{transition:none}}
 </style>`;
+
+/**
+ * What shoppers see while the app loads: a full-screen cover with the logo growing in and gently
+ * breathing, over the copy (which stays in the page for search engines). When the app is on screen the
+ * logo shrinks as the whole layer fades out (useDropPrerender), then the layer is removed. If the
+ * app never starts (script blocked or failed), it fades after 8 s and leaves the copy readable.
+ */
+const COVER =
+  '<div class="pr-cover" aria-hidden="true">' +
+  '<img src="/brand/logo-400.webp" srcset="/brand/logo-200.webp 200w, /brand/logo-400.webp 400w" sizes="clamp(180px, 42vw, 320px)" alt="" width="320" height="148" fetchpriority="high">' +
+  '<i></i></div>';
 
 /** The whole copy: header links, the page's content, footer links. */
 export function prerenderBlock(main: string, chrome: SiteChrome): string {
   return (
-    `<div id="prerender">${STYLE}` +
+    `<div id="prerender">${STYLE}${COVER}` +
     `<header class="pr-top"><a class="pr-brand" href="/">EcoTrivia</a><nav aria-label="Main">${links(chrome.nav)}</nav></header>` +
     `<main class="pr-main">${main}</main>` +
     `<footer class="pr-foot">${links(FOOTER_LINKS)}<span>© Chlorophyll Agritech Pvt Ltd</span></footer>` +
